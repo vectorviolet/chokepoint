@@ -7,6 +7,7 @@ cwd == repo root for its own "config/..."-relative paths).
 import os
 import platform
 import sys
+import types
 
 # Dummy SDL drivers so pygame can run headless (e.g. in CI) without opening a
 # real window or probing for a sound device. Must be set before pygame is
@@ -149,6 +150,11 @@ class FakeDocument:
         self.enter_calls = 0
         self.exit_calls = 0
         self.documentElement = self
+        self.hidden = False
+        self.focused = True
+
+    def hasFocus(self):  # noqa: N802
+        return self.focused
 
     def requestFullscreen(self):  # noqa: N802
         self.enter_calls += 1
@@ -164,6 +170,18 @@ class FakeWindow:
         self.localStorage = local_storage if local_storage else FakeStorage()
         self.document = FakeDocument()
         self.opened: list[tuple[str, str]] = []
+        self.evals: list[str] = []
+
+    def eval(self, script):
+        # Stands in for the page script: it makes the latch the game polls.
+        self.evals.append(script)
+        if not hasattr(self, "chokepointFocus"):
+            self.chokepointFocus = types.SimpleNamespace(lost=False)
+
+    def lose_focus(self, *, back=False):
+        """What the page script records when the tab hides or the window blurs."""
+        self.chokepointFocus.lost = True
+        self.document.focused = back
 
     def open(self, url, target):
         self.opened.append((url, target))
