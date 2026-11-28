@@ -36,6 +36,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - Trim `CLAUDE.md` to what the code can't tell ([#202](https://github.com/vectorviolet/chokepoint/pull/202)).
 - The itch.io page's settings live in `docs/store/store.yaml`; `scripts/gen_store.py` renders the description and a checklist from it and checks it against the repo, and a weekly workflow compares the public page with it and keeps one issue open while they differ. The store facts are fixed (HTML kind, Web platform, play in the browser, CREDITS page, LinkedIn author link) ([#207](https://github.com/vectorviolet/chokepoint/pull/207), [devlog](docs/devlog/2026-11-28-store-settings-as-yaml.md)).
 - Docs: the itch.io browser embed is 960x540, the standard for every game ([#208](https://github.com/vectorviolet/chokepoint/pull/208)).
+- Docs: the store pricing is $0 or donate, suggested $2.00, like every VectorViolet game ([#209](https://github.com/vectorviolet/chokepoint/pull/209)).
 
 
 ## [1.1.0] – 2026-11-13
