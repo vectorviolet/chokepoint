@@ -12,7 +12,7 @@ run `uv run python scripts/gen_store.py`, then paste. The reasoning behind the v
 | Short description or tagline | Hold the line through 25 rounds of tower defense, then go endless. |
 | Classification | Games |
 | Kind of project | HTML |
-| Release status | Released (1.1.0 is out) |
+| Release status | Released (as of 1.1.0) |
 | Platforms | Windows, macOS, Linux, Web |
 | Genre | Strategy, Survival |
 | Tags (max 10) | 2D, Endless, Military, Open Source, Singleplayer, Top-Down, Tower Defense |
@@ -26,7 +26,7 @@ run `uv run python scripts/gen_store.py`, then paste. The reasoning behind the v
 | Community | Comments on, discussion board off. A small game gets its feedback in the comments; the owner decides. |
 | Visibility and access | Public once the page is ready |
 | Cover image | `docs/store/cover.png` |
-| Banner | none yet |
+| Banner | none |
 | Icon | `docs/design/icon.png` |
 | GitHub social preview | `docs/design/social-preview.png` (repository Settings, by hand) |
 
@@ -48,7 +48,7 @@ platform filters show.
 - Size: 1280 x 720
 - Fullscreen button: on
 - Mobile friendly: off
-- Fullscreen button on. Mobile friendly off: the game needs a mouse. The canvas fills the frame and the UI scales with it (see "The browser version" in CONTRIBUTING.md).
+- Why: Fullscreen button on. Mobile friendly off: the game needs a mouse. The canvas fills the frame and the UI scales with it (see "The browser version" in CONTRIBUTING.md).
 
 ## AI disclosure
 
@@ -97,7 +97,7 @@ Set in the theme editor of the live page ("Edit theme").
 | Text | Font | Anonymous Pro |
 | Text | Size | Large |
 | Layout | Screenshots | Auto (sidebar) |
-| Images | Banner | none yet, align Center |
+| Images | Banner | none |
 | Images | Background | repeat Both, align Right, Fixed (the page shows a Fixed option; whether it is ticked is not recorded) |
 
 Author link: [Umutcan Ekinci](https://www.linkedin.com/in/umutcanekinci/).

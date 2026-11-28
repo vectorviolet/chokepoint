@@ -81,7 +81,7 @@ def test_inline_markup_and_placeholders(store):
 
 
 def test_release_status_follows_the_project_version(store):
-    assert f"({gen.project_version()} is out)" in gen.render_checklist(store)
+    assert f"(as of {gen.project_version()})" in gen.render_checklist(store)
 
 
 def _problems(store, mutate):
@@ -128,10 +128,39 @@ def test_a_newer_tag_than_the_version_is_an_error(store, monkeypatch):
     assert any("newer than pyproject" in p for p in gen.validate(store))
 
 
-def test_a_page_without_release_only_files_or_a_banner_still_renders(store):
-    # The Chokepoint page has neither yet: the checklist says so instead of listing nothing.
-    assert store["github_release_files"] == []
-    assert store["media"]["banner"] is None
-    checklist = gen.render_checklist(store)
-    assert "Only on the" not in checklist
-    assert "| Banner | none yet |" in checklist
+def test_a_prerelease_version_is_a_problem_not_a_traceback(store, monkeypatch):
+    monkeypatch.setattr(gen, "project_version", lambda root=gen.ROOT: "1.2.0.dev0")
+    problems = gen.validate(store)
+    assert any("1.2.0.dev0" in p and "X.Y.Z" in p for p in problems)
+
+
+def test_table_cells_escape_pipes(store):
+    store = copy.deepcopy(store)
+    store["uploads"][3]["kind"] = "a | b"
+    store["theme"]["font"] = "Mono | Bold"
+    text = gen.render_checklist(store)
+    assert r"a \| b" in text
+    assert r"Mono \| Bold" in text
+
+
+def test_languages_are_not_checked_without_a_lang_folder(store, tmp_path):
+    assert gen._check_languages(store, tmp_path) == []
+    (tmp_path / "config" / "lang").mkdir(parents=True)
+    assert any("languages:" in p for p in gen._check_languages(store, tmp_path))
+
+
+def test_a_game_without_a_banner_is_valid_and_the_checklist_says_none(store):
+    store = copy.deepcopy(store)
+    store["media"]["banner"] = None
+    store["media"]["banner_preview"] = None
+    assert gen.validate(store) == []
+    text = gen.render_checklist(store)
+    assert "| Banner | none |" in text
+    assert "| Images | Banner | none |" in text
+
+
+def test_no_github_release_files_is_valid_and_leaves_out_the_note(store):
+    store = copy.deepcopy(store)
+    store["github_release_files"] = []
+    assert gen.validate(store) == []
+    assert "Only on the [GitHub release]" not in gen.render_checklist(store)
