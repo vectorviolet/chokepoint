@@ -98,7 +98,7 @@ def _set_placeholder(s):
     ("mutate", "expected"),
     [
         (lambda s: s.pop("tagline"), "missing key 'tagline'"),
-        (lambda s: s["tags"].extend(["a", "b", "c"]), "itch.io allows"),
+        (lambda s: s["tags"].extend(["a", "b", "c", "d"]), "itch.io allows"),
         (lambda s: s["tags"].append("strategy"), "repeat the genre"),
         (lambda s: s["tags"].__setitem__(0, 2048), "quoted string"),
         (

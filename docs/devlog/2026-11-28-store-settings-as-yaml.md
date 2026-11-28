@@ -1,7 +1,7 @@
 # Store settings as YAML, a generated description and a drift check
-<!-- index | refs: #206 | area: Docs, release -->
+<!-- index | refs: #206, PR #207 | area: Docs, release -->
 
-**Date:** 2026-11-28 · **Area:** Docs, release · **Issue:** [#206](https://github.com/vectorviolet/chokepoint/issues/206)
+**Date:** 2026-11-28 · **Area:** Docs, release · **Issue:** [#206](https://github.com/vectorviolet/chokepoint/issues/206) · **PR:** [#207](https://github.com/vectorviolet/chokepoint/pull/207)
 
 ## Context
 
