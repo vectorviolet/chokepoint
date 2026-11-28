@@ -18,7 +18,7 @@ run `uv run python scripts/gen_store.py`, then paste. The reasoning behind the v
 | Tags (max 10) | 2D, Endless, Military, Open Source, Singleplayer, Top-Down, Tower Defense |
 | Languages | English, Turkish |
 | Inputs | Mouse, Keyboard |
-| Pricing | the owner's choice (Highrise uses $0 or donate, suggested $2.00) |
+| Pricing | $0 or donate, suggested donation $2.00 (every VectorViolet game) |
 | Description | paste `docs/store/description.html` in HTML mode |
 | App store links | none |
 | Custom noun | leave blank (default "game") |

@@ -41,7 +41,7 @@ languages:
   en: English
   tr: Turkish
 inputs: [Mouse, Keyboard]
-pricing: "the owner's choice (Highrise uses $0 or donate, suggested $2.00)"
+pricing: "$0 or donate, suggested donation $2.00 (every VectorViolet game)"
 
 # Files on the page. `channel` is a butler channel of the release workflow (checked); itch.io
 # names the uploaded file `file`. `executable_for` are the "Executable for" boxes to tick.
