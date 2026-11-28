@@ -45,7 +45,7 @@ platform filters show.
 
 ## Browser embed
 
-- Size: 1280 x 720
+- Size: 960 x 540
 - Fullscreen button: on
 - Mobile friendly: off
 - Why: Fullscreen button on. Mobile friendly off: the game needs a mouse. The canvas fills the frame and the UI scales with it (see "The browser version" in CONTRIBUTING.md).

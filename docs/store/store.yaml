@@ -67,8 +67,8 @@ uploads:
 github_release_files: []
 
 browser_embed:
-  width: 1280
-  height: 720
+  width: 960
+  height: 540
   fullscreen_button: true
   mobile_friendly: false
   note: "Fullscreen button on. Mobile friendly off: the game needs a mouse. The canvas fills the frame and the UI scales with it (see \"The browser version\" in CONTRIBUTING.md)."
