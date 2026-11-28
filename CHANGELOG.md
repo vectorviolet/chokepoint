@@ -17,7 +17,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 ### Added
 
 - A Windows installer, `chokepoint-windows-setup.exe` (English or Turkish setup, you pick the folder; Start Menu shortcut, optional desktop shortcut), next to the zips on the GitHub Release ([#197](https://github.com/vectorviolet/chokepoint/pull/197), [devlog](docs/devlog/2026-11-17-user-data-and-installer.md)).
-- The game window and taskbar show the game's icon instead of the default pygame one (the downloaded game's executable already had it) ([#180](https://github.com/vectorviolet/chokepoint/issues/180)).
+- The game window and taskbar show the game's icon instead of the default pygame one (the downloaded game's executable already had it) ([#210](https://github.com/vectorviolet/chokepoint/pull/210)).
 
 ### Changed
 
