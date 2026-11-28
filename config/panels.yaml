@@ -839,9 +839,13 @@ panels:
                     asset: btn_active
                 x4_active:
                     asset: btn_active_2
-          upgrade_plane_button:  # grayed when unaffordable, and "maxed" once bought (ui/game_hud.py)
+          upgrade_plane_button:  # grayed when unaffordable (ui/game_hud.py); the yellow "on" look once bought
             extends: btn-sm
             size: [60, 60]
+            states:
+              maxed:
+                asset: btn_active
+                hover: btn_active
 
       menu_button_icon:
         parent: menu_button
@@ -874,11 +878,14 @@ panels:
         states:
           x2_active: "x2"
           x4_active: "x4"
-      upgrade_plane_button_icon:  # a plane with an up arrow; grayed when unaffordable or bought (ui/game_hud.py)
+      upgrade_plane_button_icon:  # a plane with an up arrow; grayed when unaffordable (ui/game_hud.py), full color once bought
         parent: upgrade_plane_button
         position: [CENTER, CENTER]
-        size: [32, 32]
+        size: [48, 48]
         asset: icon_upgrade_planes
+        states:
+          maxed:
+            asset: icon_upgrade_planes
 
       tower_panel_bg:
         anchor: bottom

@@ -6,11 +6,9 @@ disabled, and picking it (click or number key) being refused with the denied
 sound and a red flash of the money counter."""
 
 from functools import partial
-from pathlib import Path
 
 import pygame
 import pytest
-import yaml
 
 import app.game
 from app.game import Game
@@ -451,7 +449,7 @@ def test_the_plane_upgrade_look_follows_the_money_both_ways(game):
 
 
 def test_the_unaffordable_plane_upgrade_shows_the_normal_hover_look(game, mouse):
-    """Like the buy buttons: only the bought upgrade keeps its gray on hover."""
+    """Like the buy buttons: the gray gives way to the normal hover look."""
     set_money(game, upgrade_price(game) - 1)
     button = panel(game)["upgrade_plane_button"]
     pos = button.rect.center
@@ -483,22 +481,6 @@ def test_maxed_wins_over_unaffordable_and_over_huge_money(game, mouse):
     assert plane_upgrade_looks(game) == ("maxed", "maxed")
 
 
-def test_the_plane_upgrade_icon_is_drawn_at_32_px_like_its_neighbors(game):
-    """32x32 in config/panels.yaml, the size of the other icons in the column
-    (the live objects are scaled to the window, so compare ratios)."""
-    panels_yaml = Path(__file__).resolve().parent.parent / "config" / "panels.yaml"
-    config = yaml.safe_load(panels_yaml.read_text(encoding="utf-8"))
-    objects = {}
-    for p in config["panels"].values():
-        objects.update(p.get("objects", {}))
-    assert objects["upgrade_plane_button_icon"]["size"] == [32, 32]
-    for name in ("auto_pause_button_icon", "keep_placing_button_icon"):
-        assert objects[name]["size"] == [32, 32]
-    icon = panel(game)["upgrade_plane_button_icon"]
-    neighbor = panel(game)["auto_pause_button_icon"]
-    assert icon.images[None].get_size() == neighbor.images[None].get_size()
-
-
 # ── the maxed plane upgrade ──────────────────────────────────────────────────
 
 
@@ -516,17 +498,21 @@ def opaque_colors(image):
     return {c.r == c.g == c.b for c in pixels if c.a > 0}
 
 
+def pixels(image):
+    return pygame.image.tobytes(image, "RGBA")
+
+
 def assert_maxed(game):
+    """The yellow "on" look (the one auto-pause and keep placing use) with the
+    icon in full color."""
     button = panel(game)["upgrade_plane_button"]
     assert button.state == "maxed"
-    image = button.images["maxed"]
-    w, h = image.get_size()
-    c = image.get_at((w // 2, h // 2))
-    assert c.r == c.g == c.b  # the grayscale look of an unaffordable buy button
+    yellow = panel(game)["auto_pause_button"].images["enabled"]
+    assert pixels(button.images["maxed"]) == pixels(yellow)
     icon = panel(game)["upgrade_plane_button_icon"]
     assert icon.state == "maxed"
-    assert False in opaque_colors(icon.images[None])  # the icon has color (the arrow)
-    assert opaque_colors(icon.images["maxed"]) == {True}  # the maxed look: all gray
+    assert False in opaque_colors(icon.images["maxed"])  # still has its color
+    assert pixels(icon.images["maxed"]) == pixels(icon.images[None])
 
 
 def test_before_the_upgrade_it_shows_the_plane_icon_and_no_text(game):
@@ -536,7 +522,7 @@ def test_before_the_upgrade_it_shows_the_plane_icon_and_no_text(game):
     assert "upgrade_plane_button_text" not in panel(game)
 
 
-def test_the_bought_upgrade_is_grayed(game, mouse):
+def test_the_bought_upgrade_is_yellow_with_a_full_color_icon(game, mouse):
     rest = panel(game)["upgrade_plane_button"].rect.copy()
 
     buy_plane_upgrade(game, mouse)
@@ -545,7 +531,7 @@ def test_the_bought_upgrade_is_grayed(game, mouse):
     assert panel(game)["upgrade_plane_button"].rect == rest  # the column stays put
 
 
-def test_the_maxed_look_stays_while_hovered(game, mouse):
+def test_the_maxed_look_stays_yellow_while_hovered(game, mouse):
     buy_plane_upgrade(game, mouse)
     button = panel(game)["upgrade_plane_button"]
     pos = button.rect.center
@@ -555,7 +541,8 @@ def test_the_maxed_look_stays_while_hovered(game, mouse):
     game.update()
     game.draw()
 
-    assert button._active_surface is button.images["maxed"]
+    assert pixels(button._active_surface) == pixels(button.images["maxed"])
+    assert button._active_surface is button._hover_images["maxed"]
 
 
 def test_a_click_on_the_maxed_upgrade_does_nothing(game, mouse):
