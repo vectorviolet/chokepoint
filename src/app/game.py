@@ -1,5 +1,7 @@
+import logging
 import random
 from functools import partial
+from pathlib import Path
 from typing import override
 
 import pygame
@@ -40,6 +42,7 @@ from pygamine import Camera
 from pygamine import packaged_data_dir
 from pygamine.util.localization import DEFAULT_LANGUAGE, localization, tr
 from util import web
+from util.paths import resource_path
 from util.constants import (
     FULLSCREEN_POLL_FRAMES,
     TILE_SIZE,
@@ -52,6 +55,8 @@ from util.constants import (
 # pause is the click that refocused it, and is dropped. Later ones are the
 # player's (the focus may have come back without a click at all).
 REFOCUS_CLICK_WINDOW_MS = 250
+# The window and taskbar icon: the game icon at a small size.
+WINDOW_ICON = resource_path("assets", "images", "icon", "icon_64.png")
 from pygamine import Debug
 from pygamine import SplashScreen, standard_splash_media
 from pygamine import SaveStore
@@ -104,6 +109,18 @@ _GAMEOVER_POPUP_OBJECTS = (
     "gameover_main_menu",
     "gameover_main_menu_text",
 )
+
+
+logger = logging.getLogger(__name__)
+
+
+def set_window_icon(path: Path = WINDOW_ICON) -> None:
+    """Set the window and taskbar icon. A missing or unreadable file only costs the icon, so it
+    is logged and the game starts with the default one."""
+    try:
+        pygame.display.set_icon(pygame.image.load(path))
+    except (OSError, pygame.error) as error:
+        logger.warning("Could not set the window icon %s: %s", path, error)
 
 
 class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
@@ -205,6 +222,13 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         # stay fully on-screen at smaller windows instead of overflowing.
         self._authored_ui_size = tuple(window["size"])
 
+        # Before the window exists: X11 and macOS apply the icon only if it is set before the
+        # first set_mode(). set_icon() can start SDL video, so the process must be DPI-aware
+        # first (Application.__init__ does this again later; calling it twice is harmless), or a
+        # 125%-scaled Windows desktop bitmap-stretches the window. The browser has no window icon.
+        if not web.is_web():
+            Application._set_windows_dpi_aware()
+            set_window_icon()
         super().__init__(
             tuple(window["size"]), window["title"], window["fps"], Mouse(TILE_SIZE)
         )
