@@ -143,6 +143,12 @@ entry file (with its `<!-- index | refs: #N, PR #M -->` line under the title), r
 `uv run python scripts/gen_devlog_index.py`, and commit the README with it. Never edit a table by
 hand; `tests/test_devlog_index.py` runs `--check` in CI. The READMEs list what an entry needs.
 
+**Store page:** the itch.io page's settings are `docs/store/store.yaml`; `docs/store/description.html`
+and `CHECKLIST.md` are generated from it by `uv run python scripts/gen_store.py` (never edit them by
+hand; `tests/test_store.py` fails when they're stale or the YAML disagrees with the repo). A change
+players see updates the YAML in the same PR; the owner pastes. `scripts/check_store_drift.py`
+compares the public page (weekly workflow). See `docs/store/README.md`.
+
 ## Architecture
 
 ### Subsystems wired by Game

@@ -1,0 +1,194 @@
+# The itch.io page's settings: the one source for every edit-page field.
+#
+# scripts/gen_store.py renders docs/store/description.html and docs/store/CHECKLIST.md from this
+# file and cross-checks it against what the repo knows (pyproject version, release.yml channels,
+# config/lang/, the listed files). scripts/check_store_drift.py compares the live page with it.
+# itch.io has no API for editing a page, so the owner pastes the generated text by hand.
+# The reasoning behind the values (why these tags, contrast notes) is in docs/store/README.md.
+
+title: Chokepoint
+slug: chokepoint
+itch_user: umutcanekinci
+url: https://umutcanekinci.itch.io/chokepoint
+repo: https://github.com/vectorviolet/chokepoint
+
+# The author link goes everywhere the author is named (owner, 2026-11-28).
+author:
+  name: Umutcan Ekinci
+  url: https://www.linkedin.com/in/umutcanekinci/
+
+# Short description. It does not repeat the title.
+tagline: Hold the line through 25 rounds of tower defense, then go endless.
+
+classification: Games
+kind: HTML # "Kind of project" (owner, 2026-11-28); the browser build is the page's main upload
+release_status: Released # the version comes from pyproject.toml (checked against the latest tag)
+# Windows, macOS, Linux and Web are the platforms the release workflow builds (checked).
+platforms: [Windows, macOS, Linux, Web]
+genre: [Strategy, Survival]
+# Max 10. itch.io says not to repeat the genre or the platforms; don't tag the game's own name.
+# Prefer itch.io's own suggestions when it offers a near match.
+tags:
+  - 2D
+  - Endless
+  - Military
+  - Open Source
+  - Singleplayer
+  - Top-Down
+  - Tower Defense
+# Language code (a file in config/lang/, checked) and the name shown on the page.
+languages:
+  en: English
+  tr: Turkish
+inputs: [Mouse, Keyboard]
+pricing: "the owner's choice (Highrise uses $0 or donate, suggested $2.00)"
+
+# Files on the page. `channel` is a butler channel of the release workflow (checked); itch.io
+# names the uploaded file `file`. `executable_for` are the "Executable for" boxes to tick.
+uploads:
+  - file: chokepoint-windows.zip
+    channel: windows
+    executable_for: [Windows]
+  - file: chokepoint-linux.zip
+    channel: linux
+    executable_for: [Linux]
+  - file: chokepoint-osx.zip
+    channel: osx
+    executable_for: [macOS]
+  - file: chokepoint-web.zip
+    channel: html5
+    kind: "This file will be played in the browser"
+    executable_for: []
+# Files that are only on the GitHub release (each checked to appear in release.yml).
+# TODO(1.2): when 1.2 ships, add the installer here, in install_instructions and in the
+# description's Installing section, and mention the user-data saves folder:
+#   - file: chokepoint-windows-setup.exe
+#     note: The Windows installer; linked from the install text, not uploaded to itch.io.
+github_release_files: []
+
+browser_embed:
+  width: 1280
+  height: 720
+  fullscreen_button: true
+  mobile_friendly: false
+  note: "Fullscreen button on. Mobile friendly off: the game needs a mouse. The canvas fills the frame and the UI scales with it (see \"The browser version\" in CONTRIBUTING.md)."
+
+ai_disclosure:
+  uses_ai: true
+  # Edit-page labels. The live page shows "Text & Dialog" as "Text".
+  kinds: [Code, Text & Dialog]
+  kinds_note: >-
+    Code: Claude Code as a coding assistant. Text & Dialog: the store text, README and the
+    Turkish strings (drafted with Claude, reviewed by the owner). Not Graphics: the art is
+    Kenney's and La Red Games' packs and the logo was made by the owner in Canva. Not Sounds:
+    Kenney's packs and Sakura Girl's music.
+  statement: >-
+    Built with Claude Code as a coding assistant; game design, art direction, playtesting and
+    review by the developer.
+
+app_store_links: none
+custom_noun: leave blank (default "game")
+trailer: none yet (the GIF only), tracked in #174
+
+# Pasted into "Download and install instructions".
+# TODO(1.2): add the installer line and the user-data saves folder (see github_release_files).
+install_instructions: |
+  Play it here in the browser, or download the zip for your system, unzip it and run the game. No Python needed.
+
+  Windows: run chokepoint.exe. The game isn't code-signed, so the first launch may show "Windows protected your PC": click More info, then Run anyway.
+  macOS: open Chokepoint.app. The app isn't signed, so macOS blocks the first launch: open System Settings > Privacy & Security, click Open Anyway next to Chokepoint, then Open.
+  Linux: run ./chokepoint/chokepoint from the unzipped folder.
+
+  Your run is saved automatically (the browser version saves in your browser, so clearing the site's data erases it). Press CONTINUE to resume it.
+
+community:
+  comments: true
+  discussion_board: false
+  note: A small game gets its feedback in the comments; the owner decides.
+visibility: Public once the page is ready
+
+# Repo-relative paths (checked to exist). A null entry is not made yet.
+media:
+  cover: docs/store/cover.png # 630x500
+  banner: null # not made yet, tracked in #174 (Highrise's scripts/make_cover.py can be reused)
+  banner_preview: null
+  icon: docs/design/icon.png # 1024x1024
+  social_preview: docs/design/social-preview.png # 1280x640; uploaded in the GitHub repo settings
+  preview_gif: docs/preview.gif
+  # In upload order; itch.io wants at least 4 (3 to 5 shown), 1920x1080. Optional extras:
+  # 14_turkish.png, 15_victory.png, 17_hud_hidden.png and docs/plane-run.gif.
+  screenshots:
+    - docs/screenshots/02_gameplay.png
+    - docs/screenshots/08_placing_tower.png
+    - docs/screenshots/11_tank_fight.png
+    - docs/screenshots/12_plane_bombing.png
+    - docs/screenshots/03_upgrades.png
+    - docs/screenshots/01_menu.png
+
+theme:
+  bg: "#45d93c" # bright green
+  bg2: "#265c2e" # dark green
+  text: "#ffffff"
+  link: "#fa5c5c" # red (low contrast; see README)
+  font: Anonymous Pro
+  text_size: Large
+  screenshots_layout: Auto (sidebar)
+  banner_align: Center
+  background_image: "repeat Both, align Right, Fixed (the page shows a Fixed option; whether it is ticked is not recorded)"
+
+# The description, in the HTML subset itch.io phones read well: headings, paragraphs, lists,
+# links, strong, code and one image. Inline markup in the strings: **strong**, `code`,
+# [text](url); {{path}} fills in a value from this file (for example {{author.url}}).
+description:
+  - heading: Hold the line. Build the chokepoint.
+    blocks:
+      - p: Chokepoint is a 2D tower defense game. Defend a winding path through 25 rounds of escalating enemies, from foot soldiers to siege tanks, then keep going in endless mode. Buy, place and upgrade towers, call in bombing runs, and spend every coin where it counts.
+      - image:
+          src: https://raw.githubusercontent.com/vectorviolet/chokepoint/main/docs/preview.gif
+          alt: Towers firing on a wave of enemies, with HP bars and kill rewards
+  - heading: Features
+    blocks:
+      - ul:
+          - "**Four towers** with upgrade paths: a rapid gun, a homing missile, a heavy cannon and a bombing plane."
+          - "**Enemies that fight back:** armed tanks shoot your towers and can destroy them."
+          - "**25 rounds, then endless mode.** Your run is saved, so you can quit and continue later."
+          - "**Your pace:** x1, x2 and x4 speed, auto-pause between rounds, and continuous placement."
+          - "**Click anything to inspect it:** a tower's kills, earnings and upgrade preview, or an enemy's HP."
+          - "**Punchy feedback:** hit flashes, explosions, rubble and flying coins, with a \"reduce flashing\" option."
+          - "**English and Turkish**, with window, audio and gameplay settings."
+          - A live battle plays itself behind the main menu.
+  - heading: Towers and enemies
+    blocks:
+      - ul:
+          - "**Rapid gun:** a cheap starter that fires fast, but with short range and light damage."
+          - "**Homing missile:** tracks its target; its damage grows fast with upgrades."
+          - "**Heavy cannon:** long range and heavy hits, but it can't hit enemies up close."
+          - "**Plane:** flies one pass over the map, dropping splash bombs. One global upgrade makes every plane stronger, even those already in the air."
+      - p: "Six enemy types march in, from the basic grunt to the siege tank. Every number (prices, ranges, damage, enemy HP and each wave's contents) is on the [stats wiki]({{repo}}/wiki/Stats)."
+  - heading: Controls
+    blocks:
+      - ul:
+          - "**Buy a tower:** click it in the bottom bar, or press 1-4. Left click a green tile to place it; right click cancels."
+          - "**Inspect, upgrade or sell:** click a tower, then the arrow or the money bag."
+          - "**Keep placing:** Shift."
+          - "**Start or pause the rounds:** Space."
+          - "**Upgrade the planes:** U."
+          - "**Scroll and zoom:** move the mouse to a screen edge; mouse wheel."
+          - "**Hide the HUD:** Tab. **Fullscreen:** F11. **Pause menu:** Esc."
+  - heading: Installing
+    blocks:
+      - p: Play it right here in the browser, or download the zip for your system, unzip it and run the game. No Python needed.
+      - ul:
+          - "**Windows:** run `chokepoint.exe`. The game isn't code-signed, so the first launch may show \"Windows protected your PC\": click **More info**, then **Run anyway**."
+          - "**macOS:** open `Chokepoint.app`. The app isn't signed, so macOS blocks the first launch: open **System Settings → Privacy & Security**, click **Open Anyway** next to Chokepoint, then **Open**."
+          - "**Linux:** run `./chokepoint/chokepoint`."
+      - p: "Your run is saved automatically: the browser version saves in your browser (clearing the site's data erases it). Press CONTINUE to resume it."
+  - heading: Credits
+    blocks:
+      - p: "Art, UI and sound from [Kenney](https://www.kenney.nl/) (Tower Defense Top-Down, UI Pack, Impact Sounds, Smoke Particles). Coins from [La Red Games](https://laredgames.itch.io/gems-coins-free). Fonts: Anton and Fira Sans (SIL OFL). Music: [Sakura Girl - Clown](https://hypeddit.com/sakuragirl/clown). The CREDITS page in the game's main menu lists them too; the full list with licenses is in [CREDITS.md]({{repo}}/blob/main/CREDITS.md)."
+  - heading: Source code
+    blocks:
+      - p: "Chokepoint is open source (MIT) and built with Python and [pygame-ce](https://github.com/pygame-community/pygame-ce). The code, devlog and changelog are on [GitHub]({{repo}}); bug reports and ideas are welcome in its issues."
+  - heading: Author
+    blocks:
+      - p: "Made by [{{author.name}}]({{author.url}}). Built with Claude Code as a coding assistant; game design, art direction, playtesting and review by me."
