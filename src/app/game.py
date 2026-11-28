@@ -118,11 +118,9 @@ def set_window_icon(path: Path = WINDOW_ICON) -> None:
     """Set the window and taskbar icon. A missing or unreadable file only costs the icon, so it
     is logged and the game starts with the default one."""
     try:
-        icon = pygame.image.load(path)
-    except (FileNotFoundError, pygame.error) as error:
-        logger.warning("Could not load the window icon %s: %s", path, error)
-        return
-    pygame.display.set_icon(icon)
+        pygame.display.set_icon(pygame.image.load(path))
+    except (OSError, pygame.error) as error:
+        logger.warning("Could not set the window icon %s: %s", path, error)
 
 
 class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
@@ -225,8 +223,12 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._authored_ui_size = tuple(window["size"])
 
         # Before the window exists: X11 and macOS apply the icon only if it is set before the
-        # first set_mode() (pygame.display.set_icon works before pygame.init()).
-        set_window_icon()
+        # first set_mode(). set_icon() can start SDL video, so the process must be DPI-aware
+        # first (Application.__init__ does this again later; calling it twice is harmless), or a
+        # 125%-scaled Windows desktop bitmap-stretches the window. The browser has no window icon.
+        if not web.is_web():
+            Application._set_windows_dpi_aware()
+            set_window_icon()
         super().__init__(
             tuple(window["size"]), window["title"], window["fps"], Mouse(TILE_SIZE)
         )

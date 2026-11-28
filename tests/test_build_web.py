@@ -157,6 +157,8 @@ def test_pygbag_is_pinned_and_run_with_can_close(build_web, monkeypatch, tmp_pat
     assert command[command.index("--can_close") + 1] == "1"
     assert command[-2:] == ["--build", str(tmp_path)]
     assert command[command.index("--template") + 1] == str(build_web.TEMPLATE)
+    assert command[command.index("--icon") + 1] == str(build_web.ICON)
+    assert build_web.ICON.is_file()
 
 
 def test_pygbag_failure_is_retried_once_then_reported(build_web, monkeypatch, tmp_path):
@@ -287,5 +289,5 @@ def test_template_cdn_version_matches_the_pinned_pygbag(build_web):
     assert f"Pygbag Version : {build_web.PYGBAG_VERSION}" in TEMPLATE_TEXT
 
 
-def test_stage_has_the_window_icon(staged):
-    assert "assets/images/icon/icon_64.png" in _files(staged)
+def test_stage_leaves_out_the_desktop_window_icon(staged):
+    assert not any(f.startswith("assets/images/icon/") for f in _files(staged))

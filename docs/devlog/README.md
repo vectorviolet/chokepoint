@@ -56,6 +56,7 @@ PR. "Owner" is the project owner; "Claude" is the Claude Code session that imple
 | 2026-11-12 | [Web build: the game's side of it](2026-11-12-web-build.md) | Platform, UI | #152, #186, PR #187 |
 | 2026-11-17 | [Saves in the user-data folder and a Windows installer](2026-11-17-user-data-and-installer.md) | Platform, release | #176, PR #197 |
 | 2026-11-28 | [Store settings as YAML, a generated description and a drift check](2026-11-28-store-settings-as-yaml.md) | Docs, release | #206, PR #207 |
+| 2026-11-28 | [The window and taskbar show the game's icon](2026-11-28-window-icon.md) | Desktop | #180, PR #210 |
 <!-- index:end -->
 
 ## Adding an entry

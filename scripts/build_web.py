@@ -45,10 +45,15 @@ TEMPLATE_REL = Path("web") / "template.tmpl"
 LOGO_REL = Path("assets") / "images" / "branding" / "logo.png"
 TEMPLATE = ROOT / TEMPLATE_REL
 LOGO = ROOT / LOGO_REL
+# The browser tab's favicon, given to pygbag by path (read from the repo, not from the stage).
+ICON = ROOT / "assets" / "images" / "icon" / "icon_64.png"
 # Copied whole into the stage.
 COPIED_DIRS = ("config", "assets")
 # Paths (relative to the folder named in the comment) the web build never reads.
-EXCLUDED_ASSETS = ("maps/tiled_project.tiled-project",)  # the Tiled editor project
+EXCLUDED_ASSETS = (
+    "maps/tiled_project.tiled-project",  # the Tiled editor project
+    "images/icon",  # the window icon: desktop only; the favicon reaches pygbag via ICON
+)
 EXCLUDED_PYGAMINE = (
     "branding/vectorviolet/splash",  # video frames of the splash screen
     "branding/vectorviolet/splash.ogg",
@@ -141,6 +146,8 @@ def run_pygbag(stage_dir: Path, template: Path = TEMPLATE) -> None:
         "1",
         "--template",
         str(template),
+        "--icon",
+        str(ICON),
         "--build",
         str(stage_dir),
     ]

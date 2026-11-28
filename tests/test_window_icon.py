@@ -4,8 +4,10 @@ costs the icon (the game starts with the default) instead of aborting startup.""
 import logging
 
 import pygame
+import pytest
 
-from app.game import WINDOW_ICON, set_window_icon
+from app.game import Game, WINDOW_ICON, set_window_icon
+from pygamine import Application
 
 
 def test_window_icon_is_a_square_image():
@@ -39,3 +41,42 @@ def test_unreadable_window_icon_is_logged_and_skipped(monkeypatch, tmp_path, cap
         set_window_icon(broken)
     assert shown == []
     assert "window icon" in caplog.text
+
+
+def test_set_icon_failure_is_logged_and_skipped(monkeypatch, caplog):
+    def refuse(icon):
+        raise pygame.error("no video")
+
+    monkeypatch.setattr(pygame.display, "set_icon", refuse)
+    with caplog.at_level(logging.WARNING):
+        set_window_icon()
+    assert "window icon" in caplog.text
+
+
+class _Stop(Exception):
+    pass
+
+
+def _calls_during_construction(monkeypatch, web_on):
+    calls = []
+    monkeypatch.setattr(
+        Application, "_set_windows_dpi_aware", staticmethod(lambda: calls.append("dpi"))
+    )
+    monkeypatch.setattr(pygame.display, "set_icon", lambda icon: calls.append("icon"))
+
+    def stop(self, *args, **kwargs):
+        raise _Stop
+
+    monkeypatch.setattr(Application, "__init__", stop)
+    monkeypatch.setattr("app.game.web.is_web", lambda: web_on)
+    with pytest.raises(_Stop):
+        Game()
+    return calls
+
+
+def test_process_is_dpi_aware_before_the_icon_is_set(monkeypatch):
+    assert _calls_during_construction(monkeypatch, web_on=False) == ["dpi", "icon"]
+
+
+def test_the_browser_sets_no_window_icon(monkeypatch):
+    assert _calls_during_construction(monkeypatch, web_on=True) == []
