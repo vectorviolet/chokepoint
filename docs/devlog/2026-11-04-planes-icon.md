@@ -85,10 +85,8 @@ Before and after, in the order affordable, unaffordable, maxed (the column is sh
 
 <table>
 <tr>
-<td><img src="img/144-before.png" width="544"><br>Before: 48 px icon, never grayed until bought.</td>
-</tr>
-<tr>
-<td><img src="img/144-after.png" width="544"><br>After: 32 px icon, grayed when unaffordable, maxed unchanged.</td>
+<td><img src="img/144-before.png" width="540"><br>Before: 48 px icon, never grayed until bought.</td>
+<td><img src="img/144-after.png" width="540"><br>After: 32 px icon, grayed when unaffordable, maxed unchanged.</td>
 </tr>
 </table>
 

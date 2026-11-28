@@ -116,9 +116,9 @@ class GameHUD:
         """The plane-upgrade button and its icon: grayed like a buy button while
         the upgrade is unaffordable, and grayed for good (maxed, clicks do
         nothing) once planes are upgraded. Maxed wins over unaffordable."""
-        if self._game_state.plane_level >= 2:
+        if self._game_state.planes_upgraded:
             state = MAXED
-        elif self._game_state.money < self._tower_config.prices[3][1]:
+        elif self._game_state.money < self._tower_config.plane_upgrade_price:
             state = disabled_state(None)
         else:
             state = None
@@ -141,7 +141,7 @@ class GameHUD:
         plane's in its level-2 look once planes are upgraded."""
         money = self._game_state.money
         for i, button in enumerate(self.buy_buttons):
-            look = "lvl2" if i == 3 and self._game_state.plane_level == 2 else None
+            look = "lvl2" if i == 3 and self._game_state.planes_upgraded else None
             affordable = money >= self._tower_config.prices[i][0]
             state = look if affordable else disabled_state(look)
             if button.state != state:  # each kill pays: skip needless redraws

@@ -314,7 +314,7 @@ def test_a_grayed_look_is_gray(game):
 
 
 def test_the_upgraded_plane_has_a_disabled_look_too(game, mouse):
-    set_money(game, game.tower_config.prices[3][1])
+    set_money(game, game.tower_config.plane_upgrade_price)
     click(game, mouse, panel(game)["upgrade_plane_button"])
     assert game.game_state.plane_level == 2
 
@@ -383,7 +383,7 @@ def test_a_denied_key_brings_the_hidden_money_counter_back(game):
 
 
 def test_the_unaffordable_plane_upgrade_is_denied_the_same_way(game, mouse):
-    set_money(game, game.tower_config.prices[3][1] - 1)
+    set_money(game, game.tower_config.plane_upgrade_price - 1)
 
     click(game, mouse, panel(game)["upgrade_plane_button"])
 
@@ -393,7 +393,7 @@ def test_the_unaffordable_plane_upgrade_is_denied_the_same_way(game, mouse):
 
 
 def test_an_affordable_plane_upgrade_clicks_as_before(game, mouse):
-    set_money(game, game.tower_config.prices[3][1])
+    set_money(game, game.tower_config.plane_upgrade_price)
 
     click(game, mouse, panel(game)["upgrade_plane_button"])
 
@@ -412,7 +412,7 @@ def test_an_affordable_pick_plays_no_denied_sound(game):
 
 
 def upgrade_price(game):
-    return game.tower_config.prices[3][1]
+    return game.tower_config.plane_upgrade_price
 
 
 def plane_upgrade_looks(game):
@@ -459,7 +459,7 @@ def test_the_unaffordable_plane_upgrade_shows_the_normal_hover_look(game, mouse)
     game.mouse.update()
     game.handle_event(pygame.event.Event(pygame.MOUSEMOTION, pos=pos, rel=(0, 0)))
 
-    assert button._active_surface is not button.images["disabled"]
+    assert button._active_surface is button._hover_images[None]
 
 
 def test_pressing_u_while_unaffordable_is_still_denied_and_stays_gray(game):
@@ -486,7 +486,8 @@ def test_maxed_wins_over_unaffordable_and_over_huge_money(game, mouse):
 def test_the_plane_upgrade_icon_is_drawn_at_32_px_like_its_neighbors(game):
     """32x32 in config/panels.yaml, the size of the other icons in the column
     (the live objects are scaled to the window, so compare ratios)."""
-    config = yaml.safe_load(Path("config/panels.yaml").read_text(encoding="utf-8"))
+    panels_yaml = Path(__file__).resolve().parent.parent / "config" / "panels.yaml"
+    config = yaml.safe_load(panels_yaml.read_text(encoding="utf-8"))
     objects = {}
     for p in config["panels"].values():
         objects.update(p.get("objects", {}))
@@ -502,7 +503,7 @@ def test_the_plane_upgrade_icon_is_drawn_at_32_px_like_its_neighbors(game):
 
 
 def buy_plane_upgrade(game, mouse):
-    set_money(game, game.tower_config.prices[3][1] + 1000)
+    set_money(game, game.tower_config.plane_upgrade_price + 1000)
     click(game, mouse, panel(game)["upgrade_plane_button"])
     assert game.game_state.plane_level == 2
     game.played.clear()
@@ -608,7 +609,7 @@ def test_the_maxed_upgrade_survives_a_window_resize(game, mouse):
 
 
 def test_u_upgrades_the_planes_like_a_click(game):
-    set_money(game, game.tower_config.prices[3][1] + 50)
+    set_money(game, game.tower_config.plane_upgrade_price + 50)
 
     key(game, pygame.K_u)
 
@@ -620,7 +621,7 @@ def test_u_upgrades_the_planes_like_a_click(game):
 
 
 def test_u_when_unaffordable_is_denied_like_a_click(game):
-    set_money(game, game.tower_config.prices[3][1] - 1)
+    set_money(game, game.tower_config.plane_upgrade_price - 1)
 
     key(game, pygame.K_u)
 
@@ -630,7 +631,7 @@ def test_u_when_unaffordable_is_denied_like_a_click(game):
 
 
 def test_u_once_maxed_does_nothing(game):
-    set_money(game, game.tower_config.prices[3][1] + 1000)
+    set_money(game, game.tower_config.plane_upgrade_price + 1000)
     key(game, pygame.K_u)
     money = game.game_state.money
     game.played.clear()
@@ -654,7 +655,7 @@ def test_u_once_maxed_does_nothing(game):
     ],
 )
 def test_u_repeats_and_chords_are_ignored(game, extra):
-    set_money(game, game.tower_config.prices[3][1] + 50)
+    set_money(game, game.tower_config.plane_upgrade_price + 50)
 
     key(game, pygame.K_u, **extra)
 
@@ -663,7 +664,7 @@ def test_u_repeats_and_chords_are_ignored(game, extra):
 
 
 def test_u_waits_while_the_pause_menu_is_open(game):
-    set_money(game, game.tower_config.prices[3][1] + 50)
+    set_money(game, game.tower_config.plane_upgrade_price + 50)
     game._open_pause_menu()
 
     key(game, pygame.K_u)
@@ -672,7 +673,7 @@ def test_u_waits_while_the_pause_menu_is_open(game):
 
 
 def test_u_waits_while_a_popup_is_open(game):
-    set_money(game, game.tower_config.prices[3][1] + 50)
+    set_money(game, game.tower_config.plane_upgrade_price + 50)
     game._victory_popup_open = True
 
     key(game, pygame.K_u)
@@ -682,7 +683,7 @@ def test_u_waits_while_a_popup_is_open(game):
 
 def test_u_works_while_the_hud_is_hidden(game):
     """Like the other hotkeys: a hidden HUD doesn't stop U."""
-    set_money(game, game.tower_config.prices[3][1] + 50)
+    set_money(game, game.tower_config.plane_upgrade_price + 50)
     key(game, pygame.K_TAB)
     game.hud_slide.update(SLIDE_MS + 50)
 

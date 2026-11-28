@@ -383,7 +383,7 @@ class TowerPlacementController:
     def _draw_cursor_preview(self, surface: pygame.Surface, mouse_pos: tuple) -> None:
         index = (
             4
-            if self.buying_tower_type == 4 and self._game_state.plane_level == 2
+            if self.buying_tower_type == 4 and self._game_state.planes_upgraded
             else self.buying_tower_type - 1
         )
         mx, my = mouse_pos

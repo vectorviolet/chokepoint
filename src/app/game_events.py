@@ -280,7 +280,7 @@ class GameEventsMixin:
         its click sound, or plays the denied sound and flashes the money
         counter if it's unaffordable. Nothing at all once it's bought (the
         button is grayed)."""
-        if self.game_state.plane_level != 1:
+        if self.game_state.planes_upgraded:
             return  # maxed: grayed, and a click does nothing (not even a sound)
         if not self._buy_plane_upgrade():
             self._deny_purchase()  # the denied sound only, like a refused tower pick
@@ -292,9 +292,9 @@ class GameEventsMixin:
         price. False, and nothing changes, if it's already bought or not
         affordable. The HUD button and the balance simulator both buy it
         through here."""
-        if self.game_state.plane_level != 1:
+        if self.game_state.planes_upgraded:
             return False
-        price = self.tower_config.prices[3][1]
+        price = self.tower_config.plane_upgrade_price
         if self.game_state.money < price:
             return False
         # plane_level first: the money listener then shows the plane's buy
