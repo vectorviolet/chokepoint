@@ -39,6 +39,11 @@ class TowerConfig:
     # be targeted. 0 = none (every tower but the heavy cannon).
     min_ranges: list[list[int]] = field(default_factory=list)
 
+    @property
+    def plane_upgrade_price(self) -> int:
+        """The cost of the global plane upgrade (the planes' level-2 price)."""
+        return self.prices[3][1]
+
 
 class GameState:
     """Pure game state — no pygame, no rendering, no game-object lists."""
@@ -53,7 +58,7 @@ class GameState:
         # The enemy clicked for its HP numbers; never saved. At most one of
         # selected_tower / selected_enemy is set at a time.
         self.selected_enemy: "Enemy | None" = None
-        self.plane_level: int = 1
+        self.plane_level: int = 1  # 1, or 2 once the global upgrade is bought
         self.has_won: bool = False
         # Game time in ms: advances one TICK_MS * speed per tick while the
         # game runs, and stands still while it's paused. Every gameplay
@@ -65,6 +70,11 @@ class GameState:
         self._money_cbs: list[Callable[[int], None]] = []
         self._lives_cbs: list[Callable[[int], None]] = []
         self._level_cbs: list[Callable[[int], None]] = []
+
+    @property
+    def planes_upgraded(self) -> bool:
+        """True once the global plane upgrade is bought (the max level)."""
+        return self.plane_level >= 2
 
     # ── listeners ────────────────────────────────────────────────────────────
 

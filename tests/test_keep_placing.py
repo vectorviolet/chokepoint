@@ -312,7 +312,7 @@ def test_a_grayed_look_is_gray(game):
 
 
 def test_the_upgraded_plane_has_a_disabled_look_too(game, mouse):
-    set_money(game, game.tower_config.prices[3][1])
+    set_money(game, game.tower_config.plane_upgrade_price)
     click(game, mouse, panel(game)["upgrade_plane_button"])
     assert game.game_state.plane_level == 2
 
@@ -381,7 +381,7 @@ def test_a_denied_key_brings_the_hidden_money_counter_back(game):
 
 
 def test_the_unaffordable_plane_upgrade_is_denied_the_same_way(game, mouse):
-    set_money(game, game.tower_config.prices[3][1] - 1)
+    set_money(game, game.tower_config.plane_upgrade_price - 1)
 
     click(game, mouse, panel(game)["upgrade_plane_button"])
 
@@ -391,7 +391,7 @@ def test_the_unaffordable_plane_upgrade_is_denied_the_same_way(game, mouse):
 
 
 def test_an_affordable_plane_upgrade_clicks_as_before(game, mouse):
-    set_money(game, game.tower_config.prices[3][1])
+    set_money(game, game.tower_config.plane_upgrade_price)
 
     click(game, mouse, panel(game)["upgrade_plane_button"])
 
@@ -406,11 +406,86 @@ def test_an_affordable_pick_plays_no_denied_sound(game):
     assert not game.hud.is_flashing
 
 
+# ── the plane upgrade's affordability look (#144) ────────────────────────────
+
+
+def upgrade_price(game):
+    return game.tower_config.plane_upgrade_price
+
+
+def plane_upgrade_looks(game):
+    return (
+        panel(game)["upgrade_plane_button"].state,
+        panel(game)["upgrade_plane_button_icon"].state,
+    )
+
+
+def test_the_unaffordable_plane_upgrade_is_grayed_like_a_buy_button(game):
+    set_money(game, upgrade_price(game) - 1)
+
+    assert plane_upgrade_looks(game) == ("disabled", "disabled")
+    button = panel(game)["upgrade_plane_button"]
+    assert button.images["disabled"].get_size() == button.images[None].get_size()
+    icon = panel(game)["upgrade_plane_button_icon"]
+    assert opaque_colors(icon.images["disabled"]) == {True}  # all gray
+
+
+def test_the_affordable_plane_upgrade_looks_normal(game):
+    set_money(game, upgrade_price(game))
+
+    assert plane_upgrade_looks(game) == (None, None)
+
+
+def test_the_plane_upgrade_look_follows_the_money_both_ways(game):
+    price_ = upgrade_price(game)
+    set_money(game, price_ - 1)
+    assert plane_upgrade_looks(game) == ("disabled", "disabled")
+
+    game.game_state.increase_money(1)
+    assert plane_upgrade_looks(game) == (None, None)
+
+    game.game_state.decrease_money(1)
+    assert plane_upgrade_looks(game) == ("disabled", "disabled")
+
+
+def test_the_unaffordable_plane_upgrade_shows_the_normal_hover_look(game, mouse):
+    """Like the buy buttons: the gray gives way to the normal hover look."""
+    set_money(game, upgrade_price(game) - 1)
+    button = panel(game)["upgrade_plane_button"]
+    pos = button.rect.center
+    mouse["pos"] = pos
+    game.mouse.update()
+    game.handle_event(pygame.event.Event(pygame.MOUSEMOTION, pos=pos, rel=(0, 0)))
+
+    assert button._active_surface is button._hover_images[None]
+
+
+def test_pressing_u_while_unaffordable_is_still_denied_and_stays_gray(game):
+    set_money(game, upgrade_price(game) - 1)
+
+    key(game, pygame.K_u)
+
+    assert game.game_state.plane_level == 1
+    assert game.played == [denied_sound(game)]
+    assert game.hud.is_flashing
+    assert plane_upgrade_looks(game) == ("disabled", "disabled")
+
+
+def test_maxed_wins_over_unaffordable_and_over_huge_money(game, mouse):
+    buy_plane_upgrade(game, mouse)
+    assert_maxed(game)
+
+    set_money(game, 0)
+    assert plane_upgrade_looks(game) == ("maxed", "maxed")
+    set_money(game, 10_000_000)
+    assert plane_upgrade_looks(game) == ("maxed", "maxed")
+
+
 # ── the maxed plane upgrade ──────────────────────────────────────────────────
 
 
 def buy_plane_upgrade(game, mouse):
-    set_money(game, game.tower_config.prices[3][1] + 1000)
+    set_money(game, game.tower_config.plane_upgrade_price + 1000)
     click(game, mouse, panel(game)["upgrade_plane_button"])
     assert game.game_state.plane_level == 2
     game.played.clear()
@@ -423,26 +498,31 @@ def opaque_colors(image):
     return {c.r == c.g == c.b for c in pixels if c.a > 0}
 
 
+def pixels(image):
+    return pygame.image.tobytes(image, "RGBA")
+
+
 def assert_maxed(game):
+    """The yellow "on" look (the one auto-pause and keep placing use) with the
+    icon in full color."""
     button = panel(game)["upgrade_plane_button"]
     assert button.state == "maxed"
-    image = button.images["maxed"]
-    w, h = image.get_size()
-    c = image.get_at((w // 2, h // 2))
-    assert c.r == c.g == c.b  # the grayscale look of an unaffordable buy button
+    yellow = panel(game)["auto_pause_button"].images["enabled"]
+    assert pixels(button.images["maxed"]) == pixels(yellow)
     icon = panel(game)["upgrade_plane_button_icon"]
     assert icon.state == "maxed"
-    assert False in opaque_colors(icon.images[None])  # the icon has color (the arrow)
-    assert opaque_colors(icon.images["maxed"]) == {True}  # the maxed look: all gray
+    assert False in opaque_colors(icon.images["maxed"])  # still has its color
+    assert pixels(icon.images["maxed"]) == pixels(icon.images[None])
 
 
 def test_before_the_upgrade_it_shows_the_plane_icon_and_no_text(game):
+    set_money(game, upgrade_price(game))
     assert panel(game)["upgrade_plane_button"].state is None
     assert panel(game)["upgrade_plane_button_icon"].state is None
     assert "upgrade_plane_button_text" not in panel(game)
 
 
-def test_the_bought_upgrade_is_grayed(game, mouse):
+def test_the_bought_upgrade_is_yellow_with_a_full_color_icon(game, mouse):
     rest = panel(game)["upgrade_plane_button"].rect.copy()
 
     buy_plane_upgrade(game, mouse)
@@ -451,7 +531,7 @@ def test_the_bought_upgrade_is_grayed(game, mouse):
     assert panel(game)["upgrade_plane_button"].rect == rest  # the column stays put
 
 
-def test_the_maxed_look_stays_while_hovered(game, mouse):
+def test_the_maxed_look_stays_yellow_while_hovered(game, mouse):
     buy_plane_upgrade(game, mouse)
     button = panel(game)["upgrade_plane_button"]
     pos = button.rect.center
@@ -461,7 +541,8 @@ def test_the_maxed_look_stays_while_hovered(game, mouse):
     game.update()
     game.draw()
 
-    assert button._active_surface is button.images["maxed"]
+    assert pixels(button._active_surface) == pixels(button.images["maxed"])
+    assert button._active_surface is button._hover_images["maxed"]
 
 
 def test_a_click_on_the_maxed_upgrade_does_nothing(game, mouse):
@@ -485,7 +566,7 @@ def test_the_maxed_upgrade_is_restored_from_a_save(game, mouse, make_game):
     game._leave_game_for_main_menu()
 
     restarted = make_game()
-    assert panel(restarted)["upgrade_plane_button"].state is None  # a new game
+    assert panel(restarted)["upgrade_plane_button"].state != "maxed"  # a new game
     restarted._load_game()
 
     assert restarted.game_state.plane_level == 2
@@ -496,6 +577,7 @@ def test_a_new_game_brings_the_upgrade_back(game, mouse):
     buy_plane_upgrade(game, mouse)
 
     game._start_new_game()
+    set_money(game, upgrade_price(game))
 
     assert panel(game)["upgrade_plane_button"].state is None
     assert panel(game)["upgrade_plane_button_icon"].state is None
@@ -514,7 +596,7 @@ def test_the_maxed_upgrade_survives_a_window_resize(game, mouse):
 
 
 def test_u_upgrades_the_planes_like_a_click(game):
-    set_money(game, game.tower_config.prices[3][1] + 50)
+    set_money(game, game.tower_config.plane_upgrade_price + 50)
 
     key(game, pygame.K_u)
 
@@ -526,7 +608,7 @@ def test_u_upgrades_the_planes_like_a_click(game):
 
 
 def test_u_when_unaffordable_is_denied_like_a_click(game):
-    set_money(game, game.tower_config.prices[3][1] - 1)
+    set_money(game, game.tower_config.plane_upgrade_price - 1)
 
     key(game, pygame.K_u)
 
@@ -536,7 +618,7 @@ def test_u_when_unaffordable_is_denied_like_a_click(game):
 
 
 def test_u_once_maxed_does_nothing(game):
-    set_money(game, game.tower_config.prices[3][1] + 1000)
+    set_money(game, game.tower_config.plane_upgrade_price + 1000)
     key(game, pygame.K_u)
     money = game.game_state.money
     game.played.clear()
@@ -560,7 +642,7 @@ def test_u_once_maxed_does_nothing(game):
     ],
 )
 def test_u_repeats_and_chords_are_ignored(game, extra):
-    set_money(game, game.tower_config.prices[3][1] + 50)
+    set_money(game, game.tower_config.plane_upgrade_price + 50)
 
     key(game, pygame.K_u, **extra)
 
@@ -569,7 +651,7 @@ def test_u_repeats_and_chords_are_ignored(game, extra):
 
 
 def test_u_waits_while_the_pause_menu_is_open(game):
-    set_money(game, game.tower_config.prices[3][1] + 50)
+    set_money(game, game.tower_config.plane_upgrade_price + 50)
     game._open_pause_menu()
 
     key(game, pygame.K_u)
@@ -578,7 +660,7 @@ def test_u_waits_while_the_pause_menu_is_open(game):
 
 
 def test_u_waits_while_a_popup_is_open(game):
-    set_money(game, game.tower_config.prices[3][1] + 50)
+    set_money(game, game.tower_config.plane_upgrade_price + 50)
     game._victory_popup_open = True
 
     key(game, pygame.K_u)
@@ -588,7 +670,7 @@ def test_u_waits_while_a_popup_is_open(game):
 
 def test_u_works_while_the_hud_is_hidden(game):
     """Like the other hotkeys: a hidden HUD doesn't stop U."""
-    set_money(game, game.tower_config.prices[3][1] + 50)
+    set_money(game, game.tower_config.plane_upgrade_price + 50)
     key(game, pygame.K_TAB)
     game.hud_slide.update(SLIDE_MS + 50)
 

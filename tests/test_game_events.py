@@ -167,7 +167,7 @@ def make_game_panel():
     }
 
 
-PLANE_UPGRADE_PRICE = load_tower_config().prices[3][1]
+PLANE_UPGRADE_PRICE = load_tower_config().plane_upgrade_price
 
 
 class FakeGame(GameEventsMixin):
