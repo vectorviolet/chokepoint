@@ -21,6 +21,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 ### Changed
 
 - The downloaded game keeps its settings and saved run in your user-data folder (`%APPDATA%\VectorViolet\chokepoint\saves` on Windows, and the macOS and Linux equivalents) instead of inside the game folder, so an uninstall or update keeps them. Old saves (in `_internal\saves` of the old game folder) are not moved over. Running from source and the browser version are unchanged ([#197](https://github.com/vectorviolet/chokepoint/pull/197), [ADR 0011](docs/decisions/0011-saves-in-the-user-data-folder.md)).
+- The plane-upgrade button is grayed like the tower buy buttons whenever you can't afford the upgrade (it follows your money live; clicking or pressing U is still denied), and its icon is drawn at 32 px like the other buttons in the column ([#205](https://github.com/vectorviolet/chokepoint/pull/205), [devlog](docs/devlog/2026-11-04-planes-icon.md)).
 
 ### Fixed
 

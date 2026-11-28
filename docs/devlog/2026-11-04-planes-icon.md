@@ -1,5 +1,5 @@
 # UPG PLANES button as an icon, with key U
-<!-- index | refs: #131, #141, PR #137, PR #147 -->
+<!-- index | refs: #131, #141, #144, PR #137, PR #147, PR #205 -->
 
 **Date:** 2026-11-04 · **Area:** UI, controls · **Issue:** [#131](https://github.com/vectorviolet/chokepoint/issues/131)
 
@@ -62,8 +62,40 @@ part of the wing, so it went to the corner and the plane moved down and left to 
 </table>
 
 The arrow had to shrink (58 px instead of 64 px: at 64 px it hid the plane's nose), so it
-reads slightly smaller than before. The icon is still shown at 48 px; going to 32 px is a separate
-1.1 card.
+reads slightly smaller than before. The icon was still shown at 48 px then; the next update changes that.
+
+## Update: grayed when unaffordable, icon at 32 px (#144)
+
+On 2026-11-04 the owner made two more decisions
+([#144](https://github.com/vectorviolet/chokepoint/issues/144)): gray the button out whenever the
+upgrade can't be afforded, the way the tower buy buttons are, and draw the icon at 32 px like the
+hourglass and keep-placing icons in the same column (it was 48 px).
+
+- **Gray when unaffordable.** `GameHUD.refresh_plane_upgrade()` now also runs the buy buttons' check
+  (it is called from the same `_check_purchasing_power` as `refresh_buy_buttons()`), so it follows
+  the money live in both directions. Button and icon use the buy buttons' `disabled` state, built by
+  the same grayscale-and-darken helper. Once bought the `maxed` state wins, whatever the money is.
+  Both grays are the same image, so maxed and unaffordable look identical; no new look was invented.
+- **Hover** matches the buy buttons: an unaffordable button still shows its normal hover look, while
+  the bought one keeps its gray while hovered (as before).
+- **Clicking or pressing U while unaffordable** is unchanged: the denied sound and the money flash.
+- **32 px**: `upgrade_plane_button_icon` in `config/panels.yaml` is `[32, 32]` now.
+
+Before and after, in the order affordable, unaffordable, maxed (the column is shown at 2x):
+
+<table>
+<tr>
+<td><img src="img/144-before.png" width="544"><br>Before: 48 px icon, never grayed until bought.</td>
+</tr>
+<tr>
+<td><img src="img/144-after.png" width="544"><br>After: 32 px icon, grayed when unaffordable, maxed unchanged.</td>
+</tr>
+</table>
+
+The plane and its arrow still read at 32 px (the arrow stays a clear triangle, the plane's wings
+and tail stay distinct). In the gray looks the dark outline blends with the dark button, so the icon
+is fainter there than the colored one; that was already true of the maxed look and is the same
+as before.
 
 ## Rejected alternatives
 
@@ -77,7 +109,8 @@ reads slightly smaller than before. The icon is still shown at 48 px; going to 3
 
 The button is language-neutral and U upgrades the planes. Covered by `tests/test_keep_placing.py`
 (U buys it, is denied when unaffordable, does nothing once maxed or on repeat/chords, waits for
-the pause menu and popups) and `tests/test_game_hud.py`.
+the pause menu and popups; the affordability gray, live in both directions, maxed winning, the 32 px
+icon) and `tests/test_game_hud.py`.
 
 ## Revisit if
 

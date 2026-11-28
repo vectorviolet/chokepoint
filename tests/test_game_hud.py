@@ -156,7 +156,7 @@ def test_rebind_panel_refetches_text_objects_and_reapplies_prices(tower_config):
 
 
 def test_plane_upgrade_button_and_icon_gray_out_together_once_bought(tower_config):
-    hud, panel, game_state = make_hud(tower_config)
+    hud, panel, game_state = make_hud(tower_config, money=tower_config.prices[3][1])
     assert panel["upgrade_plane_button"].state is None
     assert panel["upgrade_plane_button_icon"].state is None
 

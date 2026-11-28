@@ -93,27 +93,37 @@ class GameHUD:
 
     def _bind_plane_upgrade(self, panel_manager: PanelManager) -> None:
         """The plane-upgrade button and its icon each get a grayed copy of
-        their look, shown once the upgrade is bought (see
+        their look: the buy buttons' disabled one while the upgrade is
+        unaffordable, the maxed one once it's bought (see
         refresh_plane_upgrade)."""
         self._plane_upgrade_button = panel_manager["game"][PLANE_UPGRADE]
         self._plane_upgrade_icon = panel_manager["game"]["upgrade_plane_button_icon"]
         button = self._plane_upgrade_button
-        maxed = _grayed(button.images[None])
-        button.add_surface(MAXED, maxed)
-        # The same grayed look while hovered: pygamine has no public setter
-        # for a generated hover surface, so it goes in the hover table.
+        icon = self._plane_upgrade_icon
+        for obj in (button, icon):
+            gray = _grayed(obj.images[None])
+            obj.add_surface(disabled_state(None), gray)
+            obj.add_surface(MAXED, gray)
+        # Once bought, the gray holds while hovered: pygamine has no public
+        # setter for a generated hover surface, so it goes in the hover table.
+        # Unaffordable has no entry, so hovering shows the normal hover look,
+        # as it does on the buy buttons.
         hover_images = getattr(button, "_hover_images", None)
         if hover_images is not None:
-            hover_images[MAXED] = maxed
-        icon = self._plane_upgrade_icon
-        icon.add_surface(MAXED, _grayed(icon.images[None]))
+            hover_images[MAXED] = button.images[MAXED]
 
     def refresh_plane_upgrade(self) -> None:
-        """Once planes are upgraded (the max level), the plane-upgrade button
-        and its icon are grayed and clicks on it do nothing."""
-        state = MAXED if self._game_state.plane_level >= 2 else None
+        """The plane-upgrade button and its icon: grayed like a buy button while
+        the upgrade is unaffordable, and grayed for good (maxed, clicks do
+        nothing) once planes are upgraded. Maxed wins over unaffordable."""
+        if self._game_state.plane_level >= 2:
+            state = MAXED
+        elif self._game_state.money < self._tower_config.prices[3][1]:
+            state = disabled_state(None)
+        else:
+            state = None
         for obj in (self._plane_upgrade_button, self._plane_upgrade_icon):
-            if obj.state != state:
+            if obj.state != state:  # each kill pays: skip needless redraws
                 obj.set_state(state)
 
     def _bind_buy_buttons(self, panel_manager: PanelManager) -> None:
