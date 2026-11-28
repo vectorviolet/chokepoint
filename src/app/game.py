@@ -872,11 +872,21 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     @override
     def handle_event(self, event):
-        if event.type == pygame.WINDOWFOCUSLOST:
+        if web.is_web():
+            # The browser's page state is the only truth there (web.py); stray
+            # SDL focus events must not clear the flag or arm the swallow.
+            if event.type in (pygame.WINDOWFOCUSLOST, pygame.WINDOWFOCUSGAINED):
+                return
+            # Events are handled before update(): a click that refocuses the
+            # page must be swallowed here, not a frame later.
+            if not self._window_focused and web.is_page_focused():
+                self._window_focused = True
+                self._on_focus_gained()
+        elif event.type == pygame.WINDOWFOCUSLOST:
             self._window_focused = False
             self._focus_lost_pending = True  # acted on in update(): _sync_focus
             return
-        if event.type == pygame.WINDOWFOCUSGAINED:
+        elif event.type == pygame.WINDOWFOCUSGAINED:
             self._window_focused = True
             self._focus_lost_pending = False
             self._on_focus_gained()
@@ -939,7 +949,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             and not self._any_popup_open()
         ):
             self._open_pause_menu()
-            self._paused_by_focus_loss = True
+            # Only a pause the window is still away from has a refocusing click
+            # to swallow; a tab switched back to (focus already back) has none.
+            self._paused_by_focus_loss = not self._window_focused
 
     def _swallow_input(self, event) -> bool:
         """True for a mouse press within REFOCUS_CLICK_WINDOW_MS of a

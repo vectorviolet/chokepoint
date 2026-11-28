@@ -206,6 +206,7 @@ class GameEventsMixin:
         if not self.pause_panel.is_open:
             return
         self.pause_panel.close()
+        self._paused_by_focus_loss = False
         if self._resume_on_unpause:
             self._set_started(True)
         self._resume_on_unpause = False
@@ -214,6 +215,7 @@ class GameEventsMixin:
         """The pause menu's Main menu: what the HUD menu button did before
         the pause menu -- pause, save the run, go to the main menu."""
         self.pause_panel.close()
+        self._paused_by_focus_loss = False
         self._resume_on_unpause = False
         self.game_state.is_started = False
         self._save_game()

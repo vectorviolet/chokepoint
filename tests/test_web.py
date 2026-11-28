@@ -431,7 +431,7 @@ def test_a_tab_switch_pauses_even_though_the_focus_is_back(web_game, browser):
     web_game.update()
 
     assert web_game.pause_panel.is_open
-    assert web_game._paused_by_focus_loss
+    assert not web_game._paused_by_focus_loss  # focus is back: no click to swallow
     assert not web_game.game_state.is_started
 
 
@@ -507,10 +507,11 @@ def test_the_click_that_refocuses_the_page_is_swallowed(web_game, browser):
     browser.lose_focus()  # switched to another window...
     web_game.update()
     browser.document.focused = True  # ...and back
-    web_game.update()
     main_menu = web_game.panel_manager["game"]["pause_main_menu"]
 
-    press_and_release(web_game, main_menu.rect.center)  # the refocusing click
+    # The frame handles events before update(): the refocusing click comes first.
+    press_and_release(web_game, main_menu.rect.center)
+    web_game.update()
 
     assert web_game.panel_manager.current_panel == "game"
     assert web_game.pause_panel.is_open
@@ -518,6 +519,42 @@ def test_the_click_that_refocuses_the_page_is_swallowed(web_game, browser):
     press_and_release(web_game, main_menu.rect.center)  # a real click
 
     assert web_game.panel_manager.current_panel == "main_menu"
+
+
+def test_a_tab_switch_pause_leaves_no_stale_swallow(web_game, browser):
+    start_battle(web_game)
+    browser.lose_focus(back=True)  # tab switched away and back
+    web_game.update()
+    back = web_game.panel_manager["game"]["pause_back"]
+
+    press_and_release(web_game, back.rect.center)  # the player's first click
+
+    assert not web_game.pause_panel.is_open
+
+
+def test_closing_the_pause_menu_clears_the_focus_loss_flag(web_game, browser):
+    start_battle(web_game)
+    browser.lose_focus()
+    web_game.update()
+    assert web_game._paused_by_focus_loss
+
+    web_game._close_pause_menu()
+
+    assert not web_game._paused_by_focus_loss
+
+
+@pytest.mark.parametrize("kind", [pygame.WINDOWFOCUSLOST, pygame.WINDOWFOCUSGAINED])
+def test_sdl_focus_events_are_ignored_on_the_web(web_game, browser, kind):
+    start_battle(web_game)
+    browser.lose_focus()
+    web_game.update()  # paused, the page unfocused
+
+    web_game.handle_event(pygame.event.Event(kind))
+
+    assert not web_game._window_focused
+    assert web_game._paused_by_focus_loss
+    assert web_game._swallow_press_until is None
+    assert not web_game._focus_lost_pending
 
 
 def test_desktop_never_asks_the_page(desktop_game, monkeypatch):

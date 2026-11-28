@@ -25,7 +25,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 ### Fixed
 
 - The installer only clears `_internal` in a folder that already holds Chokepoint, so a shared folder like `C:\Games` is never wiped.
-- "Pause on focus loss" works in the web build: switching to another browser tab or window opens the pause menu, and edge scrolling stops while the page is unfocused ([#192](https://github.com/vectorviolet/chokepoint/issues/192)).
+- "Pause on focus loss" works in the web build: switching to another browser tab or window opens the pause menu, and edge scrolling stops while the page is unfocused ([#204](https://github.com/vectorviolet/chokepoint/pull/204)).
 
 ### Development
 
