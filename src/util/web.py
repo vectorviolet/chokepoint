@@ -42,3 +42,44 @@ def toggle_fullscreen() -> None:
         window.document.exitFullscreen()
     else:
         window.document.documentElement.requestFullscreen()
+
+
+# The page script that watches the browser's focus. It runs in the page (via
+# `eval`) instead of handing pygbag a Python callback: a page script keeps
+# working while the game isn't running frames (a hidden tab gets none), so the
+# loss is still recorded when the player comes back, and it needs no
+# proxy-object lifetime handling. The game polls the latch once per frame.
+# `visibilitychange` covers tab switches, `blur` covers other windows; the
+# browser's own fullscreen (F11, the Fullscreen setting) fires neither.
+_FOCUS_WATCHER_JS = """
+if (!window.chokepointFocus) {
+  window.chokepointFocus = {lost: false};
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { window.chokepointFocus.lost = true; }
+  });
+  window.addEventListener("blur", function () {
+    window.chokepointFocus.lost = true;
+  });
+}
+"""
+
+
+def watch_focus() -> None:
+    """Starts recording focus losses (once; repeated calls change nothing)."""
+    _window().eval(_FOCUS_WATCHER_JS)
+
+
+def take_focus_loss() -> bool:
+    """True if the page lost focus (tab hidden or window blurred) since the
+    last call, even if it has the focus again by now; clears that record.
+    `watch_focus()` must have run."""
+    state = _window().chokepointFocus
+    lost = bool(state.lost)
+    state.lost = False
+    return lost
+
+
+def is_page_focused() -> bool:
+    """True while the page is visible and its window has the focus."""
+    document = _window().document
+    return not document.hidden and bool(document.hasFocus())

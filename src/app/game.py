@@ -210,7 +210,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         )
         if not web.is_web():  # the browser has no window modes or sizes to restore
             self.restore_window_settings(saved_settings)
-        self._window_focused = pygame.key.get_focused()  # the display exists now
+        if web.is_web():
+            web.watch_focus()
+        self._window_focused = self._read_window_focus()  # the display exists now
 
         window_transform = Transform((0, 0), self.size)
         self.towers: list[BaseTower] = []
@@ -875,16 +877,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self._focus_lost_pending = True  # acted on in update(): _sync_focus
             return
         if event.type == pygame.WINDOWFOCUSGAINED:
-            # No auto-resume: the pause menu stays open. The click that brings
-            # the window back must not land on it, so the first press is dropped.
             self._window_focused = True
             self._focus_lost_pending = False
-            self._swallow_press_until = (
-                pygame.time.get_ticks() + REFOCUS_CLICK_WINDOW_MS
-                if self._paused_by_focus_loss
-                else None
-            )
-            self._paused_by_focus_loss = False
+            self._on_focus_gained()
             return
         if self._swallow_input(event):
             return
@@ -900,6 +895,21 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         ):
             self._toggle_music()
 
+    def _read_window_focus(self) -> bool:
+        """The window's real focus: the browser's on the web (pygbag's SDL
+        doesn't report it reliably), SDL's on the desktop."""
+        return web.is_page_focused() if web.is_web() else pygame.key.get_focused()
+
+    def _on_focus_gained(self) -> None:
+        """No auto-resume: the pause menu stays open. The click that brings
+        the window back must not land on it, so the first press is dropped."""
+        self._swallow_press_until = (
+            pygame.time.get_ticks() + REFOCUS_CLICK_WINDOW_MS
+            if self._paused_by_focus_loss
+            else None
+        )
+        self._paused_by_focus_loss = False
+
     def _sync_focus(self) -> None:
         """Called each update(). The window's real focus decides, not the
         events alone: SDL sends a focus-lost/-gained pair when the window
@@ -907,12 +917,23 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         events of the intro. A focus-lost event only counts if the window is
         still unfocused now; then, with "Pause on focus loss" on, a battle
         with no popup open gets the pause menu exactly as with Esc (nothing in
-        the menus)."""
-        self._window_focused = pygame.key.get_focused()
+        the menus).
+
+        On the web the browser's own record decides instead (web.py): a hidden
+        tab runs no frames, so the player may be back before the next update
+        and the loss counts although the focus is already back. The web has no
+        F11 lost/gained pair to ignore (fullscreen is the browser's)."""
+        was_focused = self._window_focused
+        self._window_focused = self._read_window_focus()
         pending, self._focus_lost_pending = self._focus_lost_pending, False
+        if web.is_web():
+            lost = web.take_focus_loss()
+            if self._window_focused and not was_focused:
+                self._on_focus_gained()  # no gained event reaches the game
+        else:
+            lost = pending and not self._window_focused
         if (
-            pending
-            and not self._window_focused
+            lost
             and self.toggles["pause_on_focus_loss"]
             and self.panel_manager.current_panel == "game"
             and not self._any_popup_open()

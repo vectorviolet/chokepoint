@@ -379,3 +379,151 @@ def test_keyboard_focus_and_click_dispatch_share_the_visible_rows(web_game):
     focus = {web_game.settings_tabs.name_of(b) for b in _focus(web_game)}
     assert {row.button for row in tab.visible_rows} <= focus
     assert "window_size_next_button" not in {row.button for row in tab.visible_rows}
+
+
+# ── pause on focus loss ───────────────────────────────────────────────────────
+
+
+def start_battle(game):
+    game.panel_manager.current_panel = "game"
+    game._set_started(True)
+
+
+def press_and_release(game, pos):
+    game.mouse.position = pos
+    for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+        game.handle_event(pygame.event.Event(kind, button=1, pos=pos))
+
+
+def test_the_focus_watcher_is_installed_once_at_startup(web_game, browser):
+    assert len(browser.evals) == 1
+    assert "visibilitychange" in browser.evals[0]
+    assert "blur" in browser.evals[0]
+
+
+def test_the_latch_reads_and_clears(web_game, browser):
+    assert not web.take_focus_loss()
+
+    browser.lose_focus()
+
+    assert web.take_focus_loss()
+    assert not web.take_focus_loss()
+
+
+@pytest.mark.parametrize(
+    "hidden, focused, expected",
+    [(False, True, True), (True, True, False), (False, False, False)],
+)
+def test_the_page_is_focused_when_visible_and_has_the_focus(
+    browser, hidden, focused, expected
+):
+    browser.document.hidden = hidden
+    browser.document.focused = focused
+
+    assert web.is_page_focused() is expected
+
+
+def test_a_tab_switch_pauses_even_though_the_focus_is_back(web_game, browser):
+    """A hidden tab runs no frames: the next update sees the page focused."""
+    start_battle(web_game)
+
+    browser.lose_focus(back=True)
+    web_game.update()
+
+    assert web_game.pause_panel.is_open
+    assert web_game._paused_by_focus_loss
+    assert not web_game.game_state.is_started
+
+
+def test_switching_windows_pauses_while_still_unfocused(web_game, browser):
+    start_battle(web_game)
+
+    browser.lose_focus()
+    web_game.update()
+
+    assert web_game.pause_panel.is_open
+    assert not web_game._window_focused
+
+
+def test_edge_scroll_stops_while_the_page_is_unfocused(web_game, browser, monkeypatch):
+    start_battle(web_game)
+    web_game.set_toggle("pause_on_focus_loss", False)
+    scrolled = []
+    monkeypatch.setattr(
+        web_game.camera, "update_with_mouse", lambda *args: scrolled.append(args)
+    )
+    browser.document.focused = False
+
+    web_game.update()
+    assert scrolled == []
+
+    browser.document.focused = True
+    web_game.update()
+    assert len(scrolled) == 1
+
+
+def test_no_pause_with_the_setting_off(web_game, browser):
+    start_battle(web_game)
+    web_game.set_toggle("pause_on_focus_loss", False)
+
+    browser.lose_focus(back=True)
+    web_game.update()
+
+    assert not web_game.pause_panel.is_open
+    assert web_game.game_state.is_started
+
+
+def test_no_pause_in_the_menus(web_game, browser):
+    browser.lose_focus(back=True)
+    web_game.update()
+
+    assert web_game.panel_manager.current_panel == "main_menu"
+    assert not web_game.pause_panel.is_open
+
+
+def test_no_pause_with_a_popup_open(web_game, browser):
+    start_battle(web_game)
+    web_game._trigger_game_over()
+
+    browser.lose_focus(back=True)
+    web_game.update()
+
+    assert not web_game.pause_panel.is_open
+
+
+def test_fullscreen_alone_does_not_pause(web_game, browser):
+    """The browser's fullscreen neither hides nor blurs the page, so the latch
+    stays clear (the fake mirrors that: it only sets it in lose_focus())."""
+    start_battle(web_game)
+
+    web.toggle_fullscreen()
+    web_game.update()
+
+    assert not web_game.pause_panel.is_open
+
+
+def test_the_click_that_refocuses_the_page_is_swallowed(web_game, browser):
+    start_battle(web_game)
+    browser.lose_focus()  # switched to another window...
+    web_game.update()
+    browser.document.focused = True  # ...and back
+    web_game.update()
+    main_menu = web_game.panel_manager["game"]["pause_main_menu"]
+
+    press_and_release(web_game, main_menu.rect.center)  # the refocusing click
+
+    assert web_game.panel_manager.current_panel == "game"
+    assert web_game.pause_panel.is_open
+
+    press_and_release(web_game, main_menu.rect.center)  # a real click
+
+    assert web_game.panel_manager.current_panel == "main_menu"
+
+
+def test_desktop_never_asks_the_page(desktop_game, monkeypatch):
+    monkeypatch.setattr(pygame.key, "get_focused", lambda: True)
+    start_battle(desktop_game)
+
+    desktop_game.update()  # would raise: there is no platform.window
+
+    assert not desktop_game.pause_panel.is_open
