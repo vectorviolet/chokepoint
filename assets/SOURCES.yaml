@@ -113,6 +113,9 @@ files:
   "images/branding/logo.png":
     source: own
     note: "redesigned 2026-11 by the developer in Canva: a font and plain shapes only, no Canva stock elements; lettering in Black Ops One (James Grieshaber, Eben Sorkin; SIL Open Font License 1.1, https://fonts.google.com/specimen/Black+Ops+One), rendered into the image, the font file isn't shipped"
+  "images/icon/icon_64.png":
+    source: own
+    note: "the window icon: the developer's source art docs/design/icon.png (1024x1024) scaled down to 64x64 with Pillow's Lanczos resampling"
   "images/ui/buttons/max.png":
     source: own
     note: "Canva, redrawn 2026-10-26"

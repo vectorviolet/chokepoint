@@ -285,3 +285,7 @@ def test_template_cdn_version_matches_the_pinned_pygbag(build_web):
     )
     assert versions == {build_web.PYGBAG_VERSION}
     assert f"Pygbag Version : {build_web.PYGBAG_VERSION}" in TEMPLATE_TEXT
+
+
+def test_stage_has_the_window_icon(staged):
+    assert "assets/images/icon/icon_64.png" in _files(staged)
