@@ -163,10 +163,14 @@ def test_the_text_runs_on_real_time_in_the_game(game, assets, fake_ticks):
 
 def test_the_text_life_is_the_same_at_any_game_speed(game, assets, fake_ticks):
     kill_one(game, assets)
+    game.game_state.is_started = True
     game.game_state.speed = 4
+    started_at = game.game_state.time_ms
 
     play(game, fake_ticks, TEXT_LIFE_MS / 2)
-    assert game.kill_feedback.texts  # x4: not hurried, half its life left
+    # x4 game time ran well past the text's whole life, yet it has half left
+    assert game.game_state.time_ms - started_at > TEXT_LIFE_MS
+    assert game.kill_feedback.texts
 
     play(game, fake_ticks, TEXT_LIFE_MS / 2 + 50)
     assert not game.kill_feedback.texts
