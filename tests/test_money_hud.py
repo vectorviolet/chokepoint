@@ -40,20 +40,20 @@ def feedback(assets):
 
 
 def test_a_kills_coins_carry_its_whole_reward_between_them(feedback):
-    feedback.add_kill((0, 0), 37, (0, 0), now_ms=0)
+    feedback.add_kill((0, 0), 37, (0, 0))
 
     assert feedback.pending_money == 37
     assert sum(coin.value for coin in feedback.coins) == 37
 
 
 def test_a_reward_smaller_than_its_coins_still_adds_up(feedback):
-    feedback.add_kill((0, 0), 1, (0, 0), now_ms=0)
+    feedback.add_kill((0, 0), 1, (0, 0))
 
     assert feedback.pending_money == 1
 
 
 def test_the_shares_are_as_even_as_whole_coins_allow(feedback):
-    feedback.add_kill((0, 0), 4, (0, 0), now_ms=0)
+    feedback.add_kill((0, 0), 4, (0, 0))
 
     shares = [coin.value for coin in feedback.coins]
     assert sum(shares) == 4
@@ -61,30 +61,30 @@ def test_the_shares_are_as_even_as_whole_coins_allow(feedback):
 
 
 def test_each_landing_coin_releases_its_share(feedback):
-    feedback.add_kill((0, 0), 40, (0, 0), now_ms=0)
+    feedback.add_kill((0, 0), 40, (0, 0))
     count = len(feedback.coins)
     first = min(feedback.coins, key=lambda coin: coin.delay_ms)
 
-    feedback.update(COIN_FLIGHT_MS, now_ms=0)  # only the first coin has landed
+    feedback.update(COIN_FLIGHT_MS)  # only the first coin has landed
 
     assert len(feedback.coins) == count - 1
     assert feedback.pending_money == 40 - first.value
-    feedback.update(LAST_COIN_LANDS, now_ms=0)
+    feedback.update(LAST_COIN_LANDS)
     assert feedback.pending_money == 0
 
 
 def test_a_kill_with_no_room_for_coins_holds_nothing_back(feedback):
     while feedback.live_effects < MAX_EFFECTS:
-        feedback.add_kill((0, 0), 10, (0, 0), now_ms=0)
+        feedback.add_kill((0, 0), 10, (0, 0))
     held = feedback.pending_money
 
-    feedback.add_kill((0, 0), 10, (0, 0), now_ms=0)  # no room: no coins, no text
+    feedback.add_kill((0, 0), 10, (0, 0))  # no room: no coins, no text
 
     assert feedback.pending_money == held
 
 
 def test_settle_keeps_the_pictures_but_releases_the_shares(feedback):
-    feedback.add_kill((0, 0), 40, (0, 0), now_ms=0)
+    feedback.add_kill((0, 0), 40, (0, 0))
     count = len(feedback.coins)
 
     feedback.settle()
@@ -94,7 +94,7 @@ def test_settle_keeps_the_pictures_but_releases_the_shares(feedback):
 
 
 def test_clear_releases_everything(feedback):
-    feedback.add_kill((0, 0), 40, (0, 0), now_ms=0)
+    feedback.add_kill((0, 0), 40, (0, 0))
 
     feedback.clear()
 
@@ -106,9 +106,9 @@ def test_with_reduce_flashing_the_coins_hold_nothing_back_and_the_counter_never_
 ):
     feedback.reduce_flashing = True
 
-    feedback.add_kill((0, 0), 40, (0, 0), now_ms=0)
+    feedback.add_kill((0, 0), 40, (0, 0))
     assert feedback.pending_money == 0
-    feedback.update(LAST_COIN_LANDS, now_ms=0)
+    feedback.update(LAST_COIN_LANDS)
     assert feedback.is_popping  # a coin landed, as in the normal case...
 
     surface = pygame.Surface((100, 100))
@@ -386,7 +386,7 @@ def test_the_counter_color_follows_the_balance_not_the_shown_number(game):
     assert game.hud.coin_text.color == red
 
     game.game_state.money = 50  # set directly: no listener; the number stays 0
-    game.kill_feedback.add_kill((0, 0), 50, (0, 0), now_ms=0)
+    game.kill_feedback.add_kill((0, 0), 50, (0, 0))
     game.hud.update(FRAME_MS)
 
     assert shown(game) == 0

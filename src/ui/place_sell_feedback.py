@@ -6,7 +6,7 @@
 
 The effects live in the world, so they're drawn through the camera (they
 follow scroll and zoom). They're cosmetic, so they run on real time
-(frame_ms), like KillFeedback's coin flight and the HUD slide: they play
+(frame_ms), like KillFeedback (its coins and its "+$N") and the HUD slide: they play
 out even while the game is paused (e.g. building before the first wave),
 and x2/x4 speed doesn't hurry them. Sounds go through GameAudio.play_sfx,
 the pooled SFX channels, at the SFX volume.

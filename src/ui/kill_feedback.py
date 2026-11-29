@@ -1,14 +1,11 @@
 """Kill reward feedback: a floating "+$N" over each kill, and a few coins
 flying from it to the money counter, which pops as they land.
 
-Two clocks, on purpose:
-
-- The "+$N" text lives in the world, over the battle, so it runs on game
-  time (GameState.time_ms): pausing freezes it with everything around it,
-  and x2/x4 speed it up in step with the enemies.
-- The coins fly to the HUD, so they run on real time (frame_ms), like the
-  HUD slide: a flight always takes the same ~0.5 s, and a pause straight
-  after a kill doesn't leave coins hanging over the UI.
+Everything here runs on real time (frame_ms), not game time: it's cosmetic
+feedback, like the place/sell effects and the HUD slide (owner decision, #215).
+A pause straight after a kill doesn't freeze the "+$N" mid-air, x2/x4 speed
+doesn't hurry it, and a coin's flight always takes the same ~0.5 s. The text
+still lives in the world, so it's drawn through the camera (scroll and zoom).
 
 The money itself is paid on the kill, as before; all of this is visual. Only the
 HUD's number lags: each coin carries a share of its kill's reward (`value`), and
@@ -30,7 +27,7 @@ from pygamine import clamp01
 
 from util.text import reward
 
-TEXT_LIFE_MS = 800  # game time
+TEXT_LIFE_MS = 800  # real time
 TEXT_RISE = 48  # world px over the text's life
 TEXT_COLOR = (255, 159, 0)  # the coin sprite's gold
 TEXT_OUTLINE = (24, 14, 14)  # and its dark outline
@@ -54,7 +51,7 @@ class _Text:
     position: Vector2  # world
     amount: int
     label: pygame.Surface
-    born_ms: float  # game time
+    elapsed_ms: float = 0.0  # real time since the kill
 
 
 @dataclass
@@ -100,13 +97,11 @@ class KillFeedback:
         self.coins.clear()
         self._pop_ms = float(POP_MS)
 
-    def add_kill(self, world_pos, amount: int, screen_pos, now_ms: float) -> None:
+    def add_kill(self, world_pos, amount: int, screen_pos) -> None:
         """A kill paying `amount` at `world_pos` (seen at `screen_pos`)."""
         if self.live_effects >= MAX_EFFECTS:
             return
-        self.texts.append(
-            _Text(Vector2(world_pos), amount, self._render_label(amount), now_ms)
-        )
+        self.texts.append(_Text(Vector2(world_pos), amount, self._render_label(amount)))
         room = MAX_EFFECTS - self.live_effects
         count = min(room, self._rng.randint(*COINS_PER_KILL))
         shares = self._split(amount, count)
@@ -127,9 +122,11 @@ class KillFeedback:
         base, extra = divmod(amount, count)
         return [base + (1 if i < extra else 0) for i in range(count)]
 
-    def update(self, frame_ms: float, now_ms: float) -> None:
-        """frame_ms: real time since the last frame. now_ms: game time."""
-        self.texts = [t for t in self.texts if now_ms - t.born_ms < TEXT_LIFE_MS]
+    def update(self, frame_ms: float) -> None:
+        """frame_ms: real time since the last frame."""
+        for text in self.texts:
+            text.elapsed_ms += frame_ms
+        self.texts = [t for t in self.texts if t.elapsed_ms < TEXT_LIFE_MS]
         landed = False
         for coin in self.coins:
             coin.elapsed_ms += frame_ms
@@ -147,10 +144,10 @@ class KillFeedback:
 
     # ── drawing ───────────────────────────────────────────────────────────────
 
-    def draw_texts(self, surface: pygame.Surface, camera, now_ms: float) -> None:
+    def draw_texts(self, surface: pygame.Surface, camera) -> None:
         """Over the battle, through the camera (follows zoom and scroll)."""
         for text in self.texts:
-            t = clamp01((now_ms - text.born_ms) / TEXT_LIFE_MS)
+            t = clamp01(text.elapsed_ms / TEXT_LIFE_MS)
             world = text.position - Vector2(0, TEXT_RISE * (1 - (1 - t) ** 2))
             screen = camera.world_to_screen(world)
             text.label.set_alpha(round(255 * (1 - t * t)))

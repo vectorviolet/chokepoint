@@ -728,7 +728,6 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             enemy.position,
             enemy.kill_money,
             self.camera.world_to_screen(enemy.position),
-            self.game_state.time_ms,
         )
 
     @override
@@ -887,7 +886,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         if not self.pause_panel.is_open and self._window_focused:
             self.camera.update_with_mouse(self.mouse.position, frame_ms / TICK_MS)
         self.hud_slide.update(frame_ms)
-        self.kill_feedback.update(frame_ms, self.game_state.time_ms)
+        self.kill_feedback.update(frame_ms)
         # The number shows the whole balance while the pause menu or a popup (victory,
         # game over) is open. The wave pause and the start/pause button don't snap: the
         # coins keep flying on real time then, so the last kill of a wave still animates.
@@ -1073,7 +1072,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         canvas.set_clip(self.game_area)
         self._draw_battle(canvas, self.camera)
         self.place_sell_feedback.draw(canvas, self.camera)
-        self.kill_feedback.draw_texts(canvas, self.camera, self.game_state.time_ms)
+        self.kill_feedback.draw_texts(canvas, self.camera)
         self.tower_controller.draw(canvas, self.mouse.position)
         self._draw_selected_tower_ui()
         self.enemy_hp_label.draw(canvas, self.camera, self._selected_enemy())

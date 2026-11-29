@@ -313,7 +313,7 @@ def test_death_blasts_go_with_the_bomb_explosions(
     ids=["pause", "victory", "game_over"],
 )
 def test_popups_are_drawn_after_the_kill_coins(game, monkeypatch, open_popup, panel_bg):
-    game.kill_feedback.add_kill((700, 700), 5, (700, 700), game.game_state.time_ms)
+    game.kill_feedback.add_kill((700, 700), 5, (700, 700))
     assert game.kill_feedback.coins  # in flight
     open_popup(game)
     panel = game.panel_manager["game"]
