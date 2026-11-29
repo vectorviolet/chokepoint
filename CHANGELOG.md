@@ -18,6 +18,8 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 
 - A Windows installer, `chokepoint-windows-setup.exe` (English or Turkish setup, you pick the folder; Start Menu shortcut, optional desktop shortcut), next to the zips on the GitHub Release ([#197](https://github.com/vectorviolet/chokepoint/pull/197), [devlog](docs/devlog/2026-11-17-user-data-and-installer.md)).
 - The game window and taskbar show the game's icon instead of the default pygame one (the downloaded game's executable already had it), and the browser version uses it as its tab favicon ([#210](https://github.com/vectorviolet/chokepoint/pull/210), [devlog](docs/devlog/2026-11-28-window-icon.md)).
+- The menus show the game's version in the bottom-right corner (`v1.1.0` in a release, `v1.1.0-dev` from source; never during a battle), with a Settings > DISPLAY toggle "Version label" (on by default) ([#214](https://github.com/vectorviolet/chokepoint/pull/214), [devlog](docs/devlog/2026-11-29-version-label.md)).
+- In the browser, F11 asks for fullscreen and a small label names the new mode, and a notice says progress is saved in this browser and private windows don't keep it ([#214](https://github.com/vectorviolet/chokepoint/pull/214)).
 
 ### Changed
 
@@ -38,6 +40,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - The itch.io page's settings live in `docs/store/store.yaml`; `scripts/gen_store.py` renders the description and a checklist from it and checks it against the repo, and a weekly workflow compares the public page with it and keeps one issue open while they differ. The store facts are fixed (HTML kind, Web platform, play in the browser, CREDITS page, LinkedIn author link) ([#207](https://github.com/vectorviolet/chokepoint/pull/207), [devlog](docs/devlog/2026-11-28-store-settings-as-yaml.md)).
 - Docs: the itch.io browser embed is 960x540, the standard for every game ([#208](https://github.com/vectorviolet/chokepoint/pull/208)).
 - Docs: the store pricing is $0 or donate, suggested $2.00, like every VectorViolet game ([#209](https://github.com/vectorviolet/chokepoint/pull/209)).
+- Bump pygamine to 78c9e0e and use its `pygamine.web`, F11 fullscreen, notice and version label instead of the game's own `util/web.py` and `cycle_window_mode` override; the build bundles `pyproject.toml` for the version ([#214](https://github.com/vectorviolet/chokepoint/pull/214)).
 
 
 ## [1.1.0] – 2026-11-13
