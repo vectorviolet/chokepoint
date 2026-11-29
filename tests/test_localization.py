@@ -13,6 +13,8 @@ import yaml
 import app.game
 from app.game import Game
 from pygamine import SaveStore
+from pygamine.app.mode_label import ModeLabel
+from pygamine.app.notice import Notice
 from pygamine.util.localization import Localization, localization, missing_glyphs, tr
 from ui.tower_info import ARROW
 from util.config_loader import LANG_DIR, tower_types
@@ -78,7 +80,8 @@ def test_every_key_the_game_names_exists_in_english():
 
 def test_every_english_key_is_used_or_built_from_a_known_pattern():
     """Catches a leftover string nothing shows. Keys built in code from a
-    pattern (window modes, tower texts, pause music) are listed here."""
+    pattern (window modes, tower texts, pause music) are listed here, and the
+    engine's own (the F11 label and the web notice) come from its TEXT_KEYS."""
     patterns = (
         r"settings\.window_mode_(fullscreen|borderless|windowed)",
         r"tower_[1-4]\.(name|strength|weakness)",
@@ -86,7 +89,7 @@ def test_every_english_key_is_used_or_built_from_a_known_pattern():
         r"tower_info\.(kills|earned|range|min_range|damage|fire_rate|hp|plane_\w+)",
         r"settings\.(on|off)",
     )
-    used = _keys_in_use()
+    used = _keys_in_use() | set(ModeLabel.TEXT_KEYS) | set(Notice.TEXT_KEYS)
     unused = [
         key
         for key in localization.table("en")

@@ -621,10 +621,12 @@ def test_draw_on_a_menu_panel_draws_the_menu_demo_and_overlay():
     game.window = pygame.Surface((100, 100))
     game.menu_demo = SimpleNamespace(draw=Spy())
     game.menu_overlay = pygame.Surface((100, 100), pygame.SRCALPHA)
+    game.version_label = SimpleNamespace(draw=Spy())
 
     game.draw()
 
     assert len(game.menu_demo.draw.calls) == 1
+    assert len(game.version_label.draw.calls) == 1  # after the panels
 
 
 def test_draw_selected_tower_ui_is_a_no_op_with_nothing_selected():

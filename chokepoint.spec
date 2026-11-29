@@ -26,6 +26,9 @@ datas = [
     # the music requires the credit to accompany the distributed game).
     (str(ROOT / "CREDITS.md"), "."),
     (str(ROOT / "LICENSE"), "."),
+    # The version label reads its `[project] version` from this file (pygamine's
+    # game_version(): the bundle root, where resource_path() looks).
+    (str(ROOT / "pyproject.toml"), "."),
     # Full license texts CREDITS.md refers to: this game's own (the fonts' OFL)
     # and pygamine's -- pygame-ce and the native libraries it bundles, whose
     # licenses want their texts to travel with binary copies. Both land in

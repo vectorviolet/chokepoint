@@ -41,6 +41,7 @@ settings:
   window_mode_borderless: "ÇERÇEVESİZ"
   window_mode_windowed: "PENCERELİ"
   reduce_flashing: "YANIP SÖNMEYİ AZALT"
+  version_label: "SÜRÜMÜ GÖSTER"
   skip_intro: "GİRİŞİ ATLA"
   pause_on_focus_loss: "ODAK KAYBINDA DURAKLAT"
   keep_selection_while_buying: "SATIN ALIRKEN SEÇİMİ KORU"
@@ -51,6 +52,15 @@ settings:
   reset: "VARSAYILANA DÖN"
   "on": "AÇIK"
   "off": "KAPALI"
+
+# Shown by pygamine itself (Application, F11 and the web notice).
+notice:
+  private_window: "İlerleme bu tarayıcıya kaydedilir. Gizli pencereler bunu saklamaz."
+
+window_mode:
+  fullscreen: "TAM EKRAN"
+  windowed: "PENCERELİ"
+  borderless: "ÇERÇEVESİZ"
 
 format:
   decimal_separator: ","

@@ -39,9 +39,10 @@ from util.config_loader import (
     load_tower_config,
 )
 from pygamine import Camera
+from pygamine import VersionLabelStyle
 from pygamine import packaged_data_dir
 from pygamine.util.localization import DEFAULT_LANGUAGE, localization, tr
-from util import web
+from pygamine import web
 from util.paths import resource_path
 from util.constants import (
     FULLSCREEN_POLL_FRAMES,
@@ -341,6 +342,12 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             saved_settings.get("keep_placing", self._default_keep_placing)
         )
         self.enemy_hp_label = EnemyHpLabel(self.assets.font_path("anton"))
+        # The version in the menus' bottom-right corner (drawn in draw(), never
+        # in a battle); the Settings toggle turns it on and off.
+        self.version_label.style = VersionLabelStyle(
+            font_file=str(self.assets.font_path("fira_sans"))
+        )
+        self.version_label.enabled = self.toggles["version_label"]
         self.hud_slide = HudSlide(self.panel_manager, self.size, self.game_state)
         self.tower_info = TowerInfoPanel(self.panel_manager)
         self.pause_panel = PausePanel(self.panel_manager)
@@ -512,6 +519,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             window_transform.width / self._authored_ui_size[0],
             window_transform.height / self._authored_ui_size[1],
         )
+        self.version_label.ui_scale = loader.scale  # follows the UI chrome's shrink
         loader.register("object", make_factory(self.assets), default=True)
         loader.register("text", make_text_factory(self.assets))
         loader.register("animated", make_animated_factory(self.assets))
@@ -541,9 +549,12 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     def _refresh_window_mode_label(self) -> None:
         """The window mode row's value. In the browser that row is the
-        Fullscreen toggle and shows ON or OFF."""
+        Fullscreen toggle and shows ON or OFF: the mode the engine reports,
+        which is the requested one at once and the browser's real state once
+        it has answered (so a refusal ends up showing OFF again)."""
         if web.is_web():
-            text = tr("settings.on" if web.is_fullscreen() else "settings.off")
+            on = self.window_mode == "fullscreen"
+            text = tr("settings.on" if on else "settings.off")
         else:
             text = tr(f"settings.window_mode_{self._window_mode}")
         self.panel_manager["settings"]["window_mode_value_text"].set_text(text)
@@ -562,16 +573,6 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         settings["window_mode_label_text"].set_text(
             tr("settings.window_mode_fullscreen")
         )
-
-    @override
-    def cycle_window_mode(self, step: int = 1) -> None:
-        """F11 and the window mode row. In the browser there are no window
-        modes: both toggle the browser's fullscreen instead (it only works
-        from a click or key press, which both are)."""
-        if web.is_web():
-            web.toggle_fullscreen()
-        else:
-            super().cycle_window_mode(step)
 
     def _refresh_toggle_labels(self) -> None:
         settings = self.panel_manager["settings"]
@@ -634,12 +635,15 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
     def set_toggle(self, key: str, on: bool) -> None:
         """Sets the ON/OFF setting `key` (one of TOGGLE_SETTINGS). Reduce
         flashing reaches the game's and the menu demo's feedback at once;
-        Skip intro is only read at the next launch."""
+        the version label shows or hides at once; Skip intro is only read at
+        the next launch."""
         assert key in self.toggles, key
         self.toggles[key] = on
         if key == "reduce_flashing":
             self.set_reduce_flashing(on)
             self.menu_demo.set_reduce_flashing(on)
+        elif key == "version_label":
+            self.version_label.enabled = on
         self._refresh_toggle_labels()
 
     def _save_settings(self) -> None:
@@ -665,8 +669,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         so it shouldn't wait for the player to also press Back."""
         if web.is_web():
             # No window settings to restore; the default is no fullscreen.
-            if web.is_fullscreen():
-                web.toggle_fullscreen()
+            self.set_windowed()
         else:
             self.reset_window_settings()
         for volume in VOLUME_SETTINGS:
@@ -1011,6 +1014,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self._draw_game_panel(canvas)
         else:
             self.panel_manager.draw(canvas)
+            self.version_label.draw(canvas)  # menus only; the notice draws after it
 
     def _draw_game_panel(self, canvas: pygame.Surface) -> None:
         """The HUD, then the run's real-time effects drawn over it (the

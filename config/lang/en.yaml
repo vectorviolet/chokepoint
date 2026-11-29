@@ -44,6 +44,7 @@ settings:
   window_mode_borderless: "BORDERLESS"
   window_mode_windowed: "WINDOWED"
   reduce_flashing: "REDUCE FLASHING"
+  version_label: "VERSION LABEL"
   skip_intro: "SKIP INTRO"
   pause_on_focus_loss: "PAUSE ON FOCUS LOSS"
   keep_selection_while_buying: "KEEP SELECTION WHILE BUYING"
@@ -54,6 +55,15 @@ settings:
   reset: "RESET TO DEFAULT"
   "on": "ON"
   "off": "OFF"
+
+# Shown by pygamine itself (Application, F11 and the web notice).
+notice:
+  private_window: "Progress is saved in this browser. Private windows don't keep it."
+
+window_mode:
+  fullscreen: "FULLSCREEN"
+  windowed: "WINDOWED"
+  borderless: "BORDERLESS"
 
 format:
   decimal_separator: "."

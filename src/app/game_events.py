@@ -3,7 +3,7 @@ import pygame
 from pygamine.util.localization import localization, tr
 
 from app.settings_tabs import DEFAULT_TAB, SETTINGS_TABS
-from util import web
+from pygamine import web
 from util.constants import GAME_SPEEDS
 
 # The speed button's state at each game speed (None: its x1 look).
