@@ -127,7 +127,7 @@ without publishing.
 
 ### The browser version (itch.io `html5` channel)
 
-`scripts/build_web.py` stages a clean bundle (`web/main.py` as `main.py`, `src/`, `config/`,
+`scripts/build_web.py` stages a clean bundle (`web/main.py` as `main.py`, `pyproject.toml` for the version label, `src/`, `config/`,
 `assets/`, vendored PyYAML; no tests, saves or `.git`) and runs the pinned
 [pygbag](https://github.com/pygame-web/pygbag) on it. It writes `build/web/` with `index.html` at its
 root (the stage is `build/web-stage/chokepoint/`), using our own loading and "click to play" page, `web/template.tmpl`, and copying the logo it shows next to it. pygbag downloads the browser runtime, so the build needs internet (the script retries once).

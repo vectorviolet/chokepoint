@@ -5,7 +5,6 @@ pygbag's `platform.window` is a fake page that records what the game asks of it
 (open a tab, enter or leave fullscreen) and keeps a `localStorage`. Desktop
 behavior is checked next to it, so the two can't drift apart."""
 
-import sys
 from functools import partial
 from pathlib import Path
 
@@ -15,7 +14,7 @@ import pytest
 import app.game
 from app.game import Game
 from pygamine import SaveStore
-from util import web
+from pygamine import web
 from util.constants import FULLSCREEN_POLL_FRAMES
 from app.settings_tabs import row_objects
 from pygamine import Application
@@ -63,28 +62,11 @@ def settings(game):
     return game.panel_manager["settings"]
 
 
-# -- the browser helpers -------------------------------------------------------
-
-
-def test_is_web_follows_sys_platform(monkeypatch):
-    assert not web.is_web()
-    monkeypatch.setattr(sys, "platform", "emscripten")
-    assert web.is_web()
-
-
-def test_toggle_fullscreen_enters_then_leaves(browser):
-    assert not web.is_fullscreen()
-    web.toggle_fullscreen()
-    assert web.is_fullscreen()
-    assert browser.document.enter_calls == 1
-    web.toggle_fullscreen()
-    assert not web.is_fullscreen()
-    assert browser.document.exit_calls == 1
-
-
-def test_open_in_new_tab_asks_for_a_blank_target(browser):
-    web.open_in_new_tab("https://example.test/")
-    assert browser.opened == [("https://example.test/", "_blank")]
+def settle(game, browser):
+    """The browser answers the pending fullscreen request and the engine's
+    once-per-frame poll (not run by update()) notices."""
+    browser.settle()
+    game._poll_web_fullscreen()
 
 
 # -- splash ---------------------------------------------------------------------
@@ -193,13 +175,34 @@ def test_clicking_the_fullscreen_toggle_asks_the_browser_and_follows_it(
     web_game._open_settings("main_menu")
     p = settings(web_game)
     click(web_game, p["window_mode_next_button"])
-    assert browser.document.enter_calls == 1
-    web_game.update()  # the label follows the browser, which answers later
+    assert browser.fullscreen_requests == [True]
+    settle(web_game, browser)  # the browser answers later
+    for _ in range(FULLSCREEN_POLL_FRAMES):
+        web_game.update()
+    assert browser.document.fullscreenElement is not None
     assert p["window_mode_value_text"].text == "ON"
 
     click(web_game, p["window_mode_back_button"])
-    assert browser.document.exit_calls == 1
-    web_game.update()
+    assert browser.fullscreen_requests == [True, False]
+    settle(web_game, browser)
+    for _ in range(FULLSCREEN_POLL_FRAMES):
+        web_game.update()
+    assert browser.document.fullscreenElement is None
+    assert p["window_mode_value_text"].text == "OFF"
+
+
+def test_a_refused_fullscreen_request_ends_with_the_label_off(web_game, browser):
+    web_game._open_settings("main_menu")
+    p = settings(web_game)
+    click(web_game, p["window_mode_next_button"])
+    assert p["window_mode_value_text"].text == "ON"  # the request, at once
+
+    browser.reject()  # the browser says no
+    web_game._poll_web_fullscreen()
+    for _ in range(FULLSCREEN_POLL_FRAMES):
+        web_game.update()
+
+    assert browser.document.fullscreenElement is None
     assert p["window_mode_value_text"].text == "OFF"
 
 
@@ -207,23 +210,27 @@ def test_the_label_follows_a_fullscreen_left_with_the_browsers_own_key(
     web_game, browser
 ):
     web_game._open_settings("main_menu")
-    web.toggle_fullscreen()
+    web_game.set_fullscreen()
+    settle(web_game, browser)
     for _ in range(FULLSCREEN_POLL_FRAMES):
         web_game.update()
     assert settings(web_game)["window_mode_value_text"].text == "ON"
-    browser.document.fullscreenElement = None  # Esc in the browser
+    browser.leave_fullscreen()  # Esc in the browser
     for _ in range(FULLSCREEN_POLL_FRAMES):
         web_game.update()
     assert settings(web_game)["window_mode_value_text"].text == "OFF"
 
 
-def test_f11_toggles_the_browsers_fullscreen_not_the_window_mode(web_game, browser):
-    mode = web_game.window_mode
+def test_f11_asks_the_browser_for_fullscreen_and_back(web_game, browser):
+    assert web_game.window_mode == "windowed"
     key(web_game, pygame.K_F11)
-    assert browser.document.enter_calls == 1
+    assert browser.fullscreen_requests == [True]
+    assert web_game.window_mode == "fullscreen"  # the request, before the answer
+    settle(web_game, browser)
     key(web_game, pygame.K_F11)
-    assert browser.document.exit_calls == 1
-    assert web_game.window_mode == mode
+    assert browser.fullscreen_requests == [True, False]
+    settle(web_game, browser)
+    assert web_game.window_mode == "windowed"
 
 
 def test_f11_on_desktop_still_cycles_the_window_mode(desktop_game, monkeypatch):
@@ -244,10 +251,42 @@ def test_the_fullscreen_caption_follows_the_language(web_game):
 
 def test_reset_leaves_the_browsers_fullscreen(web_game, browser):
     web_game._open_settings("main_menu")
-    web.toggle_fullscreen()
+    web_game.set_fullscreen()
+    settle(web_game, browser)
     web_game._reset_settings()
-    assert not web.is_fullscreen()
     assert settings(web_game)["window_mode_value_text"].text == "OFF"
+    settle(web_game, browser)
+    assert not web.is_fullscreen()
+
+
+def test_reset_wins_over_a_fullscreen_request_that_is_still_pending(web_game, browser):
+    web_game._open_settings("main_menu")
+    web_game.set_fullscreen()  # the browser has not answered yet
+    web_game._reset_settings()  # the engine drops this one: a request is pending
+    assert browser.fullscreen_requests == [True]
+
+    settle(web_game, browser)  # the browser enters fullscreen
+    web_game.update()  # Reset's wish is asked again now
+    assert browser.fullscreen_requests == [True, False]
+    settle(web_game, browser)
+    for _ in range(FULLSCREEN_POLL_FRAMES):
+        web_game.update()
+
+    assert not web.is_fullscreen()
+    assert web_game.window_mode == "windowed"
+    assert settings(web_game)["window_mode_value_text"].text == "OFF"
+    web_game.update()
+    assert browser.fullscreen_requests == [True, False]  # asked once, then done
+
+
+def test_reset_after_a_refused_request_stays_windowed(web_game, browser):
+    web_game.set_fullscreen()
+    web_game._reset_settings()
+    browser.reject()
+    web_game._poll_web_fullscreen()
+    web_game.update()
+    assert not web.is_fullscreen()
+    assert browser.fullscreen_requests == [True]  # nothing to leave
 
 
 # -- saves ----------------------------------------------------------------------
@@ -396,9 +435,9 @@ def press_and_release(game, pos):
 
 
 def test_the_focus_watcher_is_installed_once_at_startup(web_game, browser):
-    assert len(browser.evals) == 1
-    assert "visibilitychange" in browser.evals[0]
-    assert "blur" in browser.evals[0]
+    watchers = [script for script in browser.evals if "visibilitychange" in script]
+    assert len(watchers) == 1
+    assert "blur" in watchers[0]
 
 
 def test_the_latch_reads_and_clears(web_game, browser):
@@ -496,9 +535,11 @@ def test_fullscreen_alone_does_not_pause(web_game, browser):
     stays clear (the fake mirrors that: it only sets it in lose_focus())."""
     start_battle(web_game)
 
-    web.toggle_fullscreen()
+    web_game.set_fullscreen()
+    settle(web_game, browser)
     web_game.update()
 
+    assert web_game.window_mode == "fullscreen"
     assert not web_game.pause_panel.is_open
 
 

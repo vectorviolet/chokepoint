@@ -120,6 +120,7 @@ def make_game(**overrides):
     game._focus_lost_pending = False
     game._swallow_press_until = None
     game._swallow_release = False
+    game._web_windowed_wanted = False
     game.toggles = {"pause_on_focus_loss": True}
     game.life_lost_feedback = SimpleNamespace(lives_lost=Spy(), update=Spy())
     game.tower_info = SimpleNamespace(show=Spy(), draw_hp_fill=Spy())
@@ -621,10 +622,12 @@ def test_draw_on_a_menu_panel_draws_the_menu_demo_and_overlay():
     game.window = pygame.Surface((100, 100))
     game.menu_demo = SimpleNamespace(draw=Spy())
     game.menu_overlay = pygame.Surface((100, 100), pygame.SRCALPHA)
+    game.version_label = SimpleNamespace(draw=Spy())
 
     game.draw()
 
     assert len(game.menu_demo.draw.calls) == 1
+    assert len(game.version_label.draw.calls) == 1  # after the panels
 
 
 def test_draw_selected_tower_ui_is_a_no_op_with_nothing_selected():

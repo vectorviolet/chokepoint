@@ -166,21 +166,60 @@ class FakeDocument:
 
 
 class FakeWindow:
+    """pygbag's `platform.window`, like pygamine's own test fake: fullscreen
+    is a request the browser answers later (`settle()`), refuses (`reject()`)
+    or changes on its own (`leave_fullscreen()`)."""
+
     def __init__(self, local_storage=None):
         self.localStorage = local_storage if local_storage else FakeStorage()
         self.document = FakeDocument()
         self.opened: list[tuple[str, str]] = []
         self.evals: list[str] = []
+        # The requests the game made (True = enter), and the accepted ones the
+        # browser has not applied yet.
+        self.fullscreen_requests: list[bool] = []
+        self._queued: list[bool] = []
 
     def eval(self, script):
-        # Stands in for the page script: it makes the latch the game polls.
+        # Stands in for the page scripts: they create the state the game
+        # polls, once (the real scripts are guarded the same way).
         self.evals.append(script)
-        if not hasattr(self, "chokepointFocus"):
-            self.chokepointFocus = types.SimpleNamespace(lost=False)
+        if "pygamineFocus" in script and not hasattr(self, "pygamineFocus"):
+            self.pygamineFocus = types.SimpleNamespace(lost=False)
+        if "pygamineFullscreen" in script and not hasattr(self, "pygamineFullscreen"):
+            self.pygamineFullscreen = types.SimpleNamespace(failed=False, changed=False)
+            self.pygamineSetFullscreen = self._set_fullscreen
+
+    def _set_fullscreen(self, on):
+        self.pygamineFullscreen.failed = False
+        self.pygamineFullscreen.changed = False
+        self.fullscreen_requests.append(on)
+        if on != (self.document.fullscreenElement is not None):
+            self._queued.append(on)
+
+    def settle(self):
+        """The browser answers: every accepted request takes effect."""
+        for on in self._queued:
+            if on:
+                self.document.requestFullscreen()
+            else:
+                self.document.exitFullscreen()
+            self.pygamineFullscreen.changed = True  # the fullscreenchange event
+        self._queued.clear()
+
+    def leave_fullscreen(self):
+        """The browser leaves fullscreen on its own (Esc, a tab switch)."""
+        self.document.exitFullscreen()
+        self.pygamineFullscreen.changed = True
+
+    def reject(self):
+        """The browser refuses the pending request (a rejected Promise)."""
+        self._queued.clear()
+        self.pygamineFullscreen.failed = True
 
     def lose_focus(self, *, back=False):
         """What the page script records when the tab hides or the window blurs."""
-        self.chokepointFocus.lost = True
+        self.pygamineFocus.lost = True
         self.document.focused = back
 
     def open(self, url, target):

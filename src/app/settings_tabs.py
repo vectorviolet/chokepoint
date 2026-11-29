@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 import pygame
 
-from util import web
+from pygamine import web
 
 DEFAULT_TAB = "display"
 
@@ -30,6 +30,7 @@ TOGGLE_SETTINGS = (
     "pause_on_focus_loss",
     "keep_selection_while_buying",
     "reduce_flashing",
+    "version_label",
 )
 
 
@@ -85,7 +86,7 @@ _WINDOW_MODE_ROW = (
     SettingsRow("window_mode_back_button", "_cycle_window_mode", -1),
     SettingsRow("window_mode_next_button", "_cycle_window_mode", 1),
 )
-_DISPLAY_TOGGLES = toggle_rows("reduce_flashing")
+_DISPLAY_TOGGLES = toggle_rows("reduce_flashing", "version_label")
 
 
 def row_objects(prefix: str) -> tuple[str, ...]:

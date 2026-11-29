@@ -4,7 +4,8 @@
     uv run python scripts/build_web.py --stage-only # only stage (no pygbag, no internet)
 
 The staged folder (build/web-stage/chokepoint/) holds only what the web build needs:
-`web/main.py` as `main.py`, the app's `src/` packages, pygamine's package
+`web/main.py` as `main.py`, `pyproject.toml` (the version label reads the version from
+it), the app's `src/` packages, pygamine's package
 (without its splash clip, which the web build never shows), `config/`,
 `assets/` (without the Tiled editor project), and PyYAML's pure-Python files
 (the browser has no compiled PyYAML). No tests, no .git, no saves.
@@ -47,6 +48,9 @@ TEMPLATE = ROOT / TEMPLATE_REL
 LOGO = ROOT / LOGO_REL
 # The browser tab's favicon, given to pygbag by path (read from the repo, not from the stage).
 ICON = ROOT / "assets" / "images" / "icon" / "icon_64.png"
+# The version label reads its `[project] version` from this file, which the
+# browser finds next to main.py (pygamine's game_version()).
+VERSION_FILE_REL = Path("pyproject.toml")
 # Copied whole into the stage.
 COPIED_DIRS = ("config", "assets")
 # Paths (relative to the folder named in the comment) the web build never reads.
@@ -96,6 +100,7 @@ def stage(dest: Path = STAGE_DIR, root: Path = ROOT) -> Path:
         (ENTRY_POINT_REL, "web entry point"),
         (TEMPLATE_REL, "web page template"),
         (LOGO_REL, "logo for the web page"),
+        (VERSION_FILE_REL, "version file (pyproject.toml)"),
     ):
         if not (root / rel).is_file():
             raise SystemExit(f"Missing {what}: {root / rel}")
@@ -110,6 +115,7 @@ def stage(dest: Path = STAGE_DIR, root: Path = ROOT) -> Path:
     dest.mkdir(parents=True)
 
     shutil.copy2(entry, dest / "main.py")
+    shutil.copy2(root / VERSION_FILE_REL, dest / VERSION_FILE_REL.name)
     src = dest / "src"
     src.mkdir()
     for item in sorted((root / "src").iterdir()):
