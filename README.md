@@ -142,4 +142,5 @@ Built with Claude Code as a coding assistant; game design, art direction, playte
 
 ## License
 
-See [LICENSE](LICENSE).
+See [LICENSE](LICENSE) (MIT). It covers the code and the game's own art (the icon, AI-generated
+or not). Bundled third-party assets keep their own licenses, listed in [CREDITS.md](CREDITS.md).
