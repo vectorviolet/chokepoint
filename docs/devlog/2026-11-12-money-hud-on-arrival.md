@@ -74,3 +74,13 @@ should say if it confuses.
 `ui/odometer.py`, `hud:` in `config/settings.yaml` (a missing section takes the defaults; `money_roll_ms` must be a positive whole number, checked at load for both styles). `tests/test_money_hud.py` covers both styles:
 many kills at once, pausing, saving and loading mid-flight, spending while coins fly, Reduce
 flashing, and that the number equals the balance once all coins have landed.
+
+## Update (2026-11-29): the "+$N" text runs on real time
+
+The floating "+$N" used to run on game time, while the coins ran on real time. So pausing right
+after a kill froze the text mid-air, and x2/x4 speed hurried it. The owner decided (#215) that it
+is cosmetic feedback like the coins and the place/sell effects, so its speed should not follow
+game time: it keeps rising and fading while paused, and its life (800 ms) and rise (48 world px)
+are the same at any speed. It is still a world effect, drawn through the camera. The alternative,
+keeping it on game time so it stays glued to the enemies' pace, was the old behavior and was
+dropped for the odd frozen text on pause.

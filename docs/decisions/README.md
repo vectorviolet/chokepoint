@@ -24,6 +24,7 @@ links; a changed decision gets a new ADR that supersedes the old one.
 | [0009](0009-test-speed-slow-marker-and-xdist.md) | Faster tests: a slow marker and parallel runs | Accepted | 2026-11-03 | #122 |
 | [0010](0010-web-build-pygbag.md) | The web build: pygbag, localStorage saves, an async loop, web-only settings | Accepted | 2026-11-12 | #152, PR #187 |
 | [0011](0011-saves-in-the-user-data-folder.md) | Saves in the user-data folder (packaged build only) | Accepted | 2026-11-17 | #176, PR #197 |
+| [0012](0012-game-time-for-gameplay-real-time-for-feedback.md) | Game time for gameplay, real time for feedback | Accepted | 2026-11-29 | #215, PR #216 |
 <!-- index:end -->
 
 ## Adding an ADR

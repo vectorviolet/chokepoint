@@ -1,5 +1,5 @@
-"""Kill reward feedback: the floating "+$N" (game time) and the coins flying
-to the money counter (real time). Unit tests drive KillFeedback directly;
+"""Kill reward feedback: the floating "+$N" and the coins flying
+to the money counter, both on real time. Unit tests drive KillFeedback directly;
 the rest play a real Game(), with saves in a temporary directory."""
 
 import random
@@ -40,59 +40,59 @@ def feedback(assets):
 
 
 def test_a_kill_makes_one_text_with_its_reward_and_a_few_coins(feedback):
-    feedback.add_kill((100, 200), 35, (400, 300), now_ms=0)
+    feedback.add_kill((100, 200), 35, (400, 300))
 
     assert [t.amount for t in feedback.texts] == [35]
     assert feedback.texts[0].position == Vector2(100, 200)
     assert COINS_PER_KILL[0] <= len(feedback.coins) <= COINS_PER_KILL[1]
 
 
-def test_the_text_expires_after_its_life_in_game_time(feedback):
-    feedback.add_kill((0, 0), 10, (0, 0), now_ms=1000)
+def test_the_text_expires_after_its_life_in_real_time(feedback):
+    feedback.add_kill((0, 0), 10, (0, 0))
 
-    feedback.update(16, now_ms=1000 + TEXT_LIFE_MS - 1)
+    feedback.update(TEXT_LIFE_MS - 1)
     assert feedback.texts
 
-    feedback.update(16, now_ms=1000 + TEXT_LIFE_MS)
+    feedback.update(1)
     assert not feedback.texts
 
 
-def test_pausing_freezes_the_text_but_the_coins_still_land(feedback):
-    feedback.add_kill((0, 0), 10, (0, 0), now_ms=500)
+def test_the_text_keeps_aging_while_game_time_stands_still(feedback):
+    feedback.add_kill((0, 0), 10, (0, 0))
 
-    for _ in range(120):  # two seconds of real time, game time stopped
-        feedback.update(1000 / 60, now_ms=500)
+    for _ in range(round(TEXT_LIFE_MS / (1000 / 60)) + 1):  # a paused game
+        feedback.update(1000 / 60)
 
-    assert feedback.texts  # frozen in place
-    assert not feedback.coins  # the flight to the HUD runs on real time
+    assert not feedback.texts
+    assert not feedback.coins
 
 
 def test_the_coins_land_after_their_flight_and_pop_the_counter(feedback):
-    feedback.add_kill((0, 0), 10, (0, 0), now_ms=0)
+    feedback.add_kill((0, 0), 10, (0, 0))
 
-    feedback.update(COIN_FLIGHT_MS - 1, now_ms=0)
+    feedback.update(COIN_FLIGHT_MS - 1)
     assert feedback.coins and not feedback.is_popping
 
-    feedback.update(1, now_ms=0)  # the first coin lands
+    feedback.update(1)  # the first coin lands
     assert feedback.is_popping
-    feedback.update(LAST_COIN_LANDS, now_ms=0)
+    feedback.update(LAST_COIN_LANDS)
     assert not feedback.coins
 
 
 def test_the_cap_holds_under_mass_kills(feedback):
     for i in range(200):
-        feedback.add_kill((i, i), 10, (i, i), now_ms=0)
+        feedback.add_kill((i, i), 10, (i, i))
 
     assert feedback.live_effects == MAX_EFFECTS
 
 
 def test_effects_free_up_room_as_they_end(feedback):
     for i in range(200):
-        feedback.add_kill((i, i), 10, (i, i), now_ms=0)
-    feedback.update(LAST_COIN_LANDS, now_ms=TEXT_LIFE_MS)
+        feedback.add_kill((i, i), 10, (i, i))
+    feedback.update(max(LAST_COIN_LANDS, TEXT_LIFE_MS))
     assert feedback.live_effects == 0
 
-    feedback.add_kill((0, 0), 10, (0, 0), now_ms=TEXT_LIFE_MS)
+    feedback.add_kill((0, 0), 10, (0, 0))
     assert len(feedback.texts) == 1
 
 
@@ -107,11 +107,11 @@ def test_drawing_runs_through_the_camera(feedback):
 
     camera = Camera()
     surface = pygame.Surface((200, 200))
-    feedback.add_kill((1100, 1100), 10, (100, 100), now_ms=0)
+    feedback.add_kill((1100, 1100), 10, (100, 100))
 
-    feedback.draw_texts(surface, camera, now_ms=0)
+    feedback.draw_texts(surface, camera)
     feedback.draw_coins(surface, (10, 10))
-    feedback.update(COIN_FLIGHT_MS, now_ms=0)
+    feedback.update(COIN_FLIGHT_MS)
     feedback.draw_pop(surface, pygame.Rect(0, 0, 50, 20))
 
     assert camera.seen == [Vector2(1100, 1100)]
@@ -152,17 +152,28 @@ def test_a_kill_in_the_game_pays_once_and_shows_its_reward(game, assets):
     assert game.kill_feedback.texts[0].position == enemy.position
 
 
-def test_the_text_runs_on_game_time_in_the_game(game, assets, fake_ticks):
+def test_the_text_runs_on_real_time_in_the_game(game, assets, fake_ticks):
     kill_one(game, assets)
     game.game_state.is_started = False
 
-    play(game, fake_ticks, TEXT_LIFE_MS * 2)
-    assert game.kill_feedback.texts  # paused: still there
+    play(game, fake_ticks, TEXT_LIFE_MS + 100)
 
+    assert not game.kill_feedback.texts  # paused: it still finished
+
+
+def test_the_text_life_is_the_same_at_any_game_speed(game, assets, fake_ticks):
+    kill_one(game, assets)
     game.game_state.is_started = True
     game.game_state.speed = 4
-    play(game, fake_ticks, TEXT_LIFE_MS / 4 + 50)
-    assert not game.kill_feedback.texts  # x4: gone in a quarter of the time
+    started_at = game.game_state.time_ms
+
+    play(game, fake_ticks, TEXT_LIFE_MS / 2)
+    # x4 game time ran well past the text's whole life, yet it has half left
+    assert game.game_state.time_ms - started_at > TEXT_LIFE_MS
+    assert game.kill_feedback.texts
+
+    play(game, fake_ticks, TEXT_LIFE_MS / 2 + 50)
+    assert not game.kill_feedback.texts
 
 
 def test_coins_fly_to_the_counter_even_while_the_hud_is_hidden(
