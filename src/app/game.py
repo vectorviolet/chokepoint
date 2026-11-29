@@ -344,8 +344,14 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.enemy_hp_label = EnemyHpLabel(self.assets.font_path("anton"))
         # The version in the menus' bottom-right corner (drawn in draw(), never
         # in a battle); the Settings toggle turns it on and off.
+        # White at full opacity: the menus show the demo map, a mid-tone one even
+        # under the dark overlay, and the engine's default (light gray, opacity
+        # 110) came out near 2:1 on it. Pure white is the most any color can do
+        # (about 4.8:1 on the brightest frames, tested in test_version_label.py).
         self.version_label.style = VersionLabelStyle(
-            font_file=str(self.assets.font_path("fira_sans"))
+            font_file=str(self.assets.font_path("fira_sans")),
+            color=(255, 255, 255),
+            opacity=255,
         )
         self.version_label.enabled = self.toggles["version_label"]
         self.hud_slide = HudSlide(self.panel_manager, self.size, self.game_state)
@@ -358,6 +364,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._fullscreen_poll = (
             0  # frames since the Fullscreen row last asked the browser
         )
+        # Web: Reset wants windowed but a fullscreen request was still pending
+        # (the engine ignores calls meanwhile); update() asks again once it settles.
+        self._web_windowed_wanted = False
         self.buy_tooltip = BuyTooltip(self.panel_manager, self.size)
         self.kill_feedback = KillFeedback(
             self.assets.get_image("coin_sheet"),
@@ -662,6 +671,13 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             }
         )
 
+    def _request_web_windowed(self) -> None:
+        """Asks the browser to leave fullscreen. The engine drops the call while
+        an earlier request is pending, so keep wanting it until `window_mode`
+        says windowed (a refused request leaves the browser windowed too)."""
+        self.set_windowed()
+        self._web_windowed_wanted = self.window_mode != "windowed"
+
     def _reset_settings(self) -> None:
         """Restores window mode/size, the three volumes and the language (English)
         to the shipped defaults (not merely the values from the last save), then
@@ -669,7 +685,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         so it shouldn't wait for the player to also press Back."""
         if web.is_web():
             # No window settings to restore; the default is no fullscreen.
-            self.set_windowed()
+            self._request_web_windowed()
         else:
             self.reset_window_settings()
         for volume in VOLUME_SETTINGS:
@@ -838,6 +854,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     @override
     def update(self) -> None:
+        if self._web_windowed_wanted:
+            self._request_web_windowed()
         self._sync_focus()
         frame_ms = self._elapsed_frame_ms()
         self.panel_manager.update()
@@ -1014,7 +1032,10 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self._draw_game_panel(canvas)
         else:
             self.panel_manager.draw(canvas)
-            self.version_label.draw(canvas)  # menus only; the notice draws after it
+            # Menus only, never over a battle: Settings opened from the pause
+            # menu is still the battle's. The notice draws after the label.
+            if self._settings_return_panel != "game":
+                self.version_label.draw(canvas)
 
     def _draw_game_panel(self, canvas: pygame.Surface) -> None:
         """The HUD, then the run's real-time effects drawn over it (the

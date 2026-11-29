@@ -259,6 +259,36 @@ def test_reset_leaves_the_browsers_fullscreen(web_game, browser):
     assert not web.is_fullscreen()
 
 
+def test_reset_wins_over_a_fullscreen_request_that_is_still_pending(web_game, browser):
+    web_game._open_settings("main_menu")
+    web_game.set_fullscreen()  # the browser has not answered yet
+    web_game._reset_settings()  # the engine drops this one: a request is pending
+    assert browser.fullscreen_requests == [True]
+
+    settle(web_game, browser)  # the browser enters fullscreen
+    web_game.update()  # Reset's wish is asked again now
+    assert browser.fullscreen_requests == [True, False]
+    settle(web_game, browser)
+    for _ in range(FULLSCREEN_POLL_FRAMES):
+        web_game.update()
+
+    assert not web.is_fullscreen()
+    assert web_game.window_mode == "windowed"
+    assert settings(web_game)["window_mode_value_text"].text == "OFF"
+    web_game.update()
+    assert browser.fullscreen_requests == [True, False]  # asked once, then done
+
+
+def test_reset_after_a_refused_request_stays_windowed(web_game, browser):
+    web_game.set_fullscreen()
+    web_game._reset_settings()
+    browser.reject()
+    web_game._poll_web_fullscreen()
+    web_game.update()
+    assert not web.is_fullscreen()
+    assert browser.fullscreen_requests == [True]  # nothing to leave
+
+
 # -- saves ----------------------------------------------------------------------
 
 

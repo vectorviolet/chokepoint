@@ -65,6 +65,64 @@ def start_battle(game):
     game._set_started(True)
 
 
+# ── readable on what is behind it ─────────────────────────────────────────────
+
+MIN_CONTRAST = 4.5  # WCAG AA for normal text
+
+
+def luminance(color) -> float:
+    def channel(value: int) -> float:
+        v = value / 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (channel(c) for c in color[:3])
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a, b) -> float:
+    light, dark = sorted((luminance(a), luminance(b)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+def label_contrast(game) -> float:
+    """The label's color, as drawn (its opacity over the background), against
+    the average pixel of what is drawn behind it in its corner."""
+    game.version_label.enabled = False
+    game.draw()
+    behind = pygame.transform.average_color(
+        game.window.subsurface(game.version_label.rect(game.window))
+    )
+    style = game.version_label.style
+    alpha = style.opacity / 255
+    drawn = tuple(c * alpha + b * (1 - alpha) for c, b in zip(style.color, behind))
+    return contrast(drawn, behind)
+
+
+@pytest.mark.parametrize("panel", ["main_menu", "settings"])
+def test_the_label_is_readable_on_the_running_menu_demo(game, fake_ticks, panel):
+    resize(game, (1920, 1080))
+    game.panel_manager.current_panel = panel
+    worst = 99.0
+    for frame in range(1, 1201):  # the demo's camera wanders over the map
+        fake_ticks["t"] += 16
+        game.update()
+        if frame % 50 == 0:
+            worst = min(worst, label_contrast(game))
+    assert worst >= MIN_CONTRAST
+
+
+def test_the_engines_default_style_is_not_readable_there(game, fake_ticks):
+    # Why Game sets its own style: pygamine's light gray at opacity 110 fails.
+    from pygamine import VersionLabelStyle
+
+    resize(game, (1920, 1080))
+    game.version_label.style = VersionLabelStyle()
+    for _ in range(300):
+        fake_ticks["t"] += 16
+        game.update()
+    assert label_contrast(game) < MIN_CONTRAST
+
+
 # ── the text ──────────────────────────────────────────────────────────────────
 
 
@@ -79,8 +137,10 @@ def test_the_project_file_the_builds_bundle_is_the_one_the_label_reads(game):
     assert game.version_label.text.startswith("v")
 
 
-def test_the_web_build_shows_a_release_version(make_game, browser):
-    # Packaged or web: no "-dev". The web reads pyproject.toml from the cwd.
+def test_the_web_build_shows_a_release_version(make_game, browser, monkeypatch):
+    # Packaged or web: no "-dev". The web reads pyproject.toml from the cwd,
+    # where pygbag runs the staged main.py.
+    monkeypatch.chdir(Path(__file__).resolve().parent.parent)
     web_game = make_game()
     assert web_game.version_label.text == f"v{PROJECT_VERSION}"
 
@@ -120,6 +180,31 @@ def test_the_label_follows_the_ui_scale(game):
     resize(game, (1280, 720))
     assert game.version_label.ui_scale == pytest.approx(1280 / 1920)
     assert game.version_label.rect(game.window).height < full.height
+
+
+def test_settings_opened_from_the_pause_menu_do_not_draw_the_label(game):
+    start_battle(game)
+    game._open_pause_menu()
+    game._open_settings("game")
+    assert game.panel_manager.current_panel == "settings"
+    shown, hidden = drawn_with_and_without(game)
+    assert shown == hidden
+
+
+def test_settings_opened_from_the_main_menu_draw_the_label(game):
+    game._open_settings("main_menu")
+    shown, hidden = drawn_with_and_without(game)
+    assert shown != hidden
+
+
+def test_leaving_the_pause_menus_settings_and_opening_them_from_the_menu_shows_it(game):
+    start_battle(game)
+    game._open_pause_menu()
+    game._open_settings("game")
+    game._leave_settings()
+    game.panel_manager.current_panel = "main_menu"
+    shown, hidden = drawn_with_and_without(game)
+    assert shown != hidden
 
 
 def test_a_battle_never_draws_the_label(game):

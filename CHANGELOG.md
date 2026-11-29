@@ -19,7 +19,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - A Windows installer, `chokepoint-windows-setup.exe` (English or Turkish setup, you pick the folder; Start Menu shortcut, optional desktop shortcut), next to the zips on the GitHub Release ([#197](https://github.com/vectorviolet/chokepoint/pull/197), [devlog](docs/devlog/2026-11-17-user-data-and-installer.md)).
 - The game window and taskbar show the game's icon instead of the default pygame one (the downloaded game's executable already had it), and the browser version uses it as its tab favicon ([#210](https://github.com/vectorviolet/chokepoint/pull/210), [devlog](docs/devlog/2026-11-28-window-icon.md)).
 - The menus show the game's version in the bottom-right corner (`v1.1.0` in a release, `v1.1.0-dev` from source; never during a battle), with a Settings > DISPLAY toggle "Version label" (on by default) ([#214](https://github.com/vectorviolet/chokepoint/pull/214), [devlog](docs/devlog/2026-11-29-version-label.md)).
-- In the browser, F11 asks for fullscreen and a small label names the new mode, and a notice says progress is saved in this browser and private windows don't keep it ([#214](https://github.com/vectorviolet/chokepoint/pull/214)).
+- After F11 a small label near the bottom center names the new window mode (on desktop too), and in the browser F11 asks for fullscreen and a notice says progress is saved in this browser and private windows don't keep it ([#214](https://github.com/vectorviolet/chokepoint/pull/214)).
 
 ### Changed
 
