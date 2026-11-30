@@ -1,7 +1,7 @@
 # Kenney mouse cursor: pointer, hand and crosshair
-<!-- index | refs: #172 | area: UI -->
+<!-- index | refs: #172, PR #219 | area: UI -->
 
-**Date:** 2026-11-30 · **Area:** UI · **Issue:** [#172](https://github.com/vectorviolet/chokepoint/issues/172)
+**Date:** 2026-11-30 · **Area:** UI · **Issue:** [#172](https://github.com/vectorviolet/chokepoint/issues/172) · **PR:** [#219](https://github.com/vectorviolet/chokepoint/pull/219)
 
 ## Context
 
