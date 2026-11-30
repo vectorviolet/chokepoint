@@ -1,7 +1,5 @@
-import logging
 import random
 from functools import partial
-from pathlib import Path
 from typing import override
 
 import pygame
@@ -112,18 +110,6 @@ _GAMEOVER_POPUP_OBJECTS = (
 )
 
 
-logger = logging.getLogger(__name__)
-
-
-def set_window_icon(path: Path = WINDOW_ICON) -> None:
-    """Set the window and taskbar icon. A missing or unreadable file only costs the icon, so it
-    is logged and the game starts with the default one."""
-    try:
-        pygame.display.set_icon(pygame.image.load(path))
-    except (OSError, pygame.error) as error:
-        logger.warning("Could not set the window icon %s: %s", path, error)
-
-
 class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
     """Top-level orchestrator.
 
@@ -223,15 +209,14 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         # stay fully on-screen at smaller windows instead of overflowing.
         self._authored_ui_size = tuple(window["size"])
 
-        # Before the window exists: X11 and macOS apply the icon only if it is set before the
-        # first set_mode(). set_icon() can start SDL video, so the process must be DPI-aware
-        # first (Application.__init__ does this again later; calling it twice is harmless), or a
-        # 125%-scaled Windows desktop bitmap-stretches the window. The browser has no window icon.
-        if not web.is_web():
-            Application._set_windows_dpi_aware()
-            set_window_icon()
+        # The engine sets the window icon (before the first set_mode, after the DPI call);
+        # the browser has no window icon, so it skips it.
         super().__init__(
-            tuple(window["size"]), window["title"], window["fps"], Mouse(TILE_SIZE)
+            tuple(window["size"]),
+            window["title"],
+            window["fps"],
+            Mouse(TILE_SIZE),
+            window_icon=WINDOW_ICON,
         )
         if not web.is_web():  # the browser has no window modes or sizes to restore
             self.restore_window_settings(saved_settings)

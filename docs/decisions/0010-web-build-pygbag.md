@@ -51,3 +51,7 @@ resize its window or enter fullscreen without a user gesture.
   `localStorage` is synchronous and big enough for these small JSON files.
 - **A second, web-only game class.** It would drift from the desktop game; `is_web()` branches in
   the few places that differ keep one code path.
+
+## Later
+
+The build script and the loading page moved into pygamine (`pygamine.devtools.web_build`, its ADR 0008): this game keeps `web/main.py` and a `WebBuildConfig` in `scripts/build_web.py`, and `web/template.tmpl` is gone. The decisions above still hold.

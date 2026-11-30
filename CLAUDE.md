@@ -35,7 +35,7 @@ commit, with its hash added to `.git-blame-ignore-revs`.
 color, center, gray, behavior, defense, -ize. Run `uv run --group dev codespell` before
 committing; CI runs it in the "Spelling (codespell)" job, a required check in the "Protect main"
 ruleset. Config, skip list and ignored words are in `[tool.codespell]` in `pyproject.toml`;
-`.codespell-en-us.txt` adds British forms the built-in dictionaries miss. Asset file names and
+pygamine's shared list (`src/pygamine/pygamine/devtools/codespell-en-us.txt`, so codespell needs the submodule checked out) adds British forms the built-in dictionaries miss. Asset file names and
 save/config keys read from disk keep their spelling (e.g. Kenney's `button_grey`). Add a real
 false positive to `ignore-words-list` with a comment saying why.
 
@@ -90,10 +90,10 @@ paths resolve in both. `config_loader` anchors to that root too.
 
 The game also runs in a desktop browser (`sys.platform == "emscripten"`, packaged by pygbag; ADR
 0010). `web/main.py` is its entry point (staged as `main.py` next to `src/`, `assets/` and `config/`;
-it runs `Game().run_async()`; `web/template.tmpl` is the loading and "click to play" page, pygbag's default template restyled, passed with `--template`, and the logo it shows is copied next to `index.html`). `scripts/build_web.py` stages that folder (the one list of what goes
-in is in the script; tested in `tests/test_build_web.py`) and runs the pinned pygbag into
+it runs `Game().run_async()`). `scripts/build_web.py` is a `WebBuildConfig` for pygamine's shared web build (`pygamine.devtools.web_build`, ADR 0008 there; the loading and "click to play" page is its template, the logo is copied next to `index.html`). It stages that folder (the one list of what goes
+in is the config; tested in `tests/test_build_web.py`) and runs the pinned pygbag into
 `build/web/` (staging in `build/web-stage/`, not PyInstaller's `build/chokepoint`); `--stage-only`
-skips pygbag (CI runs it on every PR). The release workflow's `web` job zips `build/web` after checking
+skips pygbag (CI runs it on every PR) and `--check-limits` checks an existing `build/web`. The release workflow's `web` job zips `build/web` after checking
 it against itch.io's HTML5 limits (file count, sizes, name length), `publish-web` pushes it to the itch.io
 `html5` channel and `attach-web` adds it to the GitHub Release; the owner's
 one-time itch.io setup is in CONTRIBUTING.md. A new file the browser needs at runtime must be in a staged
@@ -137,14 +137,14 @@ rebasing on `main`, which is expected.
 
 The index tables in `docs/devlog/README.md` and `docs/decisions/README.md` are generated: add your
 entry file (with its `<!-- index | refs: #N, PR #M -->` line under the title), run
-`uv run python scripts/gen_devlog_index.py`, and commit the README with it. Never edit a table by
-hand; `tests/test_devlog_index.py` runs `--check` in CI. The READMEs list what an entry needs.
+`uv run python -m pygamine.devtools.devlog_index --generator "python -m pygamine.devtools.devlog_index gen" gen` (pygamine's tool), and commit the README with it. Never edit a table by
+hand; `tests/test_devlog_index.py` runs the same tool's `check` in CI. The READMEs list what an entry needs.
 
 **Store page:** the itch.io page's settings are `docs/store/store.yaml`; `docs/store/description.html`
-and `CHECKLIST.md` are generated from it by `uv run python scripts/gen_store.py` (never edit them by
+and `CHECKLIST.md` are generated from it by `uv run python scripts/gen_store.py gen` (pygamine's store tool; never edit them by
 hand; `tests/test_store.py` fails when they're stale or the YAML disagrees with the repo). A change
-players see updates the YAML in the same PR; the owner pastes. `scripts/check_store_drift.py`
-compares the public page (weekly workflow). See `docs/store/README.md`.
+players see updates the YAML in the same PR; the owner pastes. `scripts/gen_store.py drift`
+compares the public page (weekly workflow, pygamine's reusable one). See `docs/store/README.md`.
 
 ## Architecture
 

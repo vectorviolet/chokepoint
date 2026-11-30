@@ -15,16 +15,16 @@ has no API for editing a game page. What goes into it lives in data, not prose:
 
 ## Changing the page
 
-1. Edit `store.yaml` (the facts) and run `uv run python scripts/gen_store.py`. The script also checks
+1. Edit `store.yaml` (the facts) and run `uv run python scripts/gen_store.py gen`. The script also checks
    the YAML against the repo and fails with one message per mismatch: the version in `pyproject.toml`
    (and the latest git tag), the release workflow's butler channels and platforms, the languages in
-   `config/lang/`, the tag count, and that every listed file exists. `--check` fails when the
+   `config/lang/`, the tag count, and that every listed file exists. `check` fails when the
    committed outputs are stale; `tests/test_store.py` runs it in CI.
 2. Paste `description.html` into the description field and set the fields `CHECKLIST.md` lists.
 3. A weekly workflow (`.github/workflows/store-drift.yml`, also runnable by hand) fetches the public
-   page, compares it with the YAML (`scripts/check_store_drift.py`) and keeps one issue open, titled
+   page, compares it with the YAML (pygamine's reusable workflow, pinned to a commit) and keeps one issue open, titled
    "itch.io page differs from docs/store", while they differ. Run it locally with
-   `uv run python scripts/check_store_drift.py`. The release workflow only uploads builds with
+   `uv run python scripts/gen_store.py drift`; `tests/fixtures/itch_chokepoint.html` is a saved copy of the live page for the drift tests. The release workflow only uploads builds with
    Butler; it never touches the page text.
 
 When the game changes in a way players see (controls, features, towers), update `store.yaml` in the
