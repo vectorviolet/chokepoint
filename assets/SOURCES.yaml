@@ -20,6 +20,12 @@ packs:
     url: https://fonts.google.com/specimen/Fira+Sans
     license: OFL-1.1
     used_for: "text font"
+  kenney-cursor-pack:
+    name: "Cursor Pack"
+    author: "Kenney"
+    url: https://kenney.nl/assets/cursor-pack
+    license: CC0-1.0
+    used_for: "mouse cursors"
   kenney-impact-sounds:
     name: "Impact Sounds"
     author: "Kenney"
@@ -304,6 +310,15 @@ files:
   "images/effects/projectiles/Tank_Bullet.png":
     source: kenney-tower-defense-top-down
     original: "PNG/Default size/towerDefense_tile275.png"
+  "images/ui/cursors/cursor_pointer.png":
+    source: kenney-cursor-pack
+    original: "PNG/Outline/Default/pointer_c.png"
+  "images/ui/cursors/cursor_hand.png":
+    source: kenney-cursor-pack
+    original: "PNG/Outline/Default/hand_point.png"
+  "images/ui/cursors/cursor_crosshair.png":
+    source: kenney-cursor-pack
+    original: "PNG/Outline/Default/target_a.png"
   "images/ui/placement/block.png":
     source: kenney-tower-defense-top-down
     original: "PNG/Default size/towerDefense_tile017.png"

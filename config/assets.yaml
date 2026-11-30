@@ -103,6 +103,11 @@ images:
   tile_block:        {folder: ui/placement, name: block}
   tile_enable:       {folder: ui/placement, name: enable}
 
+  # ── Mouse cursors (Kenney Cursor Pack; ui/game_cursor.py) ──────────────
+  cursor_pointer:   {folder: ui/cursors, name: cursor_pointer}
+  cursor_hand:      {folder: ui/cursors, name: cursor_hand}
+  cursor_crosshair: {folder: ui/cursors, name: cursor_crosshair}
+
   btn_sell:    { folder: ui/buttons, name: sell }
   btn_upgrade: { folder: hud/icons, name: icon_jump }
   btn_max:     { folder: ui/buttons, name: max }
