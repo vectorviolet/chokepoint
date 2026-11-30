@@ -57,6 +57,7 @@ def test_loader_color_pairs_have_7_to_1_contrast(build_web):
     look = build_web.CONFIG.look
     for text, background in (
         (look.text, look.page),  # loading status on the page
+        (look.text, look.plate),  # text on the plate
         (look.prompt, look.plate),  # CLICK TO PLAY on its plate
         (look.bar, look.plate),  # progress bar on its track
         (look.bar, look.page),
