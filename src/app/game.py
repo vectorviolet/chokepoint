@@ -61,6 +61,7 @@ from pygamine import SplashScreen, standard_splash_media
 from pygamine import SaveStore
 from pygamine import GameAudio
 from gameplay.combat.enemy import Enemy
+from ui.game_cursor import GameCursor
 from ui.game_hud import GameHUD
 from ui.hud_slide import HudSlide
 from ui.bomb_impact_feedback import BombImpactFeedback, ExplosionFrames
@@ -259,6 +260,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.panel_manager = PanelManager(starting_tab="main_menu")
 
         self.load_panels(window_transform)
+        self.game_cursor = GameCursor(self.mouse, self.assets.image_path)
 
         self.audio = GameAudio(str(self.assets.sound_path("bg_music")), autoplay=False)
         for volume in VOLUME_SETTINGS:
@@ -847,6 +849,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self._update_game(frame_ms)
         else:
             self.menu_demo.update(frame_ms)
+        self._update_cursor()
         if self.panel_manager.current_panel == "settings":
             # Picks up F11-triggered mode changes. In the browser this asks
             # the page, so it polls (a click refreshes at once; Esc out of
@@ -854,6 +857,25 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self._fullscreen_poll = (self._fullscreen_poll + 1) % FULLSCREEN_POLL_FRAMES
             if not web.is_web() or self._fullscreen_poll == 0:
                 self._refresh_window_mode_label()
+
+    def _update_cursor(self) -> None:
+        """The one place the mouse cursor's state is chosen, once per frame (after
+        the frame's updates, so it matches what is on screen and what a click would
+        do): the hand over a clickable widget, on a battle's map the crosshair while
+        placing a tower and the hand over a tower to select, else the pointer. A popup
+        (pause menu, victory, game over) takes the widgets it owns and nothing behind
+        it; a HUD slid away with Tab has no hover, as no click."""
+        panel_name = self.panel_manager.current_panel
+        panel = self.panel_manager[panel_name]
+        position = self.mouse.position
+        only = None
+        target = None
+        if panel_name == "game":
+            if self._any_popup_open():
+                only = self._popup_object_ids
+            else:
+                target = self.tower_controller.cursor_target(position)
+        self.game_cursor.update(panel, position, target, only)
 
     def _elapsed_frame_ms(self) -> float:
         """Wall-clock ms since the previous update(), capped at MAX_FRAME_MS."""

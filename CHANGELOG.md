@@ -20,6 +20,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - The game window and taskbar show the game's icon instead of the default pygame one (the downloaded game's executable already had it), and the browser version uses it as its tab favicon ([#210](https://github.com/vectorviolet/chokepoint/pull/210), [devlog](docs/devlog/2026-11-28-window-icon.md)).
 - The menus show the game's version in the bottom-right corner (`v1.1.0` in a release, `v1.1.0-dev` from source; never during a battle), with a Settings > DISPLAY toggle "Version label" (on by default) ([#214](https://github.com/vectorviolet/chokepoint/pull/214), [devlog](docs/devlog/2026-11-29-version-label.md)).
 - After F11 a small label near the bottom center names the new window mode (on desktop too), and in the browser F11 asks for fullscreen and a notice says progress is saved in this browser and private windows don't keep it ([#214](https://github.com/vectorviolet/chokepoint/pull/214)).
+- The mouse cursor is Kenney's: a pointer, a hand over buttons and things you can select, and a crosshair while placing a tower. On desktop it is the system's hardware cursor, so it never lags behind the mouse; the browser build now shows the same Kenney cursor drawn by the game (pygamine's software fallback) instead of the system arrow ([#219](https://github.com/vectorviolet/chokepoint/pull/219), [devlog](docs/devlog/2026-11-30-kenney-cursor.md)).
 
 ### Changed
 
@@ -38,6 +39,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - The release workflow's installer jobs no longer block or create releases: `installer` runs whenever the Windows zip exists, and `attach-installer` only runs after a successful release.
 - Bump pygamine to its `user_data_dir` (and the dependency bumps since v1.0.0); the release workflow builds the installer with Inno Setup (`packaging/chokepoint.iss`), and a test keeps its language list in step with `config/lang/`.
 - Bump pygamine to its `packaged_data_dir` and use it for the packaged saves folder, replacing the game's own helper (no behavior change).
+- Bump pygamine to d9e89fd (hardware cursor states, the short devlog index command).
 - Trim `CLAUDE.md` to what the code can't tell ([#202](https://github.com/vectorviolet/chokepoint/pull/202)).
 - The itch.io page's settings live in `docs/store/store.yaml`; `scripts/gen_store.py` renders the description and a checklist from it and checks it against the repo, and a weekly workflow compares the public page with it and keeps one issue open while they differ. The store facts are fixed (HTML kind, Web platform, play in the browser, CREDITS page, LinkedIn author link) ([#207](https://github.com/vectorviolet/chokepoint/pull/207), [devlog](docs/devlog/2026-11-28-store-settings-as-yaml.md)).
 - Docs: the itch.io browser embed is 960x540, the standard for every game ([#208](https://github.com/vectorviolet/chokepoint/pull/208)).

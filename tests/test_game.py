@@ -121,6 +121,7 @@ def make_game(**overrides):
     game._swallow_press_until = None
     game._swallow_release = False
     game._web_windowed_wanted = False
+    game._update_cursor = Spy()  # the cursor has its own tests (test_game_cursor.py)
     game.toggles = {"pause_on_focus_loss": True}
     game.life_lost_feedback = SimpleNamespace(lives_lost=Spy(), update=Spy())
     game.tower_info = SimpleNamespace(show=Spy(), draw_hp_fill=Spy())
