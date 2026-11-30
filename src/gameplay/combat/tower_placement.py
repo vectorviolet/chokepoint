@@ -131,8 +131,9 @@ class TowerPlacementController:
         """What the mouse is over that changes the cursor, other than the widgets the
         panels' hover covers: BUY_BUTTON over a tower's buy button; on the map PLACE
         while a tower is being placed (a click places it) or SELECT over what a click
-        selects or acts on (a tower or plane, the selected tower's upgrade and sell
-        buttons); else None. Nothing over the rest of the HUD or outside the map."""
+        selects or acts on (the selected tower's upgrade and sell buttons, then what a
+        click picks, in its order: a plane, else an enemy, which gets no hand, else a
+        ground tower); else None. Nothing over the rest of the HUD or outside the map."""
         for i in range(4):
             btn = self._panel_manager["game"][f"buy_tower_{i + 1}"]
             if btn.active and btn.is_mouse_over(mouse_pos):
@@ -148,9 +149,13 @@ class TowerPlacementController:
             and selected.hits_action_button(mouse_pos, self._camera)
         ):
             return SELECT
-        if self.get_clicked_plane(mouse_pos) or self.get_clicked_tower():
+        # The click order of _handle_selection(): a plane, else an enemy (which
+        # opens its HP, no hand), else a ground tower.
+        if self.get_clicked_plane(mouse_pos):
             return SELECT
-        return None
+        if self.get_clicked_enemy(mouse_pos) is not None:
+            return None
+        return SELECT if self.get_clicked_tower() else None
 
     def get_clicked_tower(self) -> BaseTower | None:
         for tower in self._towers:

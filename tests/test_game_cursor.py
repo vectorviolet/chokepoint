@@ -10,16 +10,21 @@ import pytest
 import app.game
 from app.game import Game
 from gameplay.towers import TowerFactory
+from pygame.math import Vector2
+from gameplay.combat.enemy import Enemy
 from pygamine import SaveStore
+from ui.game_hud import MAXED
 from ui.game_cursor import (
     CROSSHAIR,
     CURSOR_STATES,
     BUY_BUTTON,
     HAND,
+    OVERLAYS,
     PLACE,
     POINTER,
     SELECT,
     choose_state,
+    is_over_widget,
 )
 
 # ── the choice ───────────────────────────────────────────────────────────────
@@ -154,6 +159,39 @@ def test_a_button_of_a_closed_settings_tab_does_not_count(game):
     assert state_at(game, row_button.rect.center) == POINTER
 
 
+def test_overlay_names_are_real_objects(game):
+    names = set().union(
+        *(set(game.panel_manager[p]._objects) for p in game.panel_manager.keys())
+    )
+    assert OVERLAYS <= names
+
+
+@pytest.mark.parametrize(
+    ("panel_name", "overlay"),
+    [
+        ("game", "start_pause_button_icon"),
+        ("game", "upgrade_plane_button_icon"),
+        ("main_menu", "music_toggle_icon"),
+    ],
+)
+def test_overlays_take_no_hand_themselves(game, panel_name, overlay):
+    obj = game.panel_manager[panel_name][overlay]
+    assert overlay in OVERLAYS
+    pos = obj.rect.center
+    # On its own, under another name, the object would count as a widget...
+    assert is_over_widget({"something_else": obj}, pos)
+    # ...but by its name it is an overlay: the button under it is what is clicked.
+    assert not is_over_widget({overlay: obj}, pos)
+
+
+def test_the_maxed_plane_upgrade_button_shows_no_hand(battle):
+    panel = battle.panel_manager["game"]
+    pos = panel["upgrade_plane_button"].rect.center
+    assert state_at(battle, pos) == HAND
+    panel["upgrade_plane_button"].set_state(MAXED)  # bought: clicks are ignored
+    assert state_at(battle, pos) == POINTER
+
+
 @pytest.fixture
 def battle(game):
     game._start_new_game()
@@ -200,6 +238,22 @@ def test_a_tower_to_select_shows_the_hand(battle):
     # ...but while placing, a click places a tower rather than selecting it
     battle.tower_controller.buying_tower_type = 1
     assert state_at(battle, MAP_SPOT) == CROSSHAIR
+
+
+def test_an_enemy_on_a_tower_gets_the_click_so_no_hand(battle):
+    tower = tower_under(battle, MAP_SPOT)
+    enemy = Enemy(
+        1, 1, level=1, waypoints=battle.tilemap.waypoints, assets=battle.assets
+    )
+    world = battle.camera.screen_to_world(MAP_SPOT)
+    enemy.position = Vector2(world)
+    enemy.rect.center = enemy.position
+    battle.enemies.append(enemy)
+    assert battle.tower_controller.get_clicked_tower() is None  # (cursor not updated)
+    assert state_at(battle, MAP_SPOT) == POINTER  # a click selects the enemy
+    assert battle.tower_controller.get_clicked_tower() is tower
+    battle.enemies.clear()
+    assert state_at(battle, MAP_SPOT) == HAND
 
 
 def test_the_selected_towers_sell_button_shows_the_hand(battle):

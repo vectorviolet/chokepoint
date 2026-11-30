@@ -8,10 +8,10 @@ picks the state, once per frame, from where the mouse is: nothing else switches 
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from typing import Any, Final
 
 from pygamine import HoverableStateObject, Mouse, Slider
+from ui.game_hud import MAXED
 
 POINTER: Final = "pointer"
 HAND: Final = "hand"
@@ -24,6 +24,16 @@ CURSOR_STATES: Final[dict[str, tuple[str, tuple[int, int]]]] = {
     HAND: ("cursor_hand", (9, 2)),
     CROSSHAIR: ("cursor_crosshair", (15, 15)),
 }
+
+# Hoverable objects that take no click themselves: icons and captions laid over a button
+# (the button under them is the one that counts). Names in config/panels.yaml.
+OVERLAYS: Final = frozenset(
+    {
+        "start_pause_button_icon",
+        "upgrade_plane_button_icon",
+        "music_toggle_icon",
+    }
+)
 
 # What the tower controller reports under the mouse (`cursor_target`).
 BUY_BUTTON: Final = "buy_button"  # a tower's buy button (not a hoverable widget)
@@ -43,13 +53,18 @@ def choose_state(*, over_widget: bool, target: str | None) -> str:
 
 
 def is_over_widget(
-    objects: Iterable[Any], mouse_pos: tuple[float, float], only: set[int] | None = None
+    panel: Any, mouse_pos: tuple[float, float], only: set[int] | None = None
 ) -> bool:
-    """Whether the mouse is on an active, visible button or slider of `objects`.
-    With `only` (ids of objects), nothing else counts: a popup blocks what is
-    behind it. A hidden object (a slid-out HUD button, a closed tab's row) never is."""
-    for obj in objects:
+    """Whether the mouse is on an active, visible button or slider of `panel` that
+    a click would act on: not an overlay icon, not a maxed button (the bought plane
+    upgrade ignores clicks). With `only` (ids of objects), nothing else counts: a
+    popup blocks what is behind it. A hidden object (a slid-out HUD button, a closed
+    tab's row) never is."""
+    overlays = {id(panel[name]) for name in OVERLAYS if name in panel}
+    for obj in panel.values():
         if not isinstance(obj, (HoverableStateObject, Slider)):
+            continue
+        if id(obj) in overlays or getattr(obj, "state", None) == MAXED:
             continue
         if only is not None and id(obj) not in only:
             continue
@@ -77,14 +92,14 @@ class GameCursor:
 
     def update(
         self,
-        objects: Iterable[Any],
+        panel: Any,
         mouse_pos: tuple[float, float],
         target: str | None,
         only: set[int] | None = None,
     ) -> str:
         """Pick this frame's state and apply it; returns the state name."""
         state = choose_state(
-            over_widget=is_over_widget(objects, mouse_pos, only),
+            over_widget=is_over_widget(panel, mouse_pos, only),
             target=target,
         )
         self._mouse.set_cursor_state(state)

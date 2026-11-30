@@ -27,6 +27,11 @@ Three states, all from Kenney's [Cursor Pack](https://kenney.nl/assets/cursor-pa
 
 ## Options
 
+![Rows 1-2: the Outline set on grass and sand; rows 3-4: the Basic set. Columns: pointer_c, pointer_a, hand_point, target_a, cross_small, target_round_a](img/172-cursor-options.png)
+
+Left to right: `pointer_c` (chosen), `pointer_a`, `hand_point` (chosen), `target_a` (chosen),
+`cross_small`, `target_round_a`. The top two rows are the Outline set, the bottom two the Basic set.
+
 - **Style:** the Outline set (chosen) / the Basic set (white fill, no outline). The Basic cursors
   vanish on the sand; the black outline reads on both the green grass and the sand, and matches the
   HUD's dark panels and white text.
@@ -43,8 +48,8 @@ One place: `Game._update_cursor()`, once per frame at the end of `update()`, thr
 `GameCursor.update()` (`src/ui/game_cursor.py`). Nothing else switches the state, so two callers
 can't fight over it. The hand is for a hoverable widget (a button with a hover look, a slider) or a
 buy button (`TowerPlacementController.cursor_target()`); on the map the controller reports
-`place` while placing and `select` over a tower or plane. While a popup (pause menu, victory, game
-over) is open only the popup's own widgets count and the map reports nothing, as the clicks do. The
+`place` while placing and `select` over a plane or a ground tower, in the order a click picks (plane, then enemy, then tower: an enemy standing on a tower gets the click, so no hand there). While a popup (pause menu, victory, game
+over) is open only the popup's own widgets count and the map reports nothing, as the clicks do. Icons laid over a button and the maxed plane-upgrade button (clicks ignored) get no hand of their own. The
 HUD slid away with Tab has no hover, as no click (`visible` is False). The cursor is a hardware
 cursor: it never gets into `scripts/capture_readme.py`'s captures, which draw the game surface only.
 
@@ -56,10 +61,12 @@ cursor: it never gets into `scripts/capture_readme.py`'s captures, which draw th
   placed, and then the crosshair shows. Not added.
 - **A hand over enemies:** they move and a click only shows their HP; the hand stays for what you
   build and sell.
-- **Forcing the hardware cursor on the web:** pygamine's default (a software cursor drawn by
-  `Mouse.draw()` there) stays, as its ADR leaves the browser check to the owner.
+- **Forcing the hardware cursor on the web:** pygamine's default stays, as its ADR leaves the
+  browser check to the owner. So on the web the cursor is the same Kenney sprite drawn by the game
+  each frame (`Mouse.draw()`, at design size, the system arrow hidden): it can lag a frame there,
+  and it replaces the system arrow the browser build showed before.
 
 ## Result
 
-The cursor follows the mouse exactly, changes by where a click would go, and its hotspots are tested
+On desktop the cursor follows the mouse exactly (the browser draws it itself, see above), changes by where a click would go, and its hotspots are tested
 against the sprites (`tests/test_game_cursor.py`).

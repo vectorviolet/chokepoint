@@ -866,7 +866,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         (pause menu, victory, game over) takes the widgets it owns and nothing behind
         it; a HUD slid away with Tab has no hover, as no click."""
         panel_name = self.panel_manager.current_panel
-        objects = self.panel_manager[panel_name].values()
+        panel = self.panel_manager[panel_name]
         position = self.mouse.position
         only = None
         target = None
@@ -875,7 +875,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
                 only = self._popup_object_ids
             else:
                 target = self.tower_controller.cursor_target(position)
-        self.game_cursor.update(objects, position, target, only)
+        self.game_cursor.update(panel, position, target, only)
 
     def _elapsed_frame_ms(self) -> float:
         """Wall-clock ms since the previous update(), capped at MAX_FRAME_MS."""
