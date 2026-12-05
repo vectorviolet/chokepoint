@@ -9,7 +9,7 @@ Two ideas from the owner's review of #136 (2026-11-04). While you place a tower 
 the map you are placing on (#138), and spending coins has no feedback of its own, unlike earning
 them (#139). The owner's decisions for #138 are in the issue: hide the info panel, lives, round
 and the button panel while placing, keep the coin amount, and add a setting for the tower panel.
-For #139 the issue fixes the idea (a red "-amount" under the counter and a short red tint) and
+For #139 the issue fixes the idea (a red "-amount" by the counter and a short red tint) and
 leaves the exact look to the owner's eyes.
 
 ## Options
@@ -34,7 +34,7 @@ The new row on the GAME tab (the rows are 92 px apart now, the title, tabs and t
 
 <img src="img/138-game-tab.png" width="400">
 
-The spend effect: the counter before, then 0, 100, 200 and 400 ms after buying (a 400 $ spend):
+The spend effect while upgrading the selected tower: before, then 50, 150, 300 and 500 ms after the click:
 
 <img src="img/139-spend-effect.png" width="640">
 
@@ -59,8 +59,9 @@ leave open, to be checked by the owner:
   and the counter's tint. Tower buy, tower upgrade and the plane upgrade all go through it; a
   refused purchase spends nothing and keeps its own denied flash. It follows the kill reward's text:
   the same bold font, size, outline and fade, in red, on real time (plays out while paused, ignores
-  x2/x4), and it is only drawn, so it never takes a click. It starts just below the counter and
-  rises 24 px in 0.8 s. The counter turns red for 0.35 s.
+  x2/x4), and it is only drawn, so it never takes a click. It sits to the right of the counter
+  (below it it would cover the tower info panel when you upgrade a selected tower) and rises 24 px
+  in 0.8 s. The counter turns red for 0.35 s.
 - Reduce flashing skips the counter's tint and keeps the text (the kill reward's text stays too).
 
 ## Rejected alternatives

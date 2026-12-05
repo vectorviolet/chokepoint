@@ -1,5 +1,5 @@
-"""Spending feedback: a red floating "-$N" that rises from just below the money
-counter whenever coins are spent (a tower bought, a tower or the planes upgraded).
+"""Spending feedback: a red floating "-$N" that rises beside the money counter (to its
+right, clear of the tower info panel below it) whenever coins are spent (a tower bought, a tower or the planes upgraded).
 
 It is told by one hook: `GameState.decrease_money()` reports every spend to its
 spend listeners, and `Game` registers `SpendFeedback.add_spend()` (plus the
@@ -22,7 +22,7 @@ from util.text import spend
 
 TEXT_LIFE_MS = 800  # real time, as the kill reward's text
 TEXT_RISE = 24  # px up over the text's life
-TEXT_GAP = 6  # px between the counter's bottom and the text's top when it ends
+TEXT_GAP = 12  # px between the counter's right edge and the text
 TEXT_COLOR = (255, 64, 64)  # the HUD's red, a little lighter for the dark outline
 MAX_TEXTS = 6  # alive at once (rapid clicks with Keep placing)
 
@@ -54,8 +54,8 @@ class SpendFeedback:
         self.texts = [t for t in self.texts if t.elapsed_ms < TEXT_LIFE_MS]
 
     def draw(self, surface: pygame.Surface, counter: pygame.Rect) -> None:
-        """Over the HUD, under the counter: `counter` is the money counter's rect
-        as it is drawn now (screen)."""
+        """Over the HUD, beside the counter (to its right, never over the tower info panel
+        below it): `counter` is the money counter's rect as it is drawn now (screen)."""
         for text in self.texts:
             t = clamp01(text.elapsed_ms / TEXT_LIFE_MS)
             rise = TEXT_RISE * (1 - (1 - t) ** 2)
@@ -63,9 +63,9 @@ class SpendFeedback:
             surface.blit(
                 text.label,
                 text.label.get_rect(
-                    midtop=(
-                        counter.centerx,
-                        counter.bottom + TEXT_GAP + TEXT_RISE - rise,
+                    midleft=(
+                        counter.right + TEXT_GAP,
+                        counter.centery + TEXT_RISE - rise,
                     )
                 ),
             )

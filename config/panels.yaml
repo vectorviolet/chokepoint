@@ -435,7 +435,7 @@ panels:
         size: [700, 340]
       game_tab:
         position: [610, 460]
-        size: [700, 420]
+        size: [700, 480]
       controls_tab:
         position: [610, 460]
         size: [700, 300]
