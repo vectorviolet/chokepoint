@@ -1,0 +1,270 @@
+"""Frame-time benchmark (issue #188): does the game hold the refresh rate?
+
+Times the WHOLE real frame (`Application._frame()`: input, update, draw, mouse,
+notices, present) in four scenes and prints one table row each, with the
+average and the worst 1% in ms, against the budget of one 165 Hz frame
+(1000 / 165 = 6.06 ms):
+
+- menu:  the main menu (animated demo battle behind it)
+- game:  a game in progress, nothing selected (30 enemies, 20 towers)
+- buy:   the same, placing a tower (range ring and grid overlay)
+- heavy: a late wave (300 enemies, 150 towers, at max level)
+
+Run from the repo root (headless; add --real-display on a desktop to include
+the cost of presenting to a real window):
+
+    SDL_AUDIODRIVER=dummy uv run python scripts/benchmark_frame.py
+    SDL_AUDIODRIVER=dummy uv run python scripts/benchmark_frame.py --profile heavy
+
+Method: the frame cap is switched off and the game's frame clock is pinned to
+one fixed tick (TICK_MS) per frame, which is what the game does at exactly 165
+FPS. So every measured frame is one tick plus one draw, however fast the
+machine, and runs are comparable. Enemies and towers come from
+benchmark_load.LoadScenario (seeded), topped up between frames outside the
+timed section. Saves go to a temporary folder (smoke_test.saves_redirected())
+and the script fails if the real saves/ changed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import cProfile
+import gc
+import io
+import json
+import os
+import pstats
+import statistics
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+if "--real-display" not in sys.argv:
+    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, "src")
+sys.path.insert(0, "src/pygamine")
+
+import pygame  # noqa: E402
+
+import benchmark_load  # noqa: E402
+from smoke_test import REAL_SAVES, saves_redirected, snapshot  # noqa: E402
+from util.constants import TICK_MS  # noqa: E402
+
+# Scene -> (enemies, towers), None for the menu. main() overrides them from
+# --light and --heavy.
+SCENES: dict[str, tuple[int, int] | None] = {
+    "menu": None,
+    "game": (30, 20),
+    "buy": (30, 20),
+    "heavy": (300, 150),
+}
+# The mouse hovers here while placing a tower (logical canvas, over the map).
+BUY_MOUSE = (900, 500)
+
+
+def percentile(values: list[float], pct: float) -> float:
+    ordered = sorted(values)
+    index = min(len(ordered) - 1, max(0, round(pct / 100 * len(ordered)) - 1))
+    return ordered[index]
+
+
+def worst_one_percent(values: list[float]) -> float:
+    """Mean of the slowest 1% of frames (at least one frame)."""
+    count = max(1, len(values) // 100)
+    return statistics.fmean(sorted(values)[-count:])
+
+
+def build_scene(name: str, size: tuple[int, int], seed: int):
+    """A Game set up for the scene, and a hook to run between frames."""
+    game = benchmark_load.build_game(speed=1, zoom="1")
+    game.set_resolution(size)
+    game._fps = 0  # no frame cap
+    game._elapsed_frame_ms = lambda: TICK_MS  # one tick per frame, as at 165 FPS
+    load = SCENES[name]
+    if load is None:
+        game.panel_manager.current_panel = "main_menu"
+        return game, lambda: None
+    scenario = benchmark_load.LoadScenario(game, *load, seed)
+    if name == "buy":
+        game.game_state.is_started = True
+        game.tower_controller.buying_tower_type = 1
+        pygame.mouse.get_pos = lambda: BUY_MOUSE  # type: ignore[assignment]
+    return game, scenario.top_up
+
+
+def run_scene(
+    name: str,
+    size: tuple[int, int],
+    frames: int,
+    warmup: int,
+    seed: int,
+    profiler: cProfile.Profile | None = None,
+) -> dict:
+    gc.collect()  # the previous row's game must not slow this one down
+    real_get_pos = pygame.mouse.get_pos
+    try:
+        game, between_frames = build_scene(name, size, seed)
+        return _time_frames(game, between_frames, name, size, frames, warmup, profiler)
+    finally:
+        pygame.mouse.get_pos = real_get_pos  # the buy scene fakes the mouse
+
+
+def _time_frames(game, between_frames, name, size, frames, warmup, profiler) -> dict:
+    perf = time.perf_counter
+    times: list[float] = []
+    for frame in range(warmup + frames):
+        between_frames()
+        measured = frame >= warmup
+        if profiler and measured:
+            profiler.enable()
+        start = perf()
+        game._frame()
+        elapsed = perf() - start
+        if profiler and measured:
+            profiler.disable()
+        if measured:
+            times.append(elapsed * 1000)
+    return {
+        "scene": name,
+        "size": f"{size[0]}x{size[1]}",
+        "mean": statistics.fmean(times),
+        "p99": percentile(times, 99),
+        "worst1": worst_one_percent(times),
+        "max": max(times),
+    }
+
+
+HEADER = "| scene | window | mean | p99 | worst 1% | max | vs budget |"
+BUDGET_MS = TICK_MS
+RESULT_PREFIX = "RESULT "
+
+
+def format_row(r: dict) -> str:
+    verdict = "ok" if r["worst1"] <= BUDGET_MS else "over"
+    return (
+        f"| {r['scene']} | {r['size']} | {r['mean']:.2f} | {r['p99']:.2f} "
+        f"| {r['worst1']:.2f} | {r['max']:.2f} | {verdict} |"
+    )
+
+
+def print_profile(profiler: cProfile.Profile, scene: str) -> None:
+    root = str(Path.cwd()) + os.sep
+    for key in ("tottime", "cumulative"):
+        out = io.StringIO()
+        pstats.Stats(profiler, stream=out).sort_stats(key).print_stats(25)
+        print(f"\ncProfile of scene {scene!r} (profiler overhead included), by {key}:")
+        print(out.getvalue().replace(root, ""))
+
+
+def parse_size(text: str) -> tuple[int, int]:
+    width, height = text.lower().split("x")
+    return int(width), int(height)
+
+
+def run_in_fresh_process(scene: str, size: tuple[int, int], args) -> dict:
+    """One measurement in its own Python process: a second Game() built in the
+    same process runs measurably slower than the first (a scene would be
+    timed differently depending on what ran before it)."""
+    command = [
+        sys.executable,
+        str(Path(__file__).resolve()),
+        "--one",
+        "--scenes",
+        scene,
+        "--sizes",
+        f"{size[0]}x{size[1]}",
+        "--light",
+        args.light,
+        "--heavy",
+        args.heavy,
+        "--frames",
+        str(args.frames),
+        "--warmup",
+        str(args.warmup),
+        "--seed",
+        str(args.seed),
+    ]
+    if args.real_display:
+        command.append("--real-display")
+    done = subprocess.run(command, capture_output=True, text=True, check=False)
+    for line in done.stdout.splitlines():
+        if line.startswith(RESULT_PREFIX):
+            return json.loads(line[len(RESULT_PREFIX) :])
+    raise SystemExit(f"{scene} {size}: the measuring process failed:\n{done.stderr}")
+
+
+def main(argv: list[str] | None = None) -> list[dict]:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--scenes", default=",".join(SCENES))
+    parser.add_argument("--light", default="30x20", help="enemies x towers: game, buy")
+    parser.add_argument("--heavy", default="300x150", help="enemies x towers: heavy")
+    parser.add_argument("--sizes", default="1920x1080,1280x720")
+    parser.add_argument("--frames", type=int, default=600)
+    parser.add_argument(
+        "--runs", type=int, default=3, help="repeats per row; the median run is shown"
+    )
+    parser.add_argument("--warmup", type=int, default=60)
+    parser.add_argument("--seed", type=int, default=12)
+    parser.add_argument(
+        "--real-display",
+        action="store_true",
+        help="use the real video driver (presenting to a window), not the dummy one",
+    )
+    parser.add_argument(
+        "--profile",
+        choices=list(SCENES),
+        help="also cProfile this scene (first size) in a separate run",
+    )
+    parser.add_argument("--one", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
+    SCENES["game"] = SCENES["buy"] = parse_size(args.light)
+    SCENES["heavy"] = parse_size(args.heavy)
+    if args.one:  # the child process of run_in_fresh_process()
+        with saves_redirected():
+            result = run_scene(
+                args.scenes, parse_size(args.sizes), args.frames, args.warmup, args.seed
+            )
+        print(RESULT_PREFIX + json.dumps(result))
+        return [result]
+    scenes = args.scenes.split(",")
+    for scene in scenes:
+        if scene not in SCENES:
+            raise SystemExit(f"unknown scene {scene!r}; choose from {list(SCENES)}")
+    sizes = [parse_size(s) for s in args.sizes.split(",")]
+
+    before = snapshot(REAL_SAVES)
+    results = []
+    with saves_redirected():
+        print(benchmark_load.machine_info())
+        print(
+            f"budget {BUDGET_MS:.2f} ms (165 Hz), frames={args.frames} "
+            f"(+{args.warmup} warm-up) x {args.runs} runs, seed={args.seed}; times in ms\n"
+        )
+        print(HEADER)
+        print("|---|---|---:|---:|---:|---:|---|")
+        for size in sizes:
+            for scene in scenes:
+                runs = sorted(
+                    (run_in_fresh_process(scene, size, args) for _ in range(args.runs)),
+                    key=lambda r: r["mean"],
+                )
+                result = runs[len(runs) // 2]  # the median run: this PC is noisy
+                results.append(result)
+                print(format_row(result), flush=True)
+        if args.profile:
+            profiler = cProfile.Profile()
+            run_scene(
+                args.profile, sizes[0], args.frames, args.warmup, args.seed, profiler
+            )
+            print_profile(profiler, args.profile)
+    if snapshot(REAL_SAVES) != before:
+        raise SystemExit(f"Benchmark FAILED: it changed the real {REAL_SAVES}/")
+    return results
+
+
+if __name__ == "__main__":
+    main()
