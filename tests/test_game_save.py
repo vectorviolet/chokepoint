@@ -101,6 +101,9 @@ class FakeGame(GameSaveMixin):
         self._victory_popup_open = True  # deliberately "dirty" so tests can
         self._gameover_popup_open = True  # observe these actually reset to False
         self.tower_controller = SimpleNamespace(buying_tower_type=1)
+        self.spend_feedback = SimpleNamespace(
+            clear=lambda: self.calls.append("spend_feedback.clear")
+        )
         self.panel_manager = FakePanelManager({"game": make_game_panel()})
         self.hud = FakeHud()
         self.calls: list = []

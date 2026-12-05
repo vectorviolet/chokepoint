@@ -45,6 +45,7 @@ settings:
   skip_intro: "GİRİŞİ ATLA"
   pause_on_focus_loss: "ODAK KAYBINDA DURAKLAT"
   keep_selection_while_buying: "SATIN ALIRKEN SEÇİMİ KORU"
+  hide_tower_panel_while_placing: "YERLEŞTİRİRKEN KULE PANELİNİ GİZLE"
   language: "DİL"
   master_volume: "ANA SES"
   sfx_volume: "EFEKT SESİ"
@@ -66,6 +67,7 @@ format:
   decimal_separator: ","
   money: "{amount} $"
   reward: "+${amount}"
+  spend: "-${amount}"
 
 hud:
   round: "Tur {level}"

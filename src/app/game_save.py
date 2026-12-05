@@ -102,6 +102,7 @@ class GameSaveMixin:
             self._open_victory_if_won()
         self.tower_controller.buying_tower_type = 0
         self.kill_feedback.clear()
+        self.spend_feedback.clear()
         self.place_sell_feedback.clear()
         self.bomb_impacts.clear()
         self.hit_feedback.clear()
@@ -225,6 +226,7 @@ class GameSaveMixin:
         self._gameover_popup_open = False
         self.tower_controller.buying_tower_type = 0
         self.kill_feedback.clear()
+        self.spend_feedback.clear()
         self.place_sell_feedback.clear()
         self.bomb_impacts.clear()
         self.hit_feedback.clear()

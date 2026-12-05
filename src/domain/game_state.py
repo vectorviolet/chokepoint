@@ -70,6 +70,7 @@ class GameState:
         self._money_cbs: list[Callable[[int], None]] = []
         self._lives_cbs: list[Callable[[int], None]] = []
         self._level_cbs: list[Callable[[int], None]] = []
+        self._spend_cbs: list[Callable[[int], None]] = []
 
     @property
     def planes_upgraded(self) -> bool:
@@ -84,6 +85,11 @@ class GameState:
     def add_lives_listener(self, cb: Callable[[int], None]) -> None:
         self._lives_cbs.append(cb)
 
+    def add_spend_listener(self, cb: Callable[[int], None]) -> None:
+        """`cb(amount)` is called for every spend (`decrease_money`: a tower
+        bought, a tower or the planes upgraded), after the money listeners."""
+        self._spend_cbs.append(cb)
+
     def add_level_listener(self, cb: Callable[[int], None]) -> None:
         self._level_cbs.append(cb)
 
@@ -95,9 +101,12 @@ class GameState:
             cb(self.money)
 
     def decrease_money(self, amount: int) -> None:
+        """Spends `amount` (the only way coins are spent: buying and upgrading)."""
         self.money -= amount
         for cb in self._money_cbs:
             cb(self.money)
+        for cb in self._spend_cbs:
+            cb(amount)
 
     def decrease_lives(self, amount: int) -> None:
         self.lives = max(0, self.lives - amount)

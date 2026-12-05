@@ -387,7 +387,7 @@ panels:
         font: anton
         font_size: 70
         color: [168, 224, 99]
-        position: [CENTER, 320]
+        position: [CENTER, 280]
         text_key: "settings.title"
 
       # Tabs: a button per tab in the row below the title, and one group
@@ -396,7 +396,7 @@ panels:
       # in CLAUDE.md and src/app/settings_tabs.py.
       tab_display_button:
         extends: settings_tab_button
-        position: [300, 420]
+        position: [300, 380]
       tab_display_button_text:
         extends: button_text
         parent: tab_display_button
@@ -404,7 +404,7 @@ panels:
         text_key: "settings.tab_display"
       tab_audio_button:
         extends: settings_tab_button
-        position: [640, 420]
+        position: [640, 380]
       tab_audio_button_text:
         extends: button_text
         parent: tab_audio_button
@@ -412,7 +412,7 @@ panels:
         text_key: "settings.tab_audio"
       tab_game_button:
         extends: settings_tab_button
-        position: [980, 420]
+        position: [980, 380]
       tab_game_button_text:
         extends: button_text
         parent: tab_game_button
@@ -420,7 +420,7 @@ panels:
         text_key: "settings.tab_game"
       tab_controls_button:
         extends: settings_tab_button
-        position: [1320, 420]
+        position: [1320, 380]
       tab_controls_button_text:
         extends: button_text
         parent: tab_controls_button
@@ -428,16 +428,16 @@ panels:
         text_key: "settings.tab_controls"
 
       display_tab:
-        position: [610, 500]
+        position: [610, 460]
         size: [700, 420]
       audio_tab:
-        position: [610, 500]
+        position: [610, 460]
         size: [700, 340]
       game_tab:
-        position: [610, 500]
-        size: [700, 420]
+        position: [610, 460]
+        size: [700, 480]
       controls_tab:
-        position: [610, 500]
+        position: [610, 460]
         size: [700, 300]
 
       window_size_label_text:
@@ -591,7 +591,7 @@ panels:
       skip_intro_back_button:
         extends: btn-sm
         parent: game_tab
-        position: [0, 50]
+        position: [0, 44]
       skip_intro_back_button_text:
         extends: button_text
         parent: skip_intro_back_button
@@ -604,12 +604,12 @@ panels:
         background_color: [0, 0, 0, 100]
         padding: [8, 24]
         parent: game_tab
-        position: [CENTER, 42]
+        position: [CENTER, 36]
         text: "OFF"
       skip_intro_next_button:
         extends: btn-sm
         parent: game_tab
-        position: [636, 50]
+        position: [636, 44]
       skip_intro_next_button_text:
         extends: button_text
         parent: skip_intro_next_button
@@ -621,12 +621,12 @@ panels:
         font_size: 28
         color: white
         parent: game_tab
-        position: [CENTER, 100]
+        position: [CENTER, 92]
         text_key: "settings.pause_on_focus_loss"
       pause_on_focus_loss_back_button:
         extends: btn-sm
         parent: game_tab
-        position: [0, 150]
+        position: [0, 136]
       pause_on_focus_loss_back_button_text:
         extends: button_text
         parent: pause_on_focus_loss_back_button
@@ -639,12 +639,12 @@ panels:
         background_color: [0, 0, 0, 100]
         padding: [8, 24]
         parent: game_tab
-        position: [CENTER, 142]
+        position: [CENTER, 128]
         text: "ON"
       pause_on_focus_loss_next_button:
         extends: btn-sm
         parent: game_tab
-        position: [636, 150]
+        position: [636, 136]
       pause_on_focus_loss_next_button_text:
         extends: button_text
         parent: pause_on_focus_loss_next_button
@@ -656,12 +656,12 @@ panels:
         font_size: 28
         color: white
         parent: game_tab
-        position: [CENTER, 200]
+        position: [CENTER, 184]
         text_key: "settings.keep_selection_while_buying"
       keep_selection_while_buying_back_button:
         extends: btn-sm
         parent: game_tab
-        position: [0, 250]
+        position: [0, 228]
       keep_selection_while_buying_back_button_text:
         extends: button_text
         parent: keep_selection_while_buying_back_button
@@ -674,15 +674,50 @@ panels:
         background_color: [0, 0, 0, 100]
         padding: [8, 24]
         parent: game_tab
-        position: [CENTER, 242]
+        position: [CENTER, 220]
         text: "OFF"
       keep_selection_while_buying_next_button:
         extends: btn-sm
         parent: game_tab
-        position: [636, 250]
+        position: [636, 228]
       keep_selection_while_buying_next_button_text:
         extends: button_text
         parent: keep_selection_while_buying_next_button
+        text: ">"
+
+      hide_tower_panel_while_placing_label_text:
+        type: text
+        font: fira_sans
+        font_size: 28
+        color: white
+        parent: game_tab
+        position: [CENTER, 276]
+        text_key: "settings.hide_tower_panel_while_placing"
+      hide_tower_panel_while_placing_back_button:
+        extends: btn-sm
+        parent: game_tab
+        position: [0, 320]
+      hide_tower_panel_while_placing_back_button_text:
+        extends: button_text
+        parent: hide_tower_panel_while_placing_back_button
+        text: "<"
+      hide_tower_panel_while_placing_value_text:
+        type: text
+        font: fira_sans
+        font_size: 37
+        color: white
+        background_color: [0, 0, 0, 100]
+        padding: [8, 24]
+        parent: game_tab
+        position: [CENTER, 312]
+        text: "OFF"
+      hide_tower_panel_while_placing_next_button:
+        extends: btn-sm
+        parent: game_tab
+        position: [636, 320]
+      hide_tower_panel_while_placing_next_button_text:
+        extends: button_text
+        parent: hide_tower_panel_while_placing_next_button
         text: ">"
 
       language_label_text:
@@ -691,12 +726,12 @@ panels:
         font_size: 28
         color: white
         parent: game_tab
-        position: [CENTER, 300]
+        position: [CENTER, 368]
         text_key: "settings.language"
       language_back_button:
         extends: btn-sm
         parent: game_tab
-        position: [0, 350]
+        position: [0, 412]
       language_back_button_text:
         extends: button_text
         parent: language_back_button
@@ -709,12 +744,12 @@ panels:
         background_color: [0, 0, 0, 100]
         padding: [8, 24]
         parent: game_tab
-        position: [CENTER, 342]
+        position: [CENTER, 404]
         text: "ENGLISH"  # set from the language's display name (Game)
       language_next_button:
         extends: btn-sm
         parent: game_tab
-        position: [636, 350]
+        position: [636, 412]
       language_next_button_text:
         extends: button_text
         parent: language_next_button
@@ -792,7 +827,7 @@ panels:
       back:
         extends: btn-sm
         size: [375, 100]
-        position: [93, 930]
+        position: [93, 960]
       back_text:
         extends: button_text
         parent: back
@@ -800,7 +835,7 @@ panels:
       reset:
         extends: btn-sm
         size: [375, 100]
-        position: [493, 930]
+        position: [493, 960]
       reset_text:
         extends: button_text
         parent: reset
