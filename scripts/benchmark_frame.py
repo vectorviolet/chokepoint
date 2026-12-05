@@ -171,15 +171,35 @@ def print_profile(profiler: cProfile.Profile, scene: str) -> None:
         print(out.getvalue().replace(root, ""))
 
 
+def parse_ceilings(text: str, scenes: list[str]) -> dict[str, float]:
+    """`game=15,heavy=80` as {scene: ms}; a scene that isn't measured, a
+    malformed pair or a non-positive number is an error (checked up front)."""
+    ceilings: dict[str, float] = {}
+    for item in filter(None, text.split(",")):
+        scene, sep, value = item.partition("=")
+        try:
+            limit = float(value)
+        except ValueError:
+            limit = 0.0
+        if not sep or scene not in scenes or limit <= 0:
+            raise SystemExit(
+                f"bad --ceilings entry {item!r}: use SCENE=MS for a scene in "
+                f"{scenes}, MS above 0"
+            )
+        ceilings[scene] = limit
+    return ceilings
+
+
 def parse_size(text: str) -> tuple[int, int]:
     width, height = text.lower().split("x")
     return int(width), int(height)
 
 
 def run_in_fresh_process(scene: str, size: tuple[int, int], args) -> dict:
-    """One measurement in its own Python process: a second Game() built in the
-    same process runs measurably slower than the first (a scene would be
-    timed differently depending on what ran before it)."""
+    """One measurement in its own Python process, so no row can affect another
+    (a Game() leaves pygame's display, mixer and caches behind). Checked in
+    #188: a second Game() in one process is within noise of the first, no
+    state grows over a long run or across menu -> new game cycles."""
     command = [
         sys.executable,
         str(Path(__file__).resolve()),
@@ -250,6 +270,12 @@ def main(argv: list[str] | None = None) -> list[dict]:
         default=str(REAL_SAVES),
         help=argparse.SUPPRESS,  # the saves folder that must stay unchanged (tests)
     )
+    parser.add_argument(
+        "--ceilings",
+        default="",
+        help="SCENE=MS,... fail (exit 1) if a scene's mean frame time is above its "
+        "ceiling in any window size, e.g. game=15,heavy=80 (CI's loose check)",
+    )
     parser.add_argument("--one", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     SCENES["game"] = SCENES["buy"] = parse_size(args.light)
@@ -270,6 +296,7 @@ def main(argv: list[str] | None = None) -> list[dict]:
         if scene not in SCENES:
             raise SystemExit(f"unknown scene {scene!r}; choose from {list(SCENES)}")
     sizes = [parse_size(s) for s in args.sizes.split(",")]
+    ceilings = parse_ceilings(args.ceilings, scenes)
 
     results = []
     with saves_redirected():
@@ -297,6 +324,14 @@ def main(argv: list[str] | None = None) -> list[dict]:
             print_profile(profiler, args.profile)
     if snapshot(real_saves) != before:
         raise SystemExit(f"Benchmark FAILED: it changed the real {real_saves}/")
+    over = [
+        f"{r['scene']} {r['size']}: mean {r['mean']:.2f} ms > ceiling "
+        f"{ceilings[r['scene']]:g} ms"
+        for r in results
+        if r["scene"] in ceilings and r["mean"] > ceilings[r["scene"]]
+    ]
+    if over:
+        raise SystemExit("Frame time above its ceiling:\n" + "\n".join(over))
     return results
 
 

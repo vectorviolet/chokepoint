@@ -184,3 +184,28 @@ def test_tank_stats_keep_an_explicit_zero(assets, monkeypatch, given, expected):
     tank = make_tank(assets)
 
     assert (tank.range, tank.fire_interval_ms, tank.bullet_damage) == expected
+
+
+def test_aiming_in_the_same_angle_step_reuses_the_rotated_turret(assets):
+    tank = make_tank(assets)  # at (0, 0)
+    tank._aim_at(Vector2(100, 10))
+    first = tank._muzzle_image
+    tank._aim_at(Vector2(100, 11))  # a fraction of a degree further
+
+    assert tank._muzzle_image is first
+
+
+def test_the_turret_turns_to_within_one_angle_step_of_its_aim(assets):
+    import pygame
+
+    from gameplay.rotatable_object import ANGLE_STEP
+
+    tank = make_tank(assets)
+    tank._aim_at(Vector2(100, 100))  # 45 degrees: a step boundary-free value
+    exact = pygame.transform.rotate(tank._muzzle_base, -tank._muzzle_angle)
+
+    # The drawn turret is the exact rotation to within half a step: same size
+    # to a pixel or two, and a different (cached) surface only when rounded.
+    assert abs(tank._muzzle_image.get_width() - exact.get_width()) <= 2
+    assert abs(tank._muzzle_image.get_height() - exact.get_height()) <= 2
+    assert ANGLE_STEP <= 2

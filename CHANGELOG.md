@@ -45,7 +45,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - Docs: the itch.io browser embed is 960x540, the standard for every game ([#208](https://github.com/vectorviolet/chokepoint/pull/208)).
 - Docs: the store pricing is $0 or donate, suggested $2.00, like every VectorViolet game ([#209](https://github.com/vectorviolet/chokepoint/pull/209)).
 - Bump pygamine to 78c9e0e and use its `pygamine.web`, F11 fullscreen, notice and version label instead of the game's own `util/web.py` and `cycle_window_mode` override; the build bundles `pyproject.toml` for the version ([#214](https://github.com/vectorviolet/chokepoint/pull/214)).
-- Performance: a frame-time benchmark (`scripts/benchmark_frame.py`) and a faster battle loop: the late-wave frame (300 enemies, 150 towers) takes about 45% less time, with no gameplay change ([#223](https://github.com/vectorviolet/chokepoint/pull/223), [devlog](docs/devlog/2026-12-05-frame-time.md)).
+- Performance: a frame-time benchmark (`scripts/benchmark_frame.py`), a non-required frame-time workflow (`perf.yml`), per-frame work budgets in the tests, and a faster battle loop: the late-wave frame (300 enemies, 150 towers) takes about half the time; the tank turret is drawn in 2 degree steps, nothing else changes in play ([#223](https://github.com/vectorviolet/chokepoint/pull/223), [devlog](docs/devlog/2026-12-05-frame-time.md)).
 
 
 ## [1.1.0] – 2026-11-13

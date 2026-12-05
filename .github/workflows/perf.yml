@@ -1,0 +1,61 @@
+name: Frame time
+
+# Not a required check and not part of ci.yml: it times the real frame
+# (scripts/benchmark_frame.py, issue #188) on a GitHub runner after each push
+# to main and on demand (Actions tab > Frame time > Run workflow), prints the
+# table in the job summary, and fails only if a scene's mean frame time goes
+# above a loose ceiling (a runner is slow and noisy; the tight, deterministic
+# per-frame work budgets are in tests/test_frame_work.py, which ci.yml runs).
+on:
+  push:
+    branches: [main, perf/frame-time]  # TEMP: measure the runner
+  workflow_dispatch:
+
+concurrency:
+  group: perf-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frame-time:
+    name: Frame time (benchmark_frame.py)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout (with pygamine submodule)
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Set up uv + Python
+        uses: astral-sh/setup-uv@v8.2.0
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      # Mean frame time ceilings in ms, per scene, at 1920x1080. Set to about
+      # 3x what the runner measured (see docs/PERFORMANCE.md); a real
+      # regression (a per-frame font render, a protocol check) is 2x or more
+      # on the heavy scene, but a noisy runner can swing 50%, so this only
+      # catches big ones.
+      - name: Benchmark
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+          CEILINGS: menu=15,game=15,buy=20,heavy=80
+        run: |
+          set -o pipefail
+          status=0
+          uv run --group dev python scripts/benchmark_frame.py \
+            --sizes 1920x1080 --frames 300 --runs 3 \
+            --ceilings "$CEILINGS" | tee benchmark.txt || status=$?
+          {
+            echo '### Frame time (ms, budget 6.06 ms at 165 Hz)'
+            echo
+            grep '^|' benchmark.txt
+            echo
+            echo "Ceilings (mean, ms): $CEILINGS"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $status

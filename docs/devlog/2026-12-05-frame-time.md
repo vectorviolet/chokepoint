@@ -15,8 +15,7 @@ The rule from #12 applies: measure first, fix only what the numbers show, no gam
 in four scenes at two window sizes, with the frame cap off and the frame clock pinned to one
 tick per frame (what the game does at exactly 165 FPS). How to run it is in
 [docs/PERFORMANCE.md](../PERFORMANCE.md#frame-time-issue-188). Each row is its own Python
-process, the median of 3 runs of 600 frames: a second `Game()` built in the same process ran
-about 40% slower than the first, which made the numbers depend on the order of the scenes.
+process, the median of 3 runs of 600 frames, so no row can affect another.
 
 Cost centers (cProfile, `--profile`) before the fix:
 
@@ -46,6 +45,56 @@ real present step is not included):
 | buy (placing a tower) | 2.72 | 2.37 | 5.66 | 5.15 |
 | heavy (300 enemies, 150 towers) | 17.32 | 9.57 | 32.55 | 20.34 |
 
+## Is there a leak? Is a second `Game()` slower?
+
+A first pass of the benchmark showed a second `Game()` in one process about 40% slower than the
+first. It did not reproduce: with the PC quiet, game, menu-then-game and game-then-game runs
+give 1.8 to 1.9 ms for the game scene in every order (the slow run was another process
+competing for the CPU). Checked for state that grows:
+
+- a second to fourth `Game()` in one process: the same 32,000 objects, the same frame time;
+- 3,000 frames of the game scene and 2,500 of the heavy scene: object counts flat (about
+  32,200 and 37,000); the heavy scene's frame time creeps from 6.3 to 7.4 ms in the first 1,000
+  frames and then stays there, because the fight (towers destroyed, blasts, decals) ramps up,
+  not because anything piles up;
+- six rounds of main menu -> new game -> 1,500 frames -> pause menu "Main menu" -> new game:
+  about 30,500 objects every round (+-100, the last wave's stragglers), traced memory 0.1 to
+  0.2 MB, game frame time 1.1 to 1.2 ms in every round.
+
+So it is harmless: no change needed. The benchmark keeps each row in its own process anyway.
+
+## More per-frame work cut, and a guard
+
+With the profile's next items (counted with `sys.monitoring`, per steady frame, 30 enemies and
+20 towers):
+
+| per frame | before | after | how |
+|---|---:|---:|---|
+| `Font.render` | 4 | 0 | the tower shortcut digits 1-4 are rendered once (`tower_placement.py`; may conflict with #222) |
+| `transform.rotate` (game scene) | 4.7 | 2.7 | a tank's turret uses the shared rotation cache in 2 degree steps instead of rotating every tick (heavy scene: 71 to 22) |
+| `Surface(...)` (buy mode) | 1.2 | 0.2 | the placement range ring is a bounded cache (8 rings) keyed by radius, color, width and blind spot |
+
+The tank turret is now drawn in 2 degree steps, like the ground towers' barrels (the shot's
+flash still uses the exact angle). Times, 1920x1080, median of 3 runs:
+
+| scene | mean before | mean after | worst 1% before | worst 1% after |
+|---|---:|---:|---:|---:|
+| menu | 1.38 | 1.19 | 3.56 | 4.98 |
+| game | 1.96 | 1.86 | 5.28 | 4.53 |
+| buy | 2.51 | 2.22 | 5.41 | 5.07 |
+| heavy | 9.80 | 8.97 | 23.26 | 19.88 |
+
+(menu's worst 1% is one 9.6 ms frame in 600; the run-to-run noise of the maximum is large.)
+
+`tests/test_frame_work.py` keeps these from coming back without depending on timing: it counts
+font renders and creations, `Surface` creations, rotations and scalings and runtime-Protocol
+`isinstance` checks in a steady game frame and a steady buy-mode frame and fails above a budget.
+It runs in the normal game-logic job. Counts that can't be zero: surfaces (a bomb's explosion
+builds its frames when it lands, 0.2 per frame), rotations (a homing shell turns every tick it
+flies, an enemy turns at path corners: 2.7 per frame) and smoothscale (bomb explosions, 0.3).
+`.github/workflows/perf.yml` also times the frames on a runner after each push to main (not a
+required check; it fails only above a loose ceiling).
+
 ## Left alone, and why
 
 - The three realistic scenes fit the 6.06 ms budget, average and worst 1%.
@@ -55,5 +104,6 @@ real present step is not included):
   (a lower tick rate or less frequent targeting), not a cheap fix.
 - Buy mode's grid overlay (about 0.5 ms) could be cached, but it is within budget, and the
   buy HUD is being changed in #222.
+- Homing shells and tank shells still rotate per tick (cosmetic, short-lived).
 - In pygamine (not edited here): every HUD `GameObject` dispatches its draw and update through
   `_invoke_component_method`, about 90 calls per frame, a quarter of the game scene's profile.

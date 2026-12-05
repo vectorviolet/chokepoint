@@ -113,7 +113,12 @@ class TowerPlacementController:
         self._blocked_tower_images = [
             _tinted(image, BLOCKED_TINT) for image in self._tower_images
         ]
-        self._shortcut_font = pygame.font.Font(assets.font_path("anton"), 20)
+        shortcut_font = pygame.font.Font(assets.font_path("anton"), 20)
+        # The digits 1-4 never change: rendered once, not every frame.
+        self._shortcut_labels = [
+            shortcut_font.render(str(i + 1), True, SHORTCUT_TEXT_COLOR)
+            for i in range(4)
+        ]
 
     def update_cursor(self, mouse_pos: tuple) -> None:
         if self._game_area.collidepoint(mouse_pos):
@@ -366,7 +371,7 @@ class TowerPlacementController:
             pygame.draw.circle(
                 surface, SHORTCUT_BORDER_COLOR, (cx, cy), SHORTCUT_RADIUS, 2
             )
-            label = self._shortcut_font.render(str(i + 1), True, SHORTCUT_TEXT_COLOR)
+            label = self._shortcut_labels[i]
             surface.blit(label, label.get_rect(center=(cx, cy)))
 
     def _is_placeable(self, row: int | None, col: int | None) -> bool:

@@ -291,13 +291,14 @@ SDL_AUDIODRIVER=dummy uv run python scripts/benchmark_frame.py --scenes heavy --
 
 The default run takes about 3 minutes. Options: `--scenes`, `--sizes`, `--frames` (600),
 `--warmup` (60), `--runs` (3: each row is its own Python process and the median run is
-shown, because a second `Game()` in one process runs slower and this PC is noisy), `--light` and
+shown: each row is its own process so no row can affect another, and this PC is noisy), `--light` and
 `--heavy` (enemies x towers), `--seed`, `--profile SCENE` (cProfile it in a separate run) and
 `--real-display` (use the real video driver, to include presenting to a window; without it
 the dummy driver never presents). The frame cap is off and the frame clock is pinned to one
 tick per frame, so every measured frame is one simulation tick plus one draw, as at exactly
 165 FPS. Saves go to a temporary folder and the script fails if the real `saves/` changed.
-`tests/test_benchmark_frame.py` runs it at tiny counts.
+`tests/test_benchmark_frame.py` runs it at tiny counts. `--ceilings game=15,heavy=80` fails
+the run if a scene's mean is above its ceiling (what `.github/workflows/perf.yml` uses).
 
 ### Results (2026-12-05, i7-13620H, 1920x1080, dummy driver, times in ms)
 
@@ -313,3 +314,21 @@ frame; `domain.protocols.is_armed()` caches the class-level part. See the
 [devlog entry](devlog/2026-12-05-frame-time.md). The heavy scene is still over the budget:
 it has about 10 times the enemies a real wave spawns, and the rest is the simulation's
 targeting and drawing, which only a design change (tick rate, targeting less often) would cut.
+
+### Per-frame work budgets and the CI frame-time job
+
+Frame time is noisy, so two guards sit beside the benchmark:
+
+- `tests/test_frame_work.py` (normal test suite, so in the required game-logic job) counts the
+  costly calls of a steady game frame and a steady buy-mode frame with `sys.monitoring`: no
+  `Font(...)`, `SysFont` or `Font.render`, no runtime-Protocol `isinstance`, at most 0.5
+  `Surface(...)` per frame and 3.5 `transform.rotate` per frame (measured 0.2 and 2.7), and no
+  `transform.scale`. The counts that can't be zero are explained next to their budgets in the
+  test. To change a budget, measure first: the test file's docstring says how.
+- `.github/workflows/perf.yml` runs the benchmark on a GitHub runner after each push to main and
+  on demand (Actions > Frame time > Run workflow), prints the table in the job summary and fails
+  above a loose mean ceiling per scene. It is not a required check and not in `ci.yml`.
+
+After the second round (2026-12-05, same machine, 1920x1080, mean / worst 1%, ms):
+menu 1.19 / 4.98, game 1.86 / 4.53, buy 2.22 / 5.07, heavy 8.97 / 19.88. Is the game leaking, or
+is a second `Game()` slower? No: see the devlog entry.

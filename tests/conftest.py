@@ -4,10 +4,12 @@ Run from the repo root (`uv run pytest`, matching how __main__.py assumes
 cwd == repo root for its own "config/..."-relative paths).
 """
 
+import importlib.util
 import os
 import platform
 import sys
 import types
+from pathlib import Path
 
 # Dummy SDL drivers so pygame can run headless (e.g. in CI) without opening a
 # real window or probing for a sound device. Must be set before pygame is
@@ -233,3 +235,33 @@ def browser(monkeypatch):
     monkeypatch.setattr(platform, "window", window, raising=False)
     monkeypatch.setattr(sys, "platform", "emscripten")
     return window
+
+
+BENCHMARK_FRAME_SCRIPT = (
+    Path(__file__).resolve().parent.parent / "scripts" / "benchmark_frame.py"
+)
+
+
+def import_benchmark_frame():
+    """scripts/benchmark_frame.py as a module (importing it edits sys.path,
+    the SDL variables and sys.modules: the `bench` fixture puts them back)."""
+    spec = importlib.util.spec_from_file_location(
+        "benchmark_frame", BENCHMARK_FRAME_SCRIPT
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def forget_benchmark_modules() -> None:
+    for name in ("benchmark_load", "smoke_test"):
+        sys.modules.pop(name, None)
+
+
+@pytest.fixture
+def bench(monkeypatch):
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
+    monkeypatch.setenv("SDL_AUDIODRIVER", "dummy")
+    yield import_benchmark_frame()
+    forget_benchmark_modules()

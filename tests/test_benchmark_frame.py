@@ -1,15 +1,18 @@
 """scripts/benchmark_frame.py (issue #188) runs every scene end to end at tiny
 counts and never touches the real saves/ (not even from its child processes)."""
 
-import importlib.util
 import os
 import sys
-from pathlib import Path
 
 import pygame
 import pytest
 
-SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "benchmark_frame.py"
+from conftest import (
+    BENCHMARK_FRAME_SCRIPT,
+    forget_benchmark_modules,
+    import_benchmark_frame,
+)
+
 TINY = [
     "--light",
     "4x3",
@@ -24,29 +27,6 @@ TINY = [
     "--runs",
     "1",
 ]
-
-
-def _import_script():
-    spec = importlib.util.spec_from_file_location("benchmark_frame", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def _forget_script_modules() -> None:
-    for name in ("benchmark_load", "smoke_test"):
-        sys.modules.pop(name, None)
-
-
-@pytest.fixture
-def bench(monkeypatch):
-    """The script as a module. Importing it edits sys.path, the SDL variables
-    and sys.modules (benchmark_load, smoke_test); all are put back after."""
-    monkeypatch.setattr(sys, "path", list(sys.path))
-    monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
-    monkeypatch.setenv("SDL_AUDIODRIVER", "dummy")
-    yield _import_script()
-    _forget_script_modules()
 
 
 @pytest.fixture
@@ -106,11 +86,24 @@ def test_real_display_keeps_the_users_video_driver(monkeypatch):
     """benchmark_load sets the dummy driver when imported; --real-display must
     not leave it set (machine_info prints the driver in use)."""
     monkeypatch.delenv("SDL_VIDEODRIVER", raising=False)
-    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--real-display"])
+    monkeypatch.setattr(sys, "argv", [str(BENCHMARK_FRAME_SCRIPT), "--real-display"])
     monkeypatch.setattr(sys, "path", list(sys.path))
     try:
-        module = _import_script()
+        module = import_benchmark_frame()
         assert "SDL_VIDEODRIVER" not in os.environ
         assert module.benchmark_load.machine_info().endswith("video driver: None")
     finally:
-        _forget_script_modules()
+        forget_benchmark_modules()
+
+
+def test_ceilings_fail_a_scene_that_is_too_slow_and_are_checked_up_front(
+    bench, real_saves
+):
+    args = [*TINY, "--real-saves", str(real_saves), "--scenes", "menu"]
+
+    with pytest.raises(SystemExit, match="menu 1920x1080: mean .* ceiling 0.0001"):
+        bench.main([*args, "--ceilings", "menu=0.0001"])
+    assert bench.main([*args, "--ceilings", "menu=100000"])  # passes
+    for bad in ("menu", "menu=abc", "menu=0", "heavy=5", "=3"):
+        with pytest.raises(SystemExit, match="bad --ceilings entry"):
+            bench.main([*args, "--ceilings", bad])
