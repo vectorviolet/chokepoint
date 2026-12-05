@@ -1,4 +1,5 @@
-from typing import Protocol, runtime_checkable
+from functools import lru_cache
+from typing import Any, Protocol, TypeGuard, runtime_checkable
 
 
 class IGameContext(Protocol):
@@ -55,3 +56,22 @@ class ArmedEnemy(Protocol):
     def update_combat(self, ctx: IGameContext) -> None: ...
 
     def draw_muzzle(self, surface, camera) -> None: ...
+
+
+@lru_cache(maxsize=64)
+def _has_combat_methods(enemy_type: type[Any]) -> bool:
+    return callable(getattr(enemy_type, "update_combat", None)) and callable(
+        getattr(enemy_type, "draw_muzzle", None)
+    )
+
+
+def is_armed(enemy: Any) -> TypeGuard[ArmedEnemy]:
+    """`isinstance(enemy, ArmedEnemy)`, but fast: the battle asks it for every
+    enemy in every tick and frame, and typing's protocol check costs about
+    40% of a heavy frame. Same answer for a real enemy class: the methods are
+    looked up once per class (bounded cache, one entry per enemy class), the
+    `bullets` list on the instance each time. Methods set on one instance
+    only don't count; give the class the method."""
+    # mypy's lru_cache stub wants a Hashable, which it doesn't see in `type`.
+    armed_class = _has_combat_methods(type(enemy))  # type: ignore[arg-type]
+    return armed_class and hasattr(enemy, "bullets")
