@@ -40,8 +40,8 @@ import sys
 import time
 from pathlib import Path
 
-if "--real-display" not in sys.argv:
-    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+REAL_DISPLAY = "--real-display" in sys.argv
+_video_driver = os.environ.get("SDL_VIDEODRIVER")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -53,6 +53,16 @@ import pygame  # noqa: E402
 import benchmark_load  # noqa: E402
 from smoke_test import REAL_SAVES, saves_redirected, snapshot  # noqa: E402
 from util.constants import TICK_MS  # noqa: E402
+
+# benchmark_load sets the dummy video driver when it is imported; with
+# --real-display put back what the user had (nothing: SDL picks the display).
+if REAL_DISPLAY:
+    if _video_driver is None:
+        os.environ.pop("SDL_VIDEODRIVER", None)
+    else:
+        os.environ["SDL_VIDEODRIVER"] = _video_driver
+else:
+    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
 # Scene -> (enemies, towers), None for the menu. main() overrides them from
 # --light and --heavy.
@@ -141,6 +151,7 @@ def _time_frames(game, between_frames, name, size, frames, warmup, profiler) -> 
 HEADER = "| scene | window | mean | p99 | worst 1% | max | vs budget |"
 BUDGET_MS = TICK_MS
 RESULT_PREFIX = "RESULT "
+CHILD_TIMEOUT_S = 600  # one row takes about 10 s even for the heavy scene
 
 
 def format_row(r: dict) -> str:
@@ -190,11 +201,26 @@ def run_in_fresh_process(scene: str, size: tuple[int, int], args) -> dict:
     ]
     if args.real_display:
         command.append("--real-display")
-    done = subprocess.run(command, capture_output=True, text=True, check=False)
+    command += ["--real-saves", args.real_saves]
+    try:
+        done = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=CHILD_TIMEOUT_S,
+        )
+    except subprocess.TimeoutExpired:
+        raise SystemExit(
+            f"{scene} {size}: no result after {CHILD_TIMEOUT_S} s"
+        ) from None
     for line in done.stdout.splitlines():
         if line.startswith(RESULT_PREFIX):
             return json.loads(line[len(RESULT_PREFIX) :])
-    raise SystemExit(f"{scene} {size}: the measuring process failed:\n{done.stderr}")
+    raise SystemExit(
+        f"{scene} {size}: the measuring process failed "
+        f"(exit code {done.returncode}):\n{done.stderr}"
+    )
 
 
 def main(argv: list[str] | None = None) -> list[dict]:
@@ -219,15 +245,24 @@ def main(argv: list[str] | None = None) -> list[dict]:
         choices=list(SCENES),
         help="also cProfile this scene (first size) in a separate run",
     )
+    parser.add_argument(
+        "--real-saves",
+        default=str(REAL_SAVES),
+        help=argparse.SUPPRESS,  # the saves folder that must stay unchanged (tests)
+    )
     parser.add_argument("--one", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     SCENES["game"] = SCENES["buy"] = parse_size(args.light)
     SCENES["heavy"] = parse_size(args.heavy)
+    real_saves = Path(args.real_saves)
+    before = snapshot(real_saves)
     if args.one:  # the child process of run_in_fresh_process()
         with saves_redirected():
             result = run_scene(
                 args.scenes, parse_size(args.sizes), args.frames, args.warmup, args.seed
             )
+        if snapshot(real_saves) != before:
+            raise SystemExit(f"Benchmark FAILED: it changed the real {real_saves}/")
         print(RESULT_PREFIX + json.dumps(result))
         return [result]
     scenes = args.scenes.split(",")
@@ -236,7 +271,6 @@ def main(argv: list[str] | None = None) -> list[dict]:
             raise SystemExit(f"unknown scene {scene!r}; choose from {list(SCENES)}")
     sizes = [parse_size(s) for s in args.sizes.split(",")]
 
-    before = snapshot(REAL_SAVES)
     results = []
     with saves_redirected():
         print(benchmark_load.machine_info())
@@ -261,8 +295,8 @@ def main(argv: list[str] | None = None) -> list[dict]:
                 args.profile, sizes[0], args.frames, args.warmup, args.seed, profiler
             )
             print_profile(profiler, args.profile)
-    if snapshot(REAL_SAVES) != before:
-        raise SystemExit(f"Benchmark FAILED: it changed the real {REAL_SAVES}/")
+    if snapshot(real_saves) != before:
+        raise SystemExit(f"Benchmark FAILED: it changed the real {real_saves}/")
     return results
 
 

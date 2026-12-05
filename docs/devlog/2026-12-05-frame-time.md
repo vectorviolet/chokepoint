@@ -1,7 +1,7 @@
 # Measuring and cutting desktop frame time
-<!-- index | refs: #188 | area: Performance -->
+<!-- index | refs: #188, PR #223 | area: Performance -->
 
-**Date:** 2026-12-05 · **Area:** Performance · **Issue:** [#188](https://github.com/vectorviolet/chokepoint/issues/188)
+**Date:** 2026-12-05 Â· **Area:** Performance Â· **Issue:** [#188](https://github.com/vectorviolet/chokepoint/issues/188) · **PR:** [#223](https://github.com/vectorviolet/chokepoint/pull/223)
 
 ## Context
 

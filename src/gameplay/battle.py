@@ -393,12 +393,13 @@ class BattleSimulation:
 
         for enemy in self.enemies:
             camera.draw(surface, enemy)
-            if is_armed(enemy):
-                enemy.draw_muzzle(surface, camera)
+            armed = enemy if is_armed(enemy) else None
+            if armed is not None:
+                armed.draw_muzzle(surface, camera)
             if self.hit_feedback is not None:
                 self.hit_feedback.draw_flash(surface, camera, enemy)
-            if is_armed(enemy):
-                for bullet in enemy.bullets:
+            if armed is not None:
+                for bullet in armed.bullets:
                     camera.draw(surface, bullet)
         self._draw_orphans(surface, camera, self._orphan_tank_shells)
 
