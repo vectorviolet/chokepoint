@@ -72,4 +72,6 @@ def is_armed(enemy: Any) -> TypeGuard[ArmedEnemy]:
     looked up once per class (bounded cache, one entry per enemy class), the
     `bullets` list on the instance each time. Methods set on one instance
     only don't count; give the class the method."""
-    return _has_combat_methods(type(enemy)) and hasattr(enemy, "bullets")
+    # mypy's lru_cache stub wants a Hashable, which it doesn't see in `type`.
+    armed_class = _has_combat_methods(type(enemy))  # type: ignore[arg-type]
+    return armed_class and hasattr(enemy, "bullets")
