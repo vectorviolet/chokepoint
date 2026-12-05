@@ -8,7 +8,7 @@ name: Frame time
 # per-frame work budgets are in tests/test_frame_work.py, which ci.yml runs).
 on:
   push:
-    branches: [main, perf/frame-time]  # TEMP: measure the runner
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -35,16 +35,16 @@ jobs:
           python-version: "3.12"
           enable-cache: true
 
-      # Mean frame time ceilings in ms, per scene, at 1920x1080. Set to about
-      # 3x what the runner measured (see docs/PERFORMANCE.md); a real
-      # regression (a per-frame font render, a protocol check) is 2x or more
-      # on the heavy scene, but a noisy runner can swing 50%, so this only
-      # catches big ones.
+      # Mean frame time ceilings in ms, per scene, at 1920x1080: about 3x what
+      # the runner measured on 2026-12-05 (menu 1.13, game 1.72, buy 2.28,
+      # heavy 6.17; a 4-core ubuntu-latest, Python 3.12). A shared runner can
+      # swing 50%, so this only catches big regressions (the protocol check
+      # fixed in #188 was 2x on the heavy scene).
       - name: Benchmark
         env:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
-          CEILINGS: menu=15,game=15,buy=20,heavy=80
+          CEILINGS: menu=4,game=6,buy=8,heavy=20
         run: |
           set -o pipefail
           status=0

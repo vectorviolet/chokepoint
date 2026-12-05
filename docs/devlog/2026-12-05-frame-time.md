@@ -93,7 +93,7 @@ It runs in the normal game-logic job. Counts that can't be zero: surfaces (a bom
 builds its frames when it lands, 0.2 per frame), rotations (a homing shell turns every tick it
 flies, an enemy turns at path corners: 2.7 per frame) and smoothscale (bomb explosions, 0.3).
 `.github/workflows/perf.yml` also times the frames on a runner after each push to main (not a
-required check; it fails only above a loose ceiling).
+required check; it fails only above a loose ceiling, about 3x what a GitHub runner measured: menu 1.13, game 1.72, buy 2.28, heavy 6.17 ms).
 
 ## Left alone, and why
 

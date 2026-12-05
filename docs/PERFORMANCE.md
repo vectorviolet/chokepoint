@@ -297,7 +297,7 @@ shown: each row is its own process so no row can affect another, and this PC is 
 the dummy driver never presents). The frame cap is off and the frame clock is pinned to one
 tick per frame, so every measured frame is one simulation tick plus one draw, as at exactly
 165 FPS. Saves go to a temporary folder and the script fails if the real `saves/` changed.
-`tests/test_benchmark_frame.py` runs it at tiny counts. `--ceilings game=15,heavy=80` fails
+`tests/test_benchmark_frame.py` runs it at tiny counts. `--ceilings game=6,heavy=20` fails
 the run if a scene's mean is above its ceiling (what `.github/workflows/perf.yml` uses).
 
 ### Results (2026-12-05, i7-13620H, 1920x1080, dummy driver, times in ms)
@@ -327,7 +327,8 @@ Frame time is noisy, so two guards sit beside the benchmark:
   test. To change a budget, measure first: the test file's docstring says how.
 - `.github/workflows/perf.yml` runs the benchmark on a GitHub runner after each push to main and
   on demand (Actions > Frame time > Run workflow), prints the table in the job summary and fails
-  above a loose mean ceiling per scene. It is not a required check and not in `ci.yml`.
+  above a loose mean ceiling per scene (about 3x what the runner measured on 2026-12-05, mean ms:
+menu 1.13, game 1.72, buy 2.28, heavy 6.17). It is not a required check and not in `ci.yml`.
 
 After the second round (2026-12-05, same machine, 1920x1080, mean / worst 1%, ms):
 menu 1.19 / 4.98, game 1.86 / 4.53, buy 2.22 / 5.07, heavy 8.97 / 19.88. Is the game leaking, or
