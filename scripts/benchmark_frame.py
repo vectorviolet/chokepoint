@@ -32,13 +32,17 @@ import cProfile
 import gc
 import io
 import json
+import math
 import os
 import pstats
 import statistics
 import subprocess
 import sys
 import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 REAL_DISPLAY = "--real-display" in sys.argv
 _video_driver = os.environ.get("SDL_VIDEODRIVER")
@@ -53,6 +57,9 @@ import pygame  # noqa: E402
 import benchmark_load  # noqa: E402
 from smoke_test import REAL_SAVES, saves_redirected, snapshot  # noqa: E402
 from util.constants import TICK_MS  # noqa: E402
+
+if TYPE_CHECKING:
+    from app.game import Game
 
 # benchmark_load sets the dummy video driver when it is imported; with
 # --real-display put back what the user had (nothing: SDL picks the display).
@@ -88,8 +95,23 @@ def worst_one_percent(values: list[float]) -> float:
     return statistics.fmean(sorted(values)[-count:])
 
 
-def build_scene(name: str, size: tuple[int, int], seed: int):
-    """A Game set up for the scene, and a hook to run between frames."""
+@contextmanager
+def scene(
+    name: str, size: tuple[int, int], seed: int
+) -> Iterator[tuple[Game, Callable[[], None]]]:
+    """A Game set up for the scene, and a hook to run between frames. The buy
+    scene fakes the mouse position (pygame.mouse.get_pos); it is put back on
+    exit."""
+    real_get_pos = pygame.mouse.get_pos
+    try:
+        yield _build_scene(name, size, seed)
+    finally:
+        pygame.mouse.get_pos = real_get_pos
+
+
+def _build_scene(
+    name: str, size: tuple[int, int], seed: int
+) -> tuple[Game, Callable[[], None]]:
     game = benchmark_load.build_game(speed=1, zoom="1")
     game.set_resolution(size)
     game._fps = 0  # no frame cap
@@ -115,12 +137,8 @@ def run_scene(
     profiler: cProfile.Profile | None = None,
 ) -> dict:
     gc.collect()  # the previous row's game must not slow this one down
-    real_get_pos = pygame.mouse.get_pos
-    try:
-        game, between_frames = build_scene(name, size, seed)
+    with scene(name, size, seed) as (game, between_frames):
         return _time_frames(game, between_frames, name, size, frames, warmup, profiler)
-    finally:
-        pygame.mouse.get_pos = real_get_pos  # the buy scene fakes the mouse
 
 
 def _time_frames(game, between_frames, name, size, frames, warmup, profiler) -> dict:
@@ -173,7 +191,7 @@ def print_profile(profiler: cProfile.Profile, scene: str) -> None:
 
 def parse_ceilings(text: str, scenes: list[str]) -> dict[str, float]:
     """`game=15,heavy=80` as {scene: ms}; a scene that isn't measured, a
-    malformed pair or a non-positive number is an error (checked up front)."""
+    malformed pair or a number that is not finite and above 0 is an error (checked up front)."""
     ceilings: dict[str, float] = {}
     for item in filter(None, text.split(",")):
         scene, sep, value = item.partition("=")
@@ -181,7 +199,9 @@ def parse_ceilings(text: str, scenes: list[str]) -> dict[str, float]:
             limit = float(value)
         except ValueError:
             limit = 0.0
-        if not sep or scene not in scenes or limit <= 0:
+        # nan and inf parse as floats; nan > anything is False, so it would
+        # never fail, and inf never fails either.
+        if not sep or scene not in scenes or not math.isfinite(limit) or limit <= 0:
             raise SystemExit(
                 f"bad --ceilings entry {item!r}: use SCENE=MS for a scene in "
                 f"{scenes}, MS above 0"

@@ -16,6 +16,8 @@ import sys
 import pygame
 import pytest
 
+# Taken at import, before any scene can replace it.
+REAL_GET_POS = pygame.mouse.get_pos
 FRAMES = 100
 WARMUP = 120
 
@@ -78,8 +80,10 @@ class WorkCounter:
 
 
 def frame_work(bench, scene: str) -> collections.Counter:
-    with bench.saves_redirected():
-        game, between_frames = bench.build_scene(scene, (1920, 1080), 12)
+    with (
+        bench.saves_redirected(),
+        bench.scene(scene, (1920, 1080), 12) as (game, between_frames),
+    ):
         for _ in range(WARMUP):
             between_frames()
             game._frame()
@@ -101,10 +105,12 @@ def steady_counts():
     from conftest import forget_benchmark_modules, import_benchmark_frame
 
     saved_path = list(sys.path)
+    real_get_pos = pygame.mouse.get_pos
     bench = import_benchmark_frame()
     try:
         yield {scene: frame_work(bench, scene) for scene in ("game", "buy")}
     finally:
+        pygame.mouse.get_pos = real_get_pos  # whatever happened above
         sys.path[:] = saved_path
         forget_benchmark_modules()
 
@@ -142,3 +148,8 @@ def test_a_steady_frame_rotates_and_scales_few_sprites(steady_counts, scene):
     # Bomb explosions are scaled once as they start (measured 0.3 a frame).
     assert counts["transform_smoothscale"] <= FRAMES * 0.8
     assert counts["transform_scale"] == 0
+
+
+def test_measuring_the_buy_scene_leaves_the_real_mouse_position_alone(steady_counts):
+    # The buy scene fakes pygame.mouse.get_pos; later tests must see the real one.
+    assert pygame.mouse.get_pos is REAL_GET_POS

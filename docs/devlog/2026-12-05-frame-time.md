@@ -1,7 +1,7 @@
 # Measuring and cutting desktop frame time
 <!-- index | refs: #188, PR #223 | area: Performance -->
 
-**Date:** 2026-12-05 Â· **Area:** Performance Â· **Issue:** [#188](https://github.com/vectorviolet/chokepoint/issues/188) · **PR:** [#223](https://github.com/vectorviolet/chokepoint/pull/223)
+**Date:** 2026-12-05 · **Area:** Performance · **Issue:** [#188](https://github.com/vectorviolet/chokepoint/issues/188) · **PR:** [#223](https://github.com/vectorviolet/chokepoint/pull/223)
 
 ## Context
 
@@ -72,7 +72,7 @@ With the profile's next items (counted with `sys.monitoring`, per steady frame, 
 |---|---:|---:|---|
 | `Font.render` | 4 | 0 | the tower shortcut digits 1-4 are rendered once (`tower_placement.py`; may conflict with #222) |
 | `transform.rotate` (game scene) | 4.7 | 2.7 | a tank's turret uses the shared rotation cache in 2 degree steps instead of rotating every tick (heavy scene: 71 to 22) |
-| `Surface(...)` (buy mode) | 1.2 | 0.2 | the placement range ring is a bounded cache (8 rings) keyed by radius, color, width and blind spot |
+| `Surface(...)` (buy mode) | 1.2 | 0.2 | the placement range ring is a cache bounded to 16 MB of pixels, keyed by radius, color, width and blind spot (a ring over that alone is drawn each time) |
 
 The tank turret is now drawn in 2 degree steps, like the ground towers' barrels (the shot's
 flash still uses the exact angle). Times, 1920x1080, median of 3 runs:

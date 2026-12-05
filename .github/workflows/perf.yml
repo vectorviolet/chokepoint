@@ -54,7 +54,7 @@ jobs:
           {
             echo '### Frame time (ms, budget 6.06 ms at 165 Hz)'
             echo
-            grep '^|' benchmark.txt
+            grep '^|' benchmark.txt || true
             echo
             echo "Ceilings (mean, ms): $CEILINGS"
           } >> "$GITHUB_STEP_SUMMARY"

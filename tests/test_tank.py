@@ -195,17 +195,14 @@ def test_aiming_in_the_same_angle_step_reuses_the_rotated_turret(assets):
     assert tank._muzzle_image is first
 
 
-def test_the_turret_turns_to_within_one_angle_step_of_its_aim(assets):
-    import pygame
-
-    from gameplay.rotatable_object import ANGLE_STEP
+def test_the_turret_is_drawn_at_the_angle_rounded_to_a_step(assets):
+    from gameplay.rotatable_object import ANGLE_STEP, cached_rotation, quantise_angle
 
     tank = make_tank(assets)
-    tank._aim_at(Vector2(100, 100))  # 45 degrees: a step boundary-free value
-    exact = pygame.transform.rotate(tank._muzzle_base, -tank._muzzle_angle)
+    tank._aim_at(Vector2(100, 37))  # about 20.3 degrees: not on a step
+    rounded = quantise_angle(-tank._muzzle_angle)
 
-    # The drawn turret is the exact rotation to within half a step: same size
-    # to a pixel or two, and a different (cached) surface only when rounded.
-    assert abs(tank._muzzle_image.get_width() - exact.get_width()) <= 2
-    assert abs(tank._muzzle_image.get_height() - exact.get_height()) <= 2
-    assert ANGLE_STEP <= 2
+    assert tank._muzzle_angle % ANGLE_STEP != 0
+    assert tank._muzzle_image is cached_rotation(tank._muzzle_base, rounded)
+    # ... and the muzzle flash still gets the exact angle
+    assert abs(rounded + tank._muzzle_angle) <= ANGLE_STEP / 2

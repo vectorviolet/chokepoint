@@ -104,6 +104,6 @@ def test_ceilings_fail_a_scene_that_is_too_slow_and_are_checked_up_front(
     with pytest.raises(SystemExit, match="menu 1920x1080: mean .* ceiling 0.0001"):
         bench.main([*args, "--ceilings", "menu=0.0001"])
     assert bench.main([*args, "--ceilings", "menu=100000"])  # passes
-    for bad in ("menu", "menu=abc", "menu=0", "heavy=5", "=3"):
+    for bad in ("menu", "menu=abc", "menu=0", "heavy=5", "=3", "menu=nan", "menu=inf"):
         with pytest.raises(SystemExit, match="bad --ceilings entry"):
             bench.main([*args, "--ceilings", bad])
