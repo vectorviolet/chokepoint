@@ -29,6 +29,7 @@ TOGGLE_SETTINGS = (
     "skip_intro",
     "pause_on_focus_loss",
     "keep_selection_while_buying",
+    "hide_tower_panel_while_placing",
     "reduce_flashing",
     "version_label",
 )
@@ -109,7 +110,10 @@ def row_objects(prefix: str) -> tuple[str, ...]:
 # leave them out of the keyboard order and the click dispatch.
 WEB_HIDDEN_ROW_OBJECTS = (*row_objects("window_size"), *row_objects("skip_intro"))
 _GAME_TOGGLES = toggle_rows(
-    "skip_intro", "pause_on_focus_loss", "keep_selection_while_buying"
+    "skip_intro",
+    "pause_on_focus_loss",
+    "keep_selection_while_buying",
+    "hide_tower_panel_while_placing",
 )
 _LANGUAGE_ROW = (
     SettingsRow("language_back_button", "_cycle_language", -1),

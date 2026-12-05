@@ -48,6 +48,7 @@ settings:
   skip_intro: "SKIP INTRO"
   pause_on_focus_loss: "PAUSE ON FOCUS LOSS"
   keep_selection_while_buying: "KEEP SELECTION WHILE BUYING"
+  hide_tower_panel_while_placing: "HIDE TOWER PANEL WHILE PLACING"
   language: "LANGUAGE"
   master_volume: "MASTER VOLUME"
   sfx_volume: "SFX VOLUME"
@@ -69,6 +70,7 @@ format:
   decimal_separator: "."
   money: "{amount} $"
   reward: "+${amount}"
+  spend: "-${amount}"
 
 hud:
   round: "Round {level}"

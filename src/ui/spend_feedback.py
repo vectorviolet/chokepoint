@@ -1,0 +1,71 @@
+"""Spending feedback: a red floating "-$N" that rises from just below the money
+counter whenever coins are spent (a tower bought, a tower or the planes upgraded).
+
+It is told by one hook: `GameState.decrease_money()` reports every spend to its
+spend listeners, and `Game` registers `SpendFeedback.add_spend()` (plus the
+counter's red tint, `GameHUD.tint_money()`) there, so the three ways to spend
+share this one effect. Like the other feedback it is cosmetic and runs on real
+time: it plays out while paused, ignores x2/x4 and never takes a click (nothing
+here is a widget). The look follows the kill reward's "+$N" (`ui.kill_feedback`):
+the same bold font, size, dark outline and fade, in red.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import pygame
+from pygamine import clamp01
+
+from ui.kill_feedback import TEXT_SIZE, render_outlined_label
+from util.text import spend
+
+TEXT_LIFE_MS = 800  # real time, as the kill reward's text
+TEXT_RISE = 24  # px up over the text's life
+TEXT_GAP = 6  # px between the counter's bottom and the text's top when it ends
+TEXT_COLOR = (255, 64, 64)  # the HUD's red, a little lighter for the dark outline
+MAX_TEXTS = 6  # alive at once (rapid clicks with Keep placing)
+
+
+@dataclass
+class _Text:
+    label: pygame.Surface
+    elapsed_ms: float = 0.0  # real time since the spend
+
+
+class SpendFeedback:
+    def __init__(self, font_path) -> None:
+        self._font = pygame.font.Font(font_path, TEXT_SIZE)
+        self.texts: list[_Text] = []
+
+    def add_spend(self, amount: int) -> None:
+        """`amount` coins were spent: a "-$amount" starts rising."""
+        label = render_outlined_label(self._font, spend(amount), TEXT_COLOR)
+        self.texts.append(_Text(label))
+        del self.texts[:-MAX_TEXTS]  # the oldest goes first
+
+    def clear(self) -> None:
+        self.texts.clear()
+
+    def update(self, frame_ms: float) -> None:
+        """frame_ms: real time since the last frame."""
+        for text in self.texts:
+            text.elapsed_ms += frame_ms
+        self.texts = [t for t in self.texts if t.elapsed_ms < TEXT_LIFE_MS]
+
+    def draw(self, surface: pygame.Surface, counter: pygame.Rect) -> None:
+        """Over the HUD, under the counter: `counter` is the money counter's rect
+        as it is drawn now (screen)."""
+        for text in self.texts:
+            t = clamp01(text.elapsed_ms / TEXT_LIFE_MS)
+            rise = TEXT_RISE * (1 - (1 - t) ** 2)
+            text.label.set_alpha(round(255 * (1 - t * t)))
+            surface.blit(
+                text.label,
+                text.label.get_rect(
+                    midtop=(
+                        counter.centerx,
+                        counter.bottom + TEXT_GAP + TEXT_RISE - rise,
+                    )
+                ),
+            )

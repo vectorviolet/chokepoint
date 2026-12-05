@@ -14,6 +14,8 @@ MAXED = "maxed"  # the plane upgrade's state once bought
 # white in turn, FLASH_STEP_MS each, for FLASH_MS (real time).
 FLASH_MS = 450
 FLASH_STEP_MS = 150
+# The money counter's red tint when coins are spent (real time).
+SPEND_TINT_MS = 350
 # How the HUD number follows the coins (hud.money_style in config/settings.yaml):
 # it jumps by each coin's value as the coin lands, or its digits roll.
 MONEY_STYLES = ("count_up", "odometer")
@@ -80,6 +82,7 @@ class GameHUD:
         self._bind_odometer()
         self.level_text = panel_manager["game"]["level_text"]
         self._flash_left_ms = 0.0
+        self._tint_left_ms = 0.0
         self._bind_buy_buttons(panel_manager)
 
         self.fee_texts = [panel_manager["game"][f"fee_text_{i + 1}"] for i in range(4)]
@@ -146,17 +149,30 @@ class GameHUD:
         self._flash_left_ms = FLASH_MS
         self._color_coin_text()
 
+    def tint_money(self) -> None:
+        """A short red tint of the money counter: coins were spent. Skipped with
+        Reduce flashing on; a refused purchase's flash wins while it runs."""
+        if self.reduce_flashing:
+            return
+        self._tint_left_ms = SPEND_TINT_MS
+        self._color_coin_text()
+
     @property
     def is_flashing(self) -> bool:
         return self._flash_left_ms > 0
 
+    @property
+    def is_tinted(self) -> bool:
+        return self._tint_left_ms > 0
+
     def update(self, frame_ms: float) -> None:
-        """Runs the money flash on real time, and moves the shown money as coins land
-        (call it after KillFeedback.update)."""
+        """Runs the money flash and the spend tint on real time, and moves the
+        shown money as coins land (call it after KillFeedback.update)."""
         self._sync_money()
-        if not self.is_flashing:
+        if not (self.is_flashing or self.is_tinted):
             return
         self._flash_left_ms = max(0.0, self._flash_left_ms - frame_ms)
+        self._tint_left_ms = max(0.0, self._tint_left_ms - frame_ms)
         self._color_coin_text()
 
     @property
@@ -242,8 +258,10 @@ class GameHUD:
         if self.is_flashing:
             step = int((FLASH_MS - self._flash_left_ms) // FLASH_STEP_MS)
             self.coin_text.set_color("red" if step % 2 == 0 else "white")
+        elif self.is_tinted or self._game_state.money == 0:
+            self.coin_text.set_color("red")
         else:
-            self.coin_text.set_color("red" if self._game_state.money == 0 else "white")
+            self.coin_text.set_color("white")
         if self.money_style == "odometer":
             self._odometer.set_color(self.coin_text.color)
 

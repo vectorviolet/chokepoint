@@ -46,6 +46,22 @@ def _ease_in(t: float) -> float:
     return t * t * t
 
 
+def render_outlined_label(
+    font: pygame.font.Font, text: str, color: tuple[int, int, int]
+) -> pygame.Surface:
+    """`text` in `color` with the floating texts' dark outline (the kill rewards'
+    "+$N", and the spend feedback's "-$N")."""
+    fill = font.render(text, True, color)
+    outline = font.render(text, True, TEXT_OUTLINE)
+    label = pygame.Surface(
+        (fill.get_width() + 4, fill.get_height() + 4), pygame.SRCALPHA
+    )
+    for dx, dy in ((0, 2), (4, 2), (2, 0), (2, 4), (0, 0), (4, 4), (0, 4), (4, 0)):
+        label.blit(outline, (dx, dy))
+    label.blit(fill, (2, 2))
+    return label
+
+
 @dataclass
 class _Text:
     position: Vector2  # world
@@ -185,13 +201,4 @@ class KillFeedback:
         return self._pop_ms < POP_MS
 
     def _render_label(self, amount: int) -> pygame.Surface:
-        text = reward(amount)
-        fill = self._font.render(text, True, TEXT_COLOR)
-        outline = self._font.render(text, True, TEXT_OUTLINE)
-        label = pygame.Surface(
-            (fill.get_width() + 4, fill.get_height() + 4), pygame.SRCALPHA
-        )
-        for dx, dy in ((0, 2), (4, 2), (2, 0), (2, 4), (0, 0), (4, 4), (0, 4), (4, 0)):
-            label.blit(outline, (dx, dy))
-        label.blit(fill, (2, 2))
-        return label
+        return render_outlined_label(self._font, reward(amount), TEXT_COLOR)
