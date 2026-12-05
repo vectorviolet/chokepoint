@@ -1,7 +1,7 @@
 # Placement hides the HUD, and spending shows feedback
-<!-- index | refs: #138, #139, PR #PRNUM -->
+<!-- index | refs: #138, #139, PR #222 -->
 
-**Date:** 2026-12-05 · **Area:** UI, feedback, settings · **Issues:** [#138](https://github.com/vectorviolet/chokepoint/issues/138), [#139](https://github.com/vectorviolet/chokepoint/issues/139) · **PR:** [#PRNUM](https://github.com/vectorviolet/chokepoint/pull/PRNUM)
+**Date:** 2026-12-05 · **Area:** UI, feedback, settings · **Issues:** [#138](https://github.com/vectorviolet/chokepoint/issues/138), [#139](https://github.com/vectorviolet/chokepoint/issues/139) · **PR:** [#222](https://github.com/vectorviolet/chokepoint/pull/222)
 
 ## Context
 
@@ -77,4 +77,4 @@ Hiding is tested on a real `Game()` (hidden objects take no clicks, everything r
 purchase and a cancel, setting on and off, Keep selection, Tab) and the spend effect fires once per
 spend for a tower, an upgrade and the plane upgrade, in `tests/test_placement_hud.py`.
 
-Merged in PR #PRNUM.
+Merged in PR #222.
