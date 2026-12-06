@@ -366,8 +366,14 @@ class BattleSimulation:
             for bullet in tower.bullets:
                 camera.draw(surface, bullet)
 
+    def _show_placement_ranges(self) -> bool:
+        """True while every ground tower shows its range ring (the game, while
+        a tower is being placed and the setting is on); the menu demo never."""
+        return False
+
     def _draw_battle(self, surface: pygame.Surface, camera) -> None:
-        """Terrain and destroyed towers' rubble, then ground towers and
+        """Terrain and destroyed towers' rubble, then the range rings of
+        every ground tower if _show_placement_ranges(), then ground towers and
         their bullets, then enemies and theirs (a hit one's flash right over
         it), then bomb and death explosions and hit sparks, then planes over
         all of them (they fly), then every HP bar on top so neither fire nor
@@ -375,6 +381,13 @@ class BattleSimulation:
         self.tilemap.draw(surface, camera)
         if self.death_feedback is not None:
             self.death_feedback.draw_decals(surface, camera)
+
+        if self._show_placement_ranges():
+            # Their own pass before any tower: a ring drawn inside each
+            # tower's draw would cover the towers drawn before it.
+            for tower in self.towers:
+                if not tower.is_flying and not tower.is_destroyed():
+                    tower.draw_range(surface, camera)
 
         for tower in self.towers:
             if not tower.is_flying:  # planes come after the explosions

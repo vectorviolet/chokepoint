@@ -28,7 +28,7 @@ DEFAULT_TAB = "display"
 TOGGLE_SETTINGS = (
     "skip_intro",
     "pause_on_focus_loss",
-    "keep_selection_while_buying",
+    "show_tower_ranges_while_placing",
     "hide_tower_panel_while_placing",
     "reduce_flashing",
     "version_label",
@@ -112,7 +112,7 @@ WEB_HIDDEN_ROW_OBJECTS = (*row_objects("window_size"), *row_objects("skip_intro"
 _GAME_TOGGLES = toggle_rows(
     "skip_intro",
     "pause_on_focus_loss",
-    "keep_selection_while_buying",
+    "show_tower_ranges_while_placing",
     "hide_tower_panel_while_placing",
 )
 _LANGUAGE_ROW = (

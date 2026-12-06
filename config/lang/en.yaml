@@ -47,7 +47,7 @@ settings:
   version_label: "VERSION LABEL"
   skip_intro: "SKIP INTRO"
   pause_on_focus_loss: "PAUSE ON FOCUS LOSS"
-  keep_selection_while_buying: "KEEP SELECTION WHILE BUYING"
+  show_tower_ranges_while_placing: "SHOW TOWER RANGES WHILE PLACING"
   hide_tower_panel_while_placing: "HIDE TOWER PANEL WHILE PLACING"
   language: "LANGUAGE"
   master_volume: "MASTER VOLUME"

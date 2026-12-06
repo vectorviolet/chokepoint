@@ -1,6 +1,10 @@
 # Setting: keep the selected tower while buying
 <!-- index | refs: #132, #133, PR #136 -->
 
+> **Superseded (2026-12-06):** #225 replaced this setting with "Show tower ranges while placing";
+> a pick now always deselects. See [the entry](2026-12-06-show-tower-ranges-while-placing.md).
+> The text below is the history; `tests/test_keep_selection.py` became `tests/test_placement_ranges.py`.
+
 **Date:** 2026-11-04 · **Area:** UI, settings · **Issues:** [#132](https://github.com/vectorviolet/chokepoint/issues/132), [#133](https://github.com/vectorviolet/chokepoint/issues/133) · **PR:** [#136](https://github.com/vectorviolet/chokepoint/pull/136)
 
 ## Context

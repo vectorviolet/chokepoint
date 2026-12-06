@@ -756,12 +756,12 @@ def test_a_plane_preview_is_never_tinted(tower_config, assets, monkeypatch):
     assert image is controller._tower_images[PLANE_TYPE - 1]
 
 
-def test_a_placement_click_on_the_kept_towers_sell_or_upgrade_button_does_neither(
+def test_a_placement_click_on_the_selected_towers_sell_or_upgrade_button_does_neither(
     tower_config, assets
 ):
-    # With "keep selection while buying" on, the selected tower is still
-    # selected in placement mode; a click on a tile under its buttons places
-    # the new tower and must not sell or upgrade the selected one.
+    # A pick clears the selection, but if a tower is selected in placement
+    # mode anyway (set directly here), a click on a tile under its buttons
+    # places the new tower and must not sell or upgrade the selected one.
     controller, _, gs = make_controller(tower_config, assets)
     tower = make_tower(tower_config, assets, row=10, col=10)
     controller._towers.append(tower)
