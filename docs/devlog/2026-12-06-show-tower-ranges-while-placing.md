@@ -31,7 +31,7 @@ while placing one.
 - The GAME tab row "Keep selection while buying" becomes "Show tower ranges while placing", in
   the same place, OFF by default, saved, and Reset sets it OFF. English "SHOW TOWER RANGES WHILE
   PLACING", Turkish "YERLEŞTİRİRKEN KULE MENZİLLERİNİ GÖSTER" (the issue's proposal; both fit the
-  row, see `225-game-tab-tr.png`). The old saved key `keep_selection_while_buying` is ignored and
+  row). The old saved key `keep_selection_while_buying` is ignored and
   dropped at the next save.
 - ON: while a tower is being placed, every ground tower draws the ring a selected tower has today
   (same colors, width and fill). Planes are left out, because their range moves with them. The
@@ -42,6 +42,15 @@ while placing one.
   tower's is, would cover the towers drawn before it.
 - A tower that is destroyed while placing shows no ring: towers at 0 HP that the battle has not
   removed yet are skipped, and a removed tower is not in the list any more.
+
+The GAME tab row, English and Turkish:
+
+<table>
+<tr>
+<td><img src="img/225-game-tab-en.png" width="400"></td>
+<td><img src="img/225-game-tab-tr.png" width="400"></td>
+</tr>
+</table>
 
 ## Rejected alternatives
 
@@ -55,16 +64,34 @@ Both modes, the draw order, planes, a destroyed or sold tower, purchase, cancel 
 placing", the saved value, Reset and an old settings file are tested in
 `tests/test_placement_ranges.py`.
 
-Frame time, placing a tower with 40 towers (all four types; the planes have no ring) and 30
-enemies, 1920x1080, headless, median of 3 runs of 600 frames, ms (budget at 165 Hz: 6.06):
+Frame time, placing a tower with 40 towers (mixed types and levels, so all six ground rings are
+in use; the planes have no ring) and 30 enemies, 1920x1080, headless, median of 3 runs of 600
+frames, mean / worst 1% in ms (budget at 165 Hz: 6.06). Measured with a temporary script built
+on `benchmark_load.LoadScenario` with the ground towers' levels mixed (the repo's scenes put
+every ground tower at max level, which uses only three ring sizes and hides the problem below).
 
-| zoom | setting | mean | worst 1% |
-|---|---|---:|---:|
-| 1.0 (default) | OFF | 2.66 | 5.97 |
-| 1.0 | ON | 2.69 | 6.10 |
-| 2.0 (highest) | OFF | 8.55 | 20.51 |
-| 2.0 | ON | 9.40 | 23.07 |
+| zoom | OFF | ON, first version | ON, with the bigger ring cache |
+|---|---|---|---|
+| 1.0 (default) | 2.67 / 5.79 | 2.61 / 5.54 | 2.93 / 6.13 (OFF in the same run: 2.82 / 5.98) |
+| 1.6 | 5.45 / 13.06 | 5.82 / 14.82 | 5.77 / 13.62 (OFF: 6.34 / 13.84) |
+| 1.8 | 7.30 / 14.49 | 7.78 / 15.47 | 7.42 / 15.75 (OFF: 6.91 / 13.21) |
+| 2.0 (highest) | 8.40 / 15.92 | 12.55 / 23.65 | 8.96 / 22.46 (OFF: 8.98 / 18.45) |
 
-At the default zoom the rings cost nothing measurable. At the highest zoom ON adds about 0.85 ms
-to the mean, but that scene is already over the budget with the setting OFF (the whole map is
-drawn at twice the size); the rings are not what breaks it.
+The first version of this feature was found by review to rebuild every ring each frame at zoom
+1.8 and above: `ui/range_ring.py` cached 16 MiB, but all six ground type/level rings need 16.1
+MiB at 1.8 and 19.9 MiB at 2.0, and the placement cursor's rings (a wider outline, green or
+red) are separate entries on top. An LRU cache that is cycled in order evicts each ring just
+before it is drawn again, so the rings alone cost 46-56 ms a frame in a worst-case round-robin
+and 4 ms more in the full frame above (zoom 2.0). The cache is now 48 MiB, which holds the
+worst case at the highest zoom (35.5 MiB: the six ground rings, 19.9 MiB, plus the cursor's ring
+of the three ground types in both colors, 15.6 MiB) with room for a longer range; that is also
+the most memory the rings can use. `tests/test_placement_ranges.py` counts ring builds at the
+highest zoom with every ground type and level on the map and fails if the cache becomes too
+small.
+
+With the cache fixed, the rings add no more than about 0.5 ms to the mean at any zoom (the
+differences above are within the run-to-run noise of this PC). At the default zoom the frame is
+within the budget with the setting on or off. From zoom 1.6 up the frame is already over 6.06
+ms with the setting OFF (the map is drawn at that size), so 165 FPS isn't held there either
+way; the rings are not what breaks it. Blitting the rings (about 0.15 ms each at zoom 1.6) is
+already clipped to the screen by pygame, so skipping offscreen rings would gain nothing.

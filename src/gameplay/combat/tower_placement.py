@@ -203,7 +203,8 @@ class TowerPlacementController:
             # it selected (and its info panel open) rather than counting as
             # a click elsewhere.
             # While placing, the click places a tower: it can't sell or
-            # upgrade the (kept) selected tower.
+            # upgrade a selected tower (a pick clears the selection, so this
+            # is only a safeguard).
             if self.is_construct_mode() or not self._handle_tower_actions(mouse_pos):
                 self._handle_selection(mouse_pos)
             self._handle_tower_purchase(mouse_pos)

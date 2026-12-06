@@ -343,3 +343,53 @@ def test_the_game_tab_row_flips_it(game):
 
     assert settings[f"{KEY}_value_text"].text == "ON"
     assert game.toggles[KEY] is True
+
+
+# ── the ring cache holds every ring at the highest zoom ──────────────────────
+
+
+def test_at_the_highest_zoom_every_ring_stays_cached(game, monkeypatch):
+    """Every ground type and level on the map plus the cursor's ring of each
+    ground type fit the ring cache at the highest zoom, so a frame builds no
+    ring after the first. (A cache that is too small is rebuilt every frame:
+    each ring is evicted just before it is drawn again.)"""
+    from ui import range_ring
+
+    range_ring.clear_cache()
+    row = 2
+    for tower_type in (1, 2, 3):
+        for level in range(1, game.tower_config.max_levels[tower_type - 1] + 1):
+            tower = add_tower(game, tower_type, row, 5 + level)
+            tower.level = level
+        row += 1
+    game.set_toggle(KEY, True)
+    game.camera.scale = game.settings["camera"]["zoom_max"]
+    game.camera.center_on(game.towers[0].position)
+    game.mouse.update = lambda: None
+    builds = []
+    original = range_ring._make_ring
+    monkeypatch.setattr(
+        range_ring, "_make_ring", lambda *a: builds.append(a) or original(*a)
+    )
+
+    free = tuple(game.game_area.center)
+    blocked = tuple(
+        int(v) for v in game.camera.world_to_screen(game.towers[0].position)
+    )
+
+    def frame(tower_type, mouse):
+        game.mouse.position = mouse
+        game.tower_controller.buying_tower_type = tower_type
+        game.tower_controller.update_cursor(mouse)
+        game._draw_game()
+
+    # The cursor's ring is green over a free tile and red over a tower's.
+    combos = [(t, m) for t in (1, 2, 3) for m in (free, blocked)]
+    for combo in combos:  # a first pass fills the cache
+        frame(*combo)
+    assert builds
+    builds.clear()
+    for combo in combos + combos[:2]:
+        frame(*combo)
+
+    assert builds == []

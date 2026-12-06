@@ -19,7 +19,16 @@ BLIND_SPOT_WIDTH = 2  # px; the inner ring stays thinner than the outer one
 # rings together are over MAX_CACHED_RING_BYTES (4 bytes a pixel), and a ring
 # that alone is over it (a huge range at the highest zoom) is drawn each time,
 # as before the cache.
-MAX_CACHED_RING_BYTES = 16 * 1024 * 1024
+# The size is set by the worst case: at the highest zoom (2.0) every ground
+# tower type and level on the map (6 rings, 19.9 MiB) plus the placement
+# cursor's ring of each of the 3 ground types in both colors (green, and red
+# over a tile that can't be built on; its outline is wider, so these are
+# separate entries: 15.6 MiB), 35.5 MiB; 48 MiB leaves room for a longer
+# range. Over that the cache would be rebuilt every frame (an LRU cycled in
+# order evicts each ring just before it is drawn again), which cost 40-60 ms
+# a frame at the highest zoom. tests/test_placement_ranges.py fails if the
+# rings of the shipped towers stop fitting.
+MAX_CACHED_RING_BYTES = 48 * 1024 * 1024
 _ring_cache: OrderedDict[tuple, pygame.Surface] = OrderedDict()
 _ring_cache_bytes = 0
 
