@@ -42,7 +42,7 @@ from typing import TYPE_CHECKING
 
 import pygame
 
-from domain.protocols import ArmedEnemy
+from domain.protocols import is_armed
 from gameplay.combat.targeting import EnemyGrid, TowerGrid
 from ui import hp_bar
 
@@ -347,7 +347,7 @@ class BattleSimulation:
                 enemy.move(self.game_state.speed)
                 if self._escaped_unopposed is not None:
                     continue  # waves_only(): no fighting
-                if isinstance(enemy, ArmedEnemy):
+                if is_armed(enemy):
                     enemy.update_combat(self)
                     for bullet in list(enemy.bullets):
                         bullet.update(self)
@@ -393,12 +393,13 @@ class BattleSimulation:
 
         for enemy in self.enemies:
             camera.draw(surface, enemy)
-            if isinstance(enemy, ArmedEnemy):
-                enemy.draw_muzzle(surface, camera)
+            armed = enemy if is_armed(enemy) else None
+            if armed is not None:
+                armed.draw_muzzle(surface, camera)
             if self.hit_feedback is not None:
                 self.hit_feedback.draw_flash(surface, camera, enemy)
-            if isinstance(enemy, ArmedEnemy):
-                for bullet in enemy.bullets:
+            if armed is not None:
+                for bullet in armed.bullets:
                     camera.draw(surface, bullet)
         self._draw_orphans(surface, camera, self._orphan_tank_shells)
 

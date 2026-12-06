@@ -184,3 +184,25 @@ def test_tank_stats_keep_an_explicit_zero(assets, monkeypatch, given, expected):
     tank = make_tank(assets)
 
     assert (tank.range, tank.fire_interval_ms, tank.bullet_damage) == expected
+
+
+def test_aiming_in_the_same_angle_step_reuses_the_rotated_turret(assets):
+    tank = make_tank(assets)  # at (0, 0)
+    tank._aim_at(Vector2(100, 10))
+    first = tank._muzzle_image
+    tank._aim_at(Vector2(100, 11))  # a fraction of a degree further
+
+    assert tank._muzzle_image is first
+
+
+def test_the_turret_is_drawn_at_the_angle_rounded_to_a_step(assets):
+    from gameplay.rotatable_object import ANGLE_STEP, cached_rotation, quantise_angle
+
+    tank = make_tank(assets)
+    tank._aim_at(Vector2(100, 37))  # about 20.3 degrees: not on a step
+    rounded = quantise_angle(-tank._muzzle_angle)
+
+    assert tank._muzzle_angle % ANGLE_STEP != 0
+    assert tank._muzzle_image is cached_rotation(tank._muzzle_base, rounded)
+    # ... and the muzzle flash still gets the exact angle
+    assert abs(rounded + tank._muzzle_angle) <= ANGLE_STEP / 2
