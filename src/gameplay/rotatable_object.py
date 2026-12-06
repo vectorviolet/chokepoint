@@ -25,10 +25,11 @@ ANGLE_STEP = 2
 # (source surface, rotation step) -> the source rotated by that much. The
 # bound keeps it small whatever the sources are (shared load_image()
 # surfaces, or a scaled copy per object): a 64 px sprite rotates to at most
-# 91x91 px (33 KB), so 512 entries hold at most about 17 MB. The turrets'
-# sprites need 8 x 180 steps in all; a step dropped is re-rotated (tens of
-# microseconds) the next time it is drawn.
-MAX_CACHED_ROTATIONS = 512
+# 91x91 px (33 KB), so 1536 entries hold at most about 50 MB. The turrets'
+# sprites need 8 x 180 steps in all. Measured in the heavy scene (300 enemies,
+# 150 towers, tanks included, #188): about 830 to 950 entries are in use (22 MB); at 512 one lookup in 24 missed and re-rotated (tens of
+# microseconds), at 1024 and up none did.
+MAX_CACHED_ROTATIONS = 1536
 _rotation_cache: OrderedDict[tuple[pygame.Surface, int], pygame.Surface] = OrderedDict()
 
 

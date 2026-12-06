@@ -13,7 +13,11 @@ from pygame.math import Vector2
 
 from gameplay.combat.enemy import Enemy, _BASE_STATS
 from gameplay.combat.targeting import TowerGrid
-from gameplay.rotatable_object import RotatableObject
+from gameplay.rotatable_object import (
+    RotatableObject,
+    cached_rotation,
+    quantise_angle,
+)
 from pygamine import load_image
 from pygamine import angle_of_delta, angle_between_points
 
@@ -111,8 +115,11 @@ class Tank(Enemy):
         if delta.length_squared() == 0:
             return
         self._muzzle_angle = angle_of_delta(delta)
-        self._muzzle_image = pygame.transform.rotate(
-            self._muzzle_base, -self._muzzle_angle
+        # In ANGLE_STEP steps from the shared rotation cache, like the ground
+        # towers' barrels: a tank that keeps turning toward a moving tower
+        # no longer rotates a sprite every tick.
+        self._muzzle_image = cached_rotation(
+            self._muzzle_base, quantise_angle(-self._muzzle_angle)
         )
 
     # ── rendering hook ───────────────────────────────────────────────────────
