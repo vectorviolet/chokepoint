@@ -1,7 +1,7 @@
 # Show all tower ranges while placing a tower
-<!-- index | refs: #225 | area: UI, settings -->
+<!-- index | refs: #225, PR #227 | area: UI, settings -->
 
-**Date:** 2026-12-06 · **Area:** UI, settings · **Issue:** [#225](https://github.com/vectorviolet/chokepoint/issues/225)
+**Date:** 2026-12-06 · **Area:** UI, settings · **Issue:** [#225](https://github.com/vectorviolet/chokepoint/issues/225) · **PR:** [#227](https://github.com/vectorviolet/chokepoint/pull/227)
 
 ## Context
 
