@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from contextlib import contextmanager
 
 from pygamine import PanelManager
@@ -9,6 +10,9 @@ from ui.tower_info import TOWER_INFO_OBJECTS
 SLIDE_MS = 200
 PEEK_MS = 1500
 BUY_BUTTONS = tuple(f"buy_tower_{i + 1}" for i in range(4))
+# What hides while a tower is being placed (the money counter always stays), and the
+# tower bar too when the "Hide tower panel while placing" setting is on.
+PLACEMENT_HIDDEN = ("level", "lives", "tower_info", "controls")
 
 # name: (objects, the edge it slides out over as (dx, dy), extra margin in px)
 GROUPS = {
@@ -117,14 +121,17 @@ class HudSlide:
     info panel) off the screen edges and back. toggle() is the one entry
     point, for the Tab key now and for an on-screen button later.
 
+    Placing a tower hides parts of it the same way (set_placement_hidden(), told
+    by the game every frame): the groups it names slide out and take no clicks
+    until placement ends, whatever Tab did; Tab-hidden stays hidden afterwards.
+
     The slide is drawn only: the panel objects keep their resting rects, and
     shifted() offsets them for the duration of a draw. (Text objects re-lay
     themselves out against their resting place whenever their text changes,
     so moving the rects themselves wouldn't stick.) It runs on real time, so
     it works while paused and ignores x2/x4. While the HUD is hidden, a
     change in money or lives brings that counter back for PEEK_MS. Hidden
-    buttons take no clicks or hover; hotkeys and a placement in progress
-    are untouched. The state lasts for the session only."""
+    buttons take no clicks or hover; hotkeys are untouched. The state lasts for the session only."""
 
     def __init__(
         self,
@@ -138,6 +145,7 @@ class HudSlide:
             for name, (_, direction, margin) in GROUPS.items()
         }
         self._peek_ms = {"lives": 0.0, "money": 0.0}
+        self._placement_hidden: frozenset[str] = frozenset()
         self.rebind(panel_manager, canvas)
         game_state.add_money_listener(lambda _: self.peek("money"))
         game_state.add_lives_listener(lambda _: self.peek("lives"))
@@ -156,8 +164,30 @@ class HudSlide:
         self.shown = not self.shown
         for name in self._peek_ms:
             self._peek_ms[name] = 0.0
-        for group in self.groups.values():
-            group.slide(self.shown)
+        for name, group in self.groups.items():
+            group.slide(self._target(name))
+
+    def _target(self, name: str) -> bool:
+        """Whether group `name` rests in place: the HUD is shown and placement
+        isn't hiding it."""
+        return self.shown and name not in self._placement_hidden
+
+    def set_placement_hidden(self, names: Iterable[str]) -> None:
+        """Hides exactly the groups `names` for a placement in progress (empty:
+        none), sliding out or back in the ones that changed. Cheap to call every
+        frame. A counter that is peeking while Tab has hidden the HUD isn't
+        touched unless it is one of the changed groups."""
+        hidden = frozenset(names)
+        assert hidden <= self.groups.keys(), hidden - self.groups.keys()
+        changed = hidden ^ self._placement_hidden
+        self._placement_hidden = hidden
+        for name in changed:
+            if name in self._peek_ms:
+                self._peek_ms[name] = 0.0  # a peek in progress ends with the change
+            self.groups[name].slide(self._target(name))
+
+    def is_placement_hidden(self, name: str) -> bool:
+        return name in self._placement_hidden
 
     def update(self, frame_ms: float) -> None:
         for name, left in self._peek_ms.items():
@@ -190,8 +220,9 @@ class HudSlide:
 
     def peek(self, name: str) -> None:
         """Brings a counter ("money" or "lives") back for PEEK_MS while the
-        HUD is hidden (a change, or the money flash); no-op while shown."""
-        if self.shown:
+        HUD is hidden (a change, or the money flash); no-op while shown, and
+        while placement hides that counter."""
+        if self.shown or name in self._placement_hidden:
             return
         self._peek_ms[name] = PEEK_MS
         self.groups[name].slide(True)

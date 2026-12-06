@@ -60,6 +60,7 @@ PR. "Owner" is the project owner; "Claude" is the Claude Code session that imple
 | 2026-11-29 | [The version in the menus](2026-11-29-version-label.md) | UI | #212, PR #214 |
 | 2026-11-30 | [Kenney mouse cursor: pointer, hand and crosshair](2026-11-30-kenney-cursor.md) | UI | #172, PR #219 |
 | 2026-12-05 | [Measuring and cutting desktop frame time](2026-12-05-frame-time.md) | Performance | #188, PR #223 |
+| 2026-12-05 | [Placement hides the HUD, and spending shows feedback](2026-12-05-placement-hud-and-spend-feedback.md) | UI, feedback, settings | #138, #139, PR #222 |
 <!-- index:end -->
 
 ## Adding an entry

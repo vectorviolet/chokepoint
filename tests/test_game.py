@@ -122,7 +122,11 @@ def make_game(**overrides):
     game._swallow_release = False
     game._web_windowed_wanted = False
     game._update_cursor = Spy()  # the cursor has its own tests (test_game_cursor.py)
-    game.toggles = {"pause_on_focus_loss": True}
+    game.toggles = {
+        "pause_on_focus_loss": True,
+        "hide_tower_panel_while_placing": False,
+    }
+    game.tower_controller = SimpleNamespace(is_construct_mode=lambda: False)
     game.life_lost_feedback = SimpleNamespace(lives_lost=Spy(), update=Spy())
     game.tower_info = SimpleNamespace(show=Spy(), draw_hp_fill=Spy())
     game.buy_tooltip = SimpleNamespace(update=Spy())
@@ -343,10 +347,15 @@ def make_updating_game():
     game = make_game()
     game.camera = SimpleNamespace(update_with_mouse=Spy())
     game.mouse = SimpleNamespace(position=(1, 2), update=Spy())
-    game.tower_controller = SimpleNamespace(update_cursor=Spy())
-    game.hud_slide = SimpleNamespace(update=Spy(), shown=True, is_sliding=False)
+    game.tower_controller = SimpleNamespace(
+        update_cursor=Spy(), is_construct_mode=lambda: False
+    )
+    game.hud_slide = SimpleNamespace(
+        update=Spy(), set_placement_hidden=Spy(), shown=True, is_sliding=False
+    )
     game.hud = SimpleNamespace(update=Spy())
     game.kill_feedback = SimpleNamespace(update=Spy(), pending_money=0)
+    game.spend_feedback = SimpleNamespace(update=Spy())
     game.place_sell_feedback = SimpleNamespace(update=Spy())
     game.bomb_impacts = SimpleNamespace(update=Spy())
     game.hit_feedback = SimpleNamespace(update=Spy())

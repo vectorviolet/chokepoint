@@ -63,11 +63,12 @@ from pygamine import GameAudio
 from gameplay.combat.enemy import Enemy
 from ui.game_cursor import GameCursor
 from ui.game_hud import GameHUD
-from ui.hud_slide import HudSlide
+from ui.hud_slide import PLACEMENT_HIDDEN, HudSlide
 from ui.bomb_impact_feedback import BombImpactFeedback, ExplosionFrames
 from ui.death_feedback import DeathFeedback
 from ui.hit_feedback import HitFeedback
 from ui.kill_feedback import KillFeedback
+from ui.spend_feedback import SpendFeedback
 from ui.life_lost_feedback import LifeLostFeedback
 from ui.place_sell_feedback import PlaceSellFeedback
 from ui.buy_tooltip import BuyTooltip
@@ -361,6 +362,10 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             rng=rng(),
         )
         self.hud.pending_money = lambda: self.kill_feedback.pending_money
+        # Coins spent (a tower bought, a tower or the planes upgraded): one hook
+        # for the red "-$N" and the counter's tint.
+        self.spend_feedback = SpendFeedback(self.assets.font_path("fira_sans_bold"))
+        self.game_state.add_spend_listener(self._on_money_spent)
         self.set_reduce_flashing(self.toggles["reduce_flashing"])
         self.life_lost_feedback = LifeLostFeedback(
             self.assets.sound_path("life_lost"), self.audio.effective_sfx_volume
@@ -709,6 +714,12 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.kill_feedback.settle()
         self.hud.snap_money()
 
+    def _on_money_spent(self, amount: int) -> None:
+        """The one place the spend effect is started (GameState's spend listener):
+        the red "-$amount" under the counter and the counter's red tint."""
+        self.spend_feedback.add_spend(amount)
+        self.hud.tint_money()
+
     @override
     def _on_enemy_killed(self, enemy) -> None:
         self.kill_feedback.add_kill(
@@ -877,6 +888,16 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
                 target = self.tower_controller.cursor_target(position)
         self.game_cursor.update(panel, position, target, only)
 
+    def _placement_hidden_groups(self) -> tuple[str, ...]:
+        """The HUD groups that slide away while a tower is being placed: every
+        panel but the money counter, and the tower bar too with the "Hide tower
+        panel while placing" setting on. None when nothing is being placed."""
+        if not self.tower_controller.is_construct_mode():
+            return ()
+        if self.toggles["hide_tower_panel_while_placing"]:
+            return (*PLACEMENT_HIDDEN, "tower_bar")
+        return PLACEMENT_HIDDEN
+
     def _elapsed_frame_ms(self) -> float:
         """Wall-clock ms since the previous update(), capped at MAX_FRAME_MS."""
         now = pygame.time.get_ticks()
@@ -892,8 +913,10 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         # (whatever "Pause on focus loss" says), so the map can't drift.
         if not self.pause_panel.is_open and self._window_focused:
             self.camera.update_with_mouse(self.mouse.position, frame_ms / TICK_MS)
+        self.hud_slide.set_placement_hidden(self._placement_hidden_groups())
         self.hud_slide.update(frame_ms)
         self.kill_feedback.update(frame_ms)
+        self.spend_feedback.update(frame_ms)
         # The number shows the whole balance while the pause menu or a popup (victory,
         # game over) is open. The wave pause and the start/pause button don't snap: the
         # coins keep flying on real time then, so the last kill of a wave still animates.
@@ -1097,6 +1120,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.hud.draw_money_odometer(canvas, offset)
         counter = panel["coin_text"].rect.move(offset)
         self.kill_feedback.draw_pop(canvas, counter)
+        self.spend_feedback.draw(canvas, counter)
 
     def _selected_tower(self) -> BaseTower | None:
         """The selected tower or plane, if it's still there (a tower may have
@@ -1111,6 +1135,10 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         return selected if selected in self.enemies else None
 
     def _draw_selected_tower_ui(self) -> None:
+        """The selected tower's sell and upgrade buttons, which a placement in
+        progress hides (a click then places a tower instead, so they'd be dead)."""
+        if self.tower_controller.is_construct_mode():
+            return
         if selected := self._selected_tower():
             selected.draw_selected_ui(self.window, self.game_state, self.camera)
 

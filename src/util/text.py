@@ -19,3 +19,8 @@ def money(amount: int) -> str:
 def reward(amount: int) -> str:
     """A kill's floating reward: "+$12"."""
     return tr("format.reward", amount=amount)
+
+
+def spend(amount: int) -> str:
+    """The floating text of coins spent: "-$12"."""
+    return tr("format.spend", amount=amount)
