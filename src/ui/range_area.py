@@ -15,11 +15,12 @@ whole pixels moves it without a rebuild; it covers the view plus a margin
 has moved that far.
 
 Memory: the cached surface is (1 + 2 * MARGIN_FRACTION)^2 = 1.96 times the
-view, 4 bytes a pixel: 16.0 MiB for a 1920x1080 view (63.9 MiB for 4K).
+view, 4 bytes a pixel: 15.5 MiB for a 1920x1080 view (62.0 MiB for 4K).
 Besides it, at most MAX_CACHED_DISC_BYTES (4 MiB) of disc masks and the masks
 of one build, a bit a pixel (about 2 MiB for 1080p), which are freed after it.
 """
 
+import math
 from collections import OrderedDict
 
 import pygame
@@ -74,8 +75,13 @@ class RangeArea:
         scale = camera.scale
         origin = camera.world_to_screen((0, 0))
         # The view in zoomed map pixels: whole pixels, so a pan is a shift.
+        # Floored, as Camera.draw() truncates a sprite's center: rounding made
+        # the area jump a pixel against the towers while the map scrolls.
         visible = pygame.Rect(
-            view.left - round(origin.x), view.top - round(origin.y), view.w, view.h
+            view.left - math.floor(origin.x),
+            view.top - math.floor(origin.y),
+            view.w,
+            view.h,
         )
         key = (
             scale,

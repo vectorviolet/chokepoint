@@ -74,11 +74,11 @@ draws a cached disc mask per tower (bit sets, so overlaps cost nothing, and a bl
 covered by another tower's disc on its own), erodes the area by 3 px to get the edge, and
 converts both masks to the surface. The blit uses `ALPHA_BLIT` (needed in the browser).
 
-Memory: the surface is 1.96 times the view at 4 bytes a pixel, 16 MiB at 1080p, plus at most 4
+Memory: the surface is 1.96 times the view at 4 bytes a pixel, 15.5 MiB at 1080p, plus at most 4
 MiB of disc masks. The ring cache of `range_ring.py` is back at 16 MiB (the first version of
 this PR had raised it to 48 MiB for every tower's ring): it now holds only the cursor's ring and
 a selected tower's, never more than one of them is drawn in a frame, and the largest ring (the
-heavy cannon at the highest zoom) is 5.3 MiB.
+heavy cannon at the highest zoom) is 5.1 MiB.
 
 ## Result
 

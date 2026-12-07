@@ -144,9 +144,6 @@ def test_a_refused_pick_keeps_the_selection(game):
     assert game.game_state.selected_tower is tower
 
 
-# ── the rings ────────────────────────────────────────────────────────────────
-
-
 def areas_in(events):
     return [towers for kind, towers in events if kind == "area"]
 
@@ -353,6 +350,3 @@ def test_the_game_tab_row_flips_it(game):
 
     assert settings[f"{KEY}_value_text"].text == "ON"
     assert game.toggles[KEY] is True
-
-
-# ── the ring cache holds every ring at the highest zoom ──────────────────────

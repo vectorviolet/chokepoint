@@ -209,3 +209,23 @@ def test_the_area_is_drawn_only_inside_the_camera_rect():
     assert at(image, 50, 50) == tuple(BLACK)  # outside the rect
     assert at(image, 150, 150) != tuple(BLACK)
     assert at(image, 350, 250) == tuple(BLACK)
+
+
+@pytest.mark.parametrize("offset", [-10.0, -10.4, -10.5, -10.6, -10.9])
+def test_the_area_stays_centered_on_its_tower_at_fractional_camera_offsets(offset):
+    """Camera.draw() truncates a sprite's center to whole pixels; the area has
+    to land on the same pixel, or it wobbles against the towers on a scroll."""
+    camera = FakeCamera()
+    camera.offset = Vector2(offset, offset)
+    tower = FakeTower(200, 150, 70)
+
+    image = render(camera, [tower])
+
+    center = camera.world_to_screen(tower.position)
+    x, y = int(center.x), int(center.y)
+    row = [i for i in range(400) if at(image, i, y) != tuple(BLACK)]
+    column = [i for i in range(300) if at(image, x, i) != tuple(BLACK)]
+    # pygame's circle may be a pixel lopsided, the same way at every offset.
+    reference = render(FakeCamera(), [FakeTower(x, y, 70)])
+    assert row == [i for i in range(400) if at(reference, i, y) != tuple(BLACK)]
+    assert column == [i for i in range(300) if at(reference, x, i) != tuple(BLACK)]
