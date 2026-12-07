@@ -65,7 +65,7 @@ PR. "Owner" is the project owner; "Claude" is the Claude Code session that imple
 | 2026-12-07 | [World borders and object counts in debug mode](2026-12-07-debug-borders.md) | Tooling, debug | #224, PR #231 |
 | 2026-12-07 | [Frame rate and Show FPS settings](2026-12-07-frame-rate-and-show-fps.md) | UI, settings | #118, PR #229 |
 | 2026-12-07 | [Settings layout: one panel, one line per setting, tabs on the left](2026-12-07-settings-layout.md) | UI, settings | #149, PR #230 |
-| 2026-12-07 | [UI scale setting and a smaller default UI](2026-12-07-ui-scale.md) | UI, settings | #134 |
+| 2026-12-07 | [UI scale setting and a smaller default UI](2026-12-07-ui-scale.md) | UI, settings | #134, PR #232 |
 <!-- index:end -->
 
 ## Adding an entry

@@ -16,7 +16,8 @@ DEFAULT = 100
 # The smallest scale the buttons' nine-slice pictures can be drawn at (a button must stay
 # two corners wide: the arrows are 56 px with a 9 px corner, so 1/3 of that is
 # 18.7 px). A canvas so small that the fit times the step falls under it (below
-# 800x450 at 100%) gets this scale and a layout that overflows, not a crash.
+# 800x450 at 100%) gets this scale, so several steps look the same there. The
+# layout only overflows the canvas below 640x360, where 1/3 is more than the fit.
 MIN_SCALE = 1 / 3
 
 UiScaleStep = int  # one of STEPS
