@@ -1,7 +1,7 @@
 # World borders and object counts in debug mode
-<!-- index | refs: #224 | area: Tooling, debug -->
+<!-- index | refs: #224, PR #231 | area: Tooling, debug -->
 
-**Date:** 2026-12-07 · **Area:** Tooling, debug · **Issue:** [#224](https://github.com/vectorviolet/chokepoint/issues/224)
+**Date:** 2026-12-07 · **Area:** Tooling, debug · **Issue:** [#224](https://github.com/vectorviolet/chokepoint/issues/224) · **PR:** [#231](https://github.com/vectorviolet/chokepoint/pull/231)
 
 ## Context
 
@@ -82,7 +82,7 @@ The old Play button entry is gone from the block at the top left; the mouse and 
 
 ## Result
 
-Merged in the PR for #224. One thing the borders show: a tower-2 missile's surface is padded by the
+Merged in PR #231. One thing the borders show: a tower-2 missile's surface is padded by the
 width of its trail flame on both sides (the flame fills one side), so its green box is wider than
 the visible pixels. The box is what the game blits and rotates, so that is what is shown.
 An enemy has no level in the code (only its type), so its label has the type and HP.
