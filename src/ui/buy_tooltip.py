@@ -25,7 +25,7 @@ TEXTS = (
     "buy_tooltip_weakness_text",
 )
 BUY_TOOLTIP_OBJECTS = (BG, *TEXTS)
-GAP = 8  # px between the tooltip and the top of the tower bar
+GAP = 8  # px between the tooltip and the top of the tower bar, at ui_scale 1
 
 
 class BuyTooltip:
@@ -35,12 +35,20 @@ class BuyTooltip:
         self,
         panel_manager: PanelManager,
         canvas: tuple[int, int],
+        ui_scale: float = 1.0,
     ) -> None:
         self.tower_type: int | None = None
-        self.rebind(panel_manager, canvas)
+        self.rebind(panel_manager, canvas, ui_scale)
 
-    def rebind(self, panel_manager: PanelManager, canvas: tuple[int, int]) -> None:
-        """Pick up the objects of a freshly (re)built game panel."""
+    def rebind(
+        self,
+        panel_manager: PanelManager,
+        canvas: tuple[int, int],
+        ui_scale: float = 1.0,
+    ) -> None:
+        """Pick up the objects of a freshly (re)built game panel, built at
+        `ui_scale` (the HUD's scale; it sizes the gap to the tower bar)."""
+        self._gap = round(GAP * ui_scale)
         panel = panel_manager["game"]
         self._screen = pygame.Rect((0, 0), canvas)
         self._bg = panel[BG]
@@ -114,7 +122,7 @@ class BuyTooltip:
         bg = self._bg.rect
         target = bg.copy()
         target.centerx = button.centerx
-        target.bottom = min(button.top, self._bar.rect.top) - GAP
+        target.bottom = min(button.top, self._bar.rect.top) - self._gap
         target.clamp_ip(self._screen)
         dx, dy = target.x - bg.x, target.y - bg.y
         for obj in self._objects:

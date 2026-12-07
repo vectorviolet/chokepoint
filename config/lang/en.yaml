@@ -43,6 +43,7 @@ settings:
   window_mode_fullscreen: "FULLSCREEN"
   window_mode_borderless: "BORDERLESS"
   window_mode_windowed: "WINDOWED"
+  ui_scale: "UI SCALE"
   frame_rate: "FRAME RATE"
   frame_rate_screen: "{rate} (SCREEN)"
   frame_rate_no_limit: "NO LIMIT"

@@ -132,6 +132,12 @@ def test_a_hidden_control_button_takes_no_click_while_placing(game):
     start_placing(game)
     button = game.panel_manager["game"]["start_pause_button"]
     started = game.game_state.is_started
+    # Whether the map is buildable under the button depends on where the layout
+    # puts it: make that tile buildable, so a click that reaches the map places.
+    game.tower_controller.update_cursor(button.rect.center)
+    row, col = game.tower_controller.cursor_row, game.tower_controller.cursor_col
+    assert row is not None and col is not None
+    game.tilemap.buildable_grid[row][col] = True
 
     click(game, button.rect.center)
 

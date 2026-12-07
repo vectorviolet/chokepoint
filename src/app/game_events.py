@@ -2,6 +2,7 @@ import pygame
 
 from pygamine.util.localization import localization, tr
 
+from app import ui_steps
 from app.settings_tabs import DEFAULT_TAB, SETTINGS_TABS
 from pygamine import web
 from util.constants import GAME_SPEEDS
@@ -140,6 +141,10 @@ class GameEventsMixin:
     def _cycle_frame_rate(self, step: int) -> None:
         """The Frame rate row's `<` / `>`: the previous / next entry, wrapping."""
         self._set_frame_rate(self._frame_rate_options.step(self.frame_rate, step))
+
+    def _cycle_ui_scale(self, step: int) -> None:
+        """The UI scale row's `<` / `>`: the previous / next step, wrapping."""
+        self._set_ui_scale(ui_steps.cycle(self.ui_scale_step, step))
 
     def _cycle_language(self, step: int) -> None:
         """The Language row's `<` / `>`: the previous / next language, wrapping."""

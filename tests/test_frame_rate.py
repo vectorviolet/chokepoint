@@ -557,6 +557,7 @@ def test_in_a_battle_the_counter_covers_no_hud_object(game, size, language):
 
 
 def test_the_counter_follows_the_ui_scale(game):
+    game._set_ui_scale(125)  # the authored layout's size: scale 1 at 1920x1080
     game.set_toggle("show_fps", True)
     sizes = {}
     for size in ((1920, 1080), (1280, 720)):

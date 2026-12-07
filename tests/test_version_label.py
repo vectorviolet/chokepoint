@@ -174,6 +174,7 @@ def test_the_label_covers_no_menu_button(game, panel, size):
 
 
 def test_the_label_follows_the_ui_scale(game):
+    game._set_ui_scale(125)  # the authored layout's size: scale 1 at 1920x1080
     resize(game, (1920, 1080))
     assert game.version_label.ui_scale == 1.0
     full = game.version_label.rect(game.window)
