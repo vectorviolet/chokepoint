@@ -99,7 +99,7 @@ it against itch.io's HTML5 limits (file count, sizes, name length), `publish-web
 one-time itch.io setup is in CONTRIBUTING.md. A new file the browser needs at runtime must be in a staged
 folder, a desktop-only one goes in the script's exclude lists. A web failure never blocks the
 desktop release (no desktop job needs `web`), and a desktop failure never blocks the web push
-(`publish-web` needs only `web`).
+(`publish-web` needs only `web`). `.github/workflows/web-smoke.yml` (pygamine's reusable workflow, pinned to a pygamine tag) builds the bundle and starts it in headless Chrome on pushes to `main` and on demand; it is not a required check and never runs on PRs (it needs pygbag's CDN). Locally, after `scripts/build_web.py`: `uv run python -m pygamine.devtools.web_smoke`.
 
 Everything browser-specific goes through pygamine's `pygamine.web` module (`from pygamine import web`: `is_web()`, which reads
 `sys.platform` at call time, `open_in_new_tab()`, `is_fullscreen()`, `watch_focus()`, `take_focus_loss()`, `is_page_focused()` and the fullscreen helpers the engine itself uses; ADR 0006 in the engine); the game has no web helpers of its own, and nothing touches pygbag's `platform.window` outside that module. What differs on the web: no splash (#186 asks whether

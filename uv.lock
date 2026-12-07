@@ -976,7 +976,7 @@ wheels = [
 
 [[package]]
 name = "pygamine"
-version = "1.0.0"
+version = "1.1.0"
 source = { editable = "src/pygamine" }
 dependencies = [
     { name = "pygame-ce" },
@@ -1001,7 +1001,7 @@ dev = [
     { name = "pillow" },
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-cov", specifier = ">=5" },
-    { name = "ruff", specifier = "==0.17.4" },
+    { name = "ruff", specifier = "==0.17.6" },
     { name = "types-pyyaml" },
 ]
 
