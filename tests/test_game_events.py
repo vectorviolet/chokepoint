@@ -246,6 +246,9 @@ class FakeGame(GameEventsMixin):
     def _has_saved_game(self) -> bool:
         return self._has_saved_game_value
 
+    def _apply_ui_scale(self) -> None:
+        pass  # no pending UI scale resize here (tests/test_ui_scale.py)
+
     def _start_new_game(self) -> None:
         self.calls.append("_start_new_game")
 

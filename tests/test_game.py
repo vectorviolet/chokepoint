@@ -112,6 +112,9 @@ def make_game(**overrides):
     game.pause_panel = FakePausePanel()
     game._resume_on_unpause = False
     game._settings_return_panel = "main_menu"
+    game.ui_scale_step = game._applied_ui_step = 100
+    game._ui_scale_wait_ms = None
+    game._held_buttons = set()
     game.towers = []
     game.enemies = []
     game.wave_manager = None

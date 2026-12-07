@@ -279,7 +279,13 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         # The UI scale step (Settings > DISPLAY): a missing or invalid saved value
         # loads the default. Read before the panels are built, which use it.
         saved_step = saved_settings.get("ui_scale")
-        self.ui_scale_step: ui_steps.UiScaleStep = ui_steps.DEFAULT
+        # `ui_scale_step` is the step the player *chose* (the row shows and saves it);
+        # the panels are built at `_applied_ui_step`, which catches up after the
+        # last click on the row (see `_choose_ui_scale`).
+        self.ui_scale_step: ui_steps.UiScaleStep = ui_steps.default_step()
+        self._applied_ui_step = self.ui_scale_step
+        self._ui_scale_wait_ms: float | None = None  # None: nothing pending
+        self._held_buttons: set[int] = set()  # mouse buttons currently down
         if ui_steps.is_valid(saved_step):
             self.ui_scale_step = saved_step
 
@@ -560,6 +566,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
     def _show_settings_tab(self, key: str, *, focus_tab: bool = False) -> None:
         """Opens Settings tab `key`; the keyboard focus stays on the button it
         was on if that is still in the new order (or moves to the tab button)."""
+        self._apply_ui_scale()  # a rebuild still waiting happens now, before the tab
         controller = self.menu_controllers["settings"]
         focus = controller.focused
         self.settings_tabs.select(key)
@@ -587,6 +594,10 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             window_transform.height / self._authored_ui_size[1],
         )
         # The shrink to the canvas, times the chosen UI scale (Settings > DISPLAY).
+        # Every rebuild uses the chosen step, so one for another reason (a window
+        # resize, F11) also settles a resize that was still waiting.
+        self._applied_ui_step = self.ui_scale_step
+        self._ui_scale_wait_ms = None
         loader.scale = max(
             ui_steps.MIN_SCALE, fit * ui_steps.factor(self.ui_scale_step)
         )
@@ -667,12 +678,45 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         """Picks a UI scale step (one of `ui_steps.STEPS`) and applies it at once:
         every panel is rebuilt at the new scale through the same path a canvas
         resize takes (`_reflow_panels`), which keeps the open Settings tab, the
-        keyboard focus and the run's state."""
+        keyboard focus and the run. Nothing waits (Reset, tests); the row uses
+        `_choose_ui_scale`."""
         assert ui_steps.is_valid(step), step
-        if step == self.ui_scale_step:
-            return
         self.ui_scale_step = step
-        self._reflow_panels(self.size)
+        self._ui_scale_wait_ms = None
+        self._apply_ui_scale()
+
+    def _apply_ui_scale(self) -> None:
+        """Rebuilds the panels if they aren't at the chosen step yet."""
+        self._ui_scale_wait_ms = None
+        if self._applied_ui_step != self.ui_scale_step:
+            self._reflow_panels(self.size)
+
+    def _choose_ui_scale(self, step: ui_steps.UiScaleStep) -> None:
+        """The UI scale row's click: the row shows (and Back saves) the chosen step
+        at once, but the panels are rebuilt `ui_steps.APPLY_DELAY_MS` after the
+        *last* choice (`_tick_ui_scale`), so the `>` under the mouse can be clicked
+        again where it is. Each choice restarts the wait; choosing the step the
+        panels already have leaves nothing to rebuild."""
+        assert ui_steps.is_valid(step), step
+        self.ui_scale_step = step
+        self._refresh_ui_scale_label()
+        self._ui_scale_wait_ms = (
+            None if step == self._applied_ui_step else float(ui_steps.APPLY_DELAY_MS)
+        )
+
+    def _tick_ui_scale(self, frame_ms: float) -> None:
+        """Called every frame with the measured frame time: counts the wait down
+        and rebuilds when it is over and no mouse button is down (a press and its
+        release must land on the same layout). A pending rebuild is also applied
+        at once once Settings is no longer the open page, by any route."""
+        if self._ui_scale_wait_ms is None:
+            return
+        if self.panel_manager.current_panel != "settings":
+            self._apply_ui_scale()
+            return
+        self._ui_scale_wait_ms = max(0.0, self._ui_scale_wait_ms - frame_ms)
+        if self._ui_scale_wait_ms == 0.0 and not self._held_buttons:
+            self._apply_ui_scale()
 
     def _refresh_ui_scale_label(self) -> None:
         self.panel_manager["settings"]["ui_scale_value_text"].set_text(
@@ -809,7 +853,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         persists immediately -- Reset is a deliberate action, not a live drag,
         so it shouldn't wait for the player to also press Back."""
         # First, so a window size change below already lays the panels out at it.
-        self._set_ui_scale(ui_steps.DEFAULT)
+        self._set_ui_scale(ui_steps.default_step())
         if web.is_web():
             # No window settings to restore; the default is no fullscreen.
             self._request_web_windowed()
@@ -1023,6 +1067,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self._request_web_windowed()
         self._sync_focus()
         frame_ms = self._elapsed_frame_ms()
+        self._tick_ui_scale(frame_ms)
         self.panel_manager.update()
         if self.panel_manager.current_panel == "game":
             self._update_game(frame_ms)
@@ -1119,6 +1164,10 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     @override
     def handle_event(self, event):
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            self._held_buttons.add(event.button)
+        elif event.type == pygame.MOUSEBUTTONUP:
+            self._held_buttons.discard(event.button)
         if web.is_web():
             # The browser's page state is the only truth there (web.py); stray
             # SDL focus events must not clear the flag or arm the swallow.

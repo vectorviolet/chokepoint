@@ -9,9 +9,18 @@ in Settings, so the steps are relative to the new default and the largest one
 
 from typing import TypeGuard
 
+from pygamine import web
+
 BASE_PERCENT = 80  # what "100%" in Settings is, in percent of the authored layout
 STEPS = (80, 90, 100, 110, 125)  # the Settings row's entries, in order, in percent
-DEFAULT = 100
+DESKTOP_DEFAULT = 100
+# In the browser the game is usually in itch.io's 960x540 embed, where 100% makes the
+# prices on the buy bar about 9 px high: it starts at the authored size instead.
+WEB_DEFAULT = 125
+
+# After the last click on the UI scale row the panels are rebuilt this long (real time,
+# milliseconds) later, so `>` can be clicked again and again in the same place.
+APPLY_DELAY_MS = 600
 
 # The smallest scale the buttons' nine-slice pictures can be drawn at (a button must stay
 # two corners wide: the arrows are 56 px with a 9 px corner, so 1/3 of that is
@@ -28,6 +37,12 @@ def is_valid(value: object) -> TypeGuard[UiScaleStep]:
     else (None, a bool, 95, 100.0, text) is invalid and loads the default."""
     # bool is an int, but True is not a step (and 1 is not in STEPS anyway).
     return isinstance(value, int) and not isinstance(value, bool) and value in STEPS
+
+
+def default_step() -> UiScaleStep:
+    """The step a missing or invalid saved value loads and Reset returns to:
+    the platform's (`web.is_web()` is read when called, not at import)."""
+    return WEB_DEFAULT if web.is_web() else DESKTOP_DEFAULT
 
 
 def factor(step: UiScaleStep) -> float:

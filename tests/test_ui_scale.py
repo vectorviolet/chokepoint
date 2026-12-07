@@ -59,7 +59,8 @@ def settings(game):
 
 def test_the_steps_are_relative_to_a_default_that_is_80_percent_of_the_layout():
     assert ui_steps.STEPS == (80, 90, 100, 110, 125)
-    assert ui_steps.DEFAULT == 100
+    assert ui_steps.DESKTOP_DEFAULT == 100 and ui_steps.WEB_DEFAULT == 125
+    assert ui_steps.default_step() == 100  # read when called: not the web here
     assert ui_steps.factor(100) == pytest.approx(0.8)
     assert ui_steps.factor(125) == 1.0  # exactly the old size
     assert ui_steps.factor(80) == pytest.approx(0.64)
@@ -101,9 +102,44 @@ def test_a_tiny_canvas_gets_the_smallest_scale_not_a_crash(game):
 # -- the setting: default, save, load, reset, live change --------------------------
 
 
-def test_the_default_is_100_and_shown_on_the_row(game):
+def test_the_desktop_default_is_100_and_shown_on_the_row(game):
     assert game.ui_scale_step == 100
     assert settings(game)["ui_scale_value_text"].text == "100%"
+
+
+def test_the_web_default_is_125_the_authored_size(make_game, browser):
+    assert ui_steps.default_step() == 125  # read at call time, not at import
+    game = make_game()
+    assert game.ui_scale_step == 125
+    assert settings(game)["ui_scale_value_text"].text == "125%"
+    fit = min(1.0, game.size[0] / 1920, game.size[1] / 1080)
+    assert game.ui_scale == pytest.approx(fit)
+
+
+@pytest.mark.parametrize("bad", [None, 95, "big", True, 0, {}])
+def test_the_web_loads_its_default_for_a_missing_or_invalid_value(
+    make_game, browser, bad
+):
+    assert make_game({"ui_scale": bad}).ui_scale_step == 125
+    assert make_game({}).ui_scale_step == 125
+
+
+@pytest.mark.parametrize("saved", ui_steps.STEPS)
+def test_a_valid_saved_step_is_kept_on_the_desktop(make_game, saved):
+    assert make_game({"ui_scale": saved}).ui_scale_step == saved
+
+
+@pytest.mark.parametrize("saved", ui_steps.STEPS)
+def test_a_valid_saved_step_is_kept_on_the_web(make_game, browser, saved):
+    assert make_game({"ui_scale": saved}).ui_scale_step == saved
+
+
+def test_the_web_reset_returns_to_125(make_game, browser):
+    game = make_game({"ui_scale": 80})
+    game._open_settings("main_menu")
+    game._reset_settings()
+    assert game.ui_scale_step == 125 and game._applied_ui_step == 125
+    assert settings(game)["ui_scale_value_text"].text == "125%"
 
 
 def test_a_saved_step_is_loaded(make_game):
@@ -132,7 +168,7 @@ def test_reset_returns_to_100(game, tmp_path):
     game._open_settings("main_menu")
     game._set_ui_scale(80)
     game._reset_settings()
-    assert game.ui_scale_step == 100
+    assert game.ui_scale_step == 100 and game._applied_ui_step == 100
     assert game.ui_scale == pytest.approx(0.8 * game.size[0] / 1920)
     assert settings(game)["ui_scale_value_text"].text == "100%"
     assert SaveStore("settings", directory=tmp_path).load()["ui_scale"] == 100
@@ -217,37 +253,187 @@ def test_the_selected_tower_panel_survives_a_change(game):
 # -- the mouse: clicks land on what is drawn, also while the layout moves ----------
 
 
-def test_cycling_with_the_mouse_works_repeatedly_and_hits_what_is_drawn(game):
+# -- the delayed resize: the row changes at once, the panels follow ----------------
+
+WAIT = ui_steps.APPLY_DELAY_MS
+
+
+def wait(game, ms):
+    """Frames of real time, as `update()` measures them."""
+    for _ in range(int(ms // 50)):
+        game._tick_ui_scale(50)
+
+
+def test_clicks_in_one_place_step_through_the_values_and_resize_once(game):
     game._open_settings("main_menu")
-    seen = []
-    for _ in range(2 * len(ui_steps.STEPS)):
-        button = settings(game)["ui_scale_next_button"]
-        before = game.ui_scale_step
-        click(game, button.rect.center)  # where the `>` is drawn right now
-        assert game.ui_scale_step == ui_steps.cycle(before, 1)
-        seen.append(button.rect.center)
-        # The frame after, the row under the cursor is the drawn one again.
-        game.update()
-    assert len(set(seen)) > 1  # the button did move under the cursor
-    # Back, at its drawn place, still leaves Settings after the last change.
-    click(game, settings(game)["back"].rect.center)
+    rebuilds = []
+    original = game._reflow_panels
+    game._reflow_panels = lambda size: (rebuilds.append(size), original(size))[1]
+    point = settings(game)["ui_scale_next_button"].rect.center
+    shown = []
+    for _ in range(3):
+        click(game, point)  # the same unmoved point every time
+        shown.append(settings(game)["ui_scale_value_text"].text)
+        wait(game, WAIT / 2)  # less than the wait: each click restarts it
+    assert shown == ["110%", "125%", "80%"]  # changed at once, every click
+    assert game.ui_scale_step == 80 and game._applied_ui_step == 100
+    assert rebuilds == []
+    old_scale = game.ui_scale
+    wait(game, WAIT)
+    assert rebuilds == [game.size]  # once, after the last click
+    assert game._applied_ui_step == 80 and game.ui_scale < old_scale
+    assert game._ui_scale_wait_ms is None
+    assert settings(game)["ui_scale_value_text"].text == "80%"
+
+
+def test_the_keyboard_waits_the_same_way(game):
+    game._open_settings("main_menu")
+    game._cycle_ui_scale(1)
+    game._cycle_ui_scale(1)
+    assert game._applied_ui_step == 100
+    wait(game, WAIT - 100)
+    assert game._applied_ui_step == 100
+    wait(game, 150)
+    assert game._applied_ui_step == game.ui_scale_step == 125
+
+
+def test_each_click_restarts_the_wait(game):
+    game._open_settings("main_menu")
+    game._cycle_ui_scale(1)
+    wait(game, WAIT - 100)
+    game._cycle_ui_scale(1)
+    wait(game, WAIT - 100)
+    assert game._applied_ui_step == 100  # restarted: not yet
+    wait(game, 100)
+    assert game._applied_ui_step == 125
+
+
+def test_clicking_back_to_the_applied_step_rebuilds_nothing(game):
+    game._open_settings("main_menu")
+    rebuilds = []
+    original = game._reflow_panels
+    game._reflow_panels = lambda size: (rebuilds.append(size), original(size))[1]
+    game._cycle_ui_scale(1)
+    game._cycle_ui_scale(-1)
+    assert game._ui_scale_wait_ms is None
+    wait(game, 2 * WAIT)
+    assert rebuilds == [] and settings(game)["ui_scale_value_text"].text == "100%"
+
+
+def test_saving_during_the_wait_stores_the_chosen_step(game, tmp_path):
+    game._open_settings("main_menu")
+    game._cycle_ui_scale(-1)
+    game._save_settings()
+    assert game._applied_ui_step == 100
+    assert SaveStore("settings", directory=tmp_path).load()["ui_scale"] == 90
+
+
+def flushed(game, action):
+    game._cycle_ui_scale(1)
+    assert game._applied_ui_step == 100 and game._ui_scale_wait_ms is not None
+    action()
+    assert game._applied_ui_step == 110, "the pending resize was not applied"
+    assert game._ui_scale_wait_ms is None
+
+
+def test_back_applies_a_pending_resize_at_once(game):
+    game._open_settings("main_menu")
+    flushed(game, lambda: click(game, settings(game)["back"].rect.center))
     assert game.panel_manager.current_panel == "main_menu"
 
 
-def test_a_click_on_the_old_place_hits_the_new_layout_not_a_stale_object(game):
+def test_escape_applies_a_pending_resize_at_once(game):
     game._open_settings("main_menu")
-    old = settings(game)["ui_scale_next_button"].rect.center
-    game._set_ui_scale(125)
-    controls = {
-        name: obj.rect
-        for name, obj in settings(game).items()
-        if name.endswith("_button") and obj.active
-    }
-    hit = [name for name, rect in controls.items() if rect.collidepoint(old)]
-    before = game.ui_scale_step
-    click(game, old)
-    if not hit:  # nothing is drawn there now: the click does nothing
-        assert game.ui_scale_step == before
+    flushed(game, game.on_exit_request)  # what Esc does
+    assert game.panel_manager.current_panel == "main_menu"
+
+
+def test_another_route_out_of_settings_applies_it_on_the_next_frame(game):
+    game._open_settings("main_menu")
+    game._cycle_ui_scale(1)
+    game.panel_manager.current_panel = "main_menu"  # not through Back or Esc
+    game._tick_ui_scale(16)
+    assert game._applied_ui_step == 110
+
+
+def test_a_tab_switch_applies_it_and_keeps_the_new_tab(game):
+    game._open_settings("main_menu")
+    game._cycle_ui_scale(1)
+    game._show_settings_tab("audio")
+    assert game._applied_ui_step == 110 and game.settings_tabs.active == "audio"
+
+
+def test_reset_applies_the_default_at_once(game):
+    game._open_settings("main_menu")
+    game._set_ui_scale(80)
+    game._cycle_ui_scale(1)  # pending: 90
+    game._reset_settings()
+    assert game.ui_scale_step == game._applied_ui_step == 100
+    assert game._ui_scale_wait_ms is None
+
+
+def test_a_rebuild_for_another_reason_uses_the_chosen_step_and_clears_it(game):
+    game._open_settings("main_menu")
+    game._cycle_ui_scale(1)
+    resize(game, (1280, 720))
+    assert game._applied_ui_step == 110 and game._ui_scale_wait_ms is None
+    fit = 1280 / 1920
+    assert game.ui_scale == pytest.approx(fit * 110 * 0.8 / 100)
+    wait(game, 2 * WAIT)  # nothing fires later
+    assert game._applied_ui_step == 110
+
+
+def test_a_held_button_delays_the_resize_until_the_release(game):
+    game._open_settings("main_menu")
+    point = (5, 5)  # a press elsewhere: the release must not be a click on the row
+    game._cycle_ui_scale(1)
+    game.mouse.position = point
+    game.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=point))
+    wait(game, 2 * WAIT)
+    assert game._applied_ui_step == 100  # the wait is over but the button is down
+    game.handle_event(pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=point))
+    wait(game, 50)
+    assert game._applied_ui_step == 110
+
+
+def test_a_pending_resize_never_fires_in_a_battle(game):
+    game._start_new_game()
+    game._open_pause_menu()
+    game._open_settings("game")
+    game._cycle_ui_scale(1)
+    game._leave_settings()
+    assert game._applied_ui_step == 110 and game.panel_manager.current_panel == "game"
+    assert game.pause_panel.is_open
+
+
+def test_update_counts_the_wait_with_the_frame_time_it_measures(game):
+    game._open_settings("main_menu")
+    game._cycle_ui_scale(1)
+    game._elapsed_frame_ms = lambda: float(WAIT)
+    game.update()
+    assert game._applied_ui_step == 110
+
+
+def test_the_pending_resize_keeps_the_pause_menus_run(game):
+    game._start_new_game()
+    game._set_started(True)
+    game._open_pause_menu()
+    game._open_settings("game")
+    game._cycle_ui_scale(1)
+    wait(game, 2 * WAIT)
+    assert game._applied_ui_step == 110
+    assert not game.game_state.is_started and game._resume_on_unpause
+
+
+def test_the_web_default_fits_at_960x540(make_game, browser):
+    game = make_game()
+    resize(game, (960, 540))
+    assert game.ui_scale_step == 125
+    game._open_settings("main_menu")
+    backdrop = settings(game)["settings_backdrop"].rect
+    assert pygame.Rect(0, 0, 960, 540).contains(backdrop)
+    for name in ("back", "reset"):
+        assert pygame.Rect(0, 0, 960, 540).contains(settings(game)[name].rect)
 
 
 @pytest.mark.parametrize("size", SIZES)
