@@ -7,6 +7,7 @@ from gameplay.towers.base_tower import BaseTower
 from util.constants import MAX_GAME_SPEED
 
 BOMB_DROP_INTERVAL_MS = 500
+SHADOW_OFFSET = Vector2(-20, 20)  # world px from the plane's center to its shadow
 
 
 class PlaneTower(BaseTower):
@@ -65,14 +66,9 @@ class PlaneTower(BaseTower):
 
     # Draws through the camera, unlike GameObject.draw() (mypy: override).
     def draw(self, game_state: GameState, camera, surface: pygame.Surface) -> None:  # type: ignore[override]
-        shadow = self.assets.get_image(
-            f"tower_{self.tower_type}_shadow_lvl{self.level}"
+        surface.blit(
+            camera.scale_image(self.shadow_image()), self.shadow_screen_pos(camera)
         )
-        scaled_shadow = camera.scale_image(shadow)
-        shadow_screen = camera.world_to_screen(
-            (self.position.x - 20, self.position.y + 20)
-        )
-        surface.blit(scaled_shadow, shadow_screen)
 
         # Its falling bombs: over the shadow, under the plane.
         for bomb in self.bullets:
@@ -82,6 +78,16 @@ class PlaneTower(BaseTower):
             self.draw_range(surface, camera)
 
         camera.draw(surface, self)
+
+    def shadow_image(self) -> pygame.Surface:
+        """The sprite of the shadow drawn under the plane."""
+        return self.assets.get_image(f"tower_{self.tower_type}_shadow_lvl{self.level}")
+
+    def shadow_screen_pos(self, camera) -> Vector2:
+        """The top-left of the shadow as drawn: offset from the plane's center."""
+        return camera.world_to_screen(
+            (self.position.x + SHADOW_OFFSET.x, self.position.y + SHADOW_OFFSET.y)
+        )
 
     def work(self, enemies: list, is_started: bool, enemy_grid=None) -> None:
         pass  # Planes are purely cosmetic; they do not attack

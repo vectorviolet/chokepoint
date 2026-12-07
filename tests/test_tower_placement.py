@@ -334,7 +334,7 @@ def test_clicking_over_an_inactive_ui_object_is_not_treated_as_ui(tower_config, 
     controller, panel, gs = make_controller(tower_config, assets)
     # Moved inside GAME_AREA (unlike the real HUD strip) so update_cursor()
     # actually resolves a placeable cell here -- this test is specifically
-    # about the active-flag check in _is_over_ui, not about cursor bounds.
+    # about the active-flag check in is_over_ui, not about cursor bounds.
     panel["buy_tower_1"].rect = Rect(5 * TILE_SIZE, 5 * TILE_SIZE, 40, 40)
     panel["buy_tower_1"].active = False
     controller.buying_tower_type = GROUND_TYPE
@@ -343,7 +343,7 @@ def test_clicking_over_an_inactive_ui_object_is_not_treated_as_ui(tower_config, 
 
     controller.handle_event(buy_button_event(), mouse_pos=pos)
 
-    # The button rect at `pos` is inactive, so _is_over_ui skips it -- the
+    # The button rect at `pos` is inactive, so is_over_ui skips it -- the
     # purchase should proceed as a normal in-world click.
     assert len(controller._towers) == 1
 

@@ -182,7 +182,7 @@ def test_the_tooltip_never_blocks_a_click(game):
     hover(game, button(game, 2).rect.center)
     bg = panel(game)["buy_tooltip_bg"].rect
 
-    assert not game.tower_controller._is_over_ui(bg.center)
+    assert not game.tower_controller.is_over_ui(bg.center)
 
 
 def test_clicking_a_hovered_button_still_buys(game):

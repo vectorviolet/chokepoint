@@ -131,9 +131,17 @@ class Tank(Enemy):
 
     def draw_muzzle(self, surface: pygame.Surface, camera) -> None:
         scaled = camera.scale_image(self._muzzle_image)
+        surface.blit(scaled, scaled.get_rect(center=self.muzzle_screen_center(camera)))
+
+    @property
+    def muzzle_image(self) -> pygame.Surface:
+        """The turret sprite as drawn, turned toward its aim (unscaled)."""
+        return self._muzzle_image
+
+    def muzzle_screen_center(self, camera) -> tuple[int, int]:
+        """Where the turret is centered on screen, as draw_muzzle() draws it."""
         center = camera.world_to_screen(self.position)
-        rect = scaled.get_rect(center=(int(center.x), int(center.y)))
-        surface.blit(scaled, rect)
+        return int(center.x), int(center.y)
 
 
 class TankBullet(RotatableObject):

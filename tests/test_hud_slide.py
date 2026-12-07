@@ -186,11 +186,11 @@ def test_buttons_take_clicks_again_once_shown(make_game, fake_ticks):
 def test_a_hidden_hud_does_not_block_the_map_beneath_it(make_game, fake_ticks):
     game = make_game()
     bar = game.panel_manager["game"]["tower_panel_bg"].rect
-    assert game.tower_controller._is_over_ui(bar.center)
+    assert game.tower_controller.is_over_ui(bar.center)
 
     hide(game, fake_ticks)
 
-    assert not game.tower_controller._is_over_ui(bar.center)
+    assert not game.tower_controller.is_over_ui(bar.center)
 
 
 def test_hotkeys_still_work_while_hidden(make_game, fake_ticks):

@@ -269,6 +269,18 @@ class BattleSimulation:
         """Every OrphanShot in flight: towers' shots, then tanks' shells."""
         return [*self._orphan_tower_shots, *self._orphan_tank_shells]
 
+    def shots(self) -> Iterator:
+        """Every shot object the battle draws: towers' (a plane's bombs
+        included), armed enemies', and the orphans'. Muzzle flashes are among
+        them; the ones that fly on have `outlives_source`."""
+        for tower in self.towers:
+            yield from tower.bullets
+        for enemy in self.enemies:
+            if is_armed(enemy):
+                yield from enemy.bullets
+        for orphan in self.orphan_shots:
+            yield orphan.shot
+
     def _tower_sold(self, tower, index: int) -> None:
         """`tower`, at `index` in `towers`, was sold and removed between
         ticks: its shots in flight carry on."""

@@ -57,7 +57,7 @@ def free_tile_pos(game):
             )
             if game.game_area.collidepoint(
                 pos
-            ) and not game.tower_controller._is_over_ui(pos):
+            ) and not game.tower_controller.is_over_ui(pos):
                 return pos
     raise AssertionError("no free tile")
 
@@ -124,8 +124,8 @@ def test_hidden_objects_are_not_over_the_ui_so_a_click_there_reaches_the_map(
             assert not obj.visible
     # The control panel's own buttons are no longer "UI" under the cursor.
     for name in ("start_pause_button", "menu_button", "speed_toggle_button"):
-        assert not controller._is_over_ui(panel[name].rect.center)
-    assert controller._is_over_ui(panel["coin_text"].rect.center)  # money stays
+        assert not controller.is_over_ui(panel[name].rect.center)
+    assert controller.is_over_ui(panel["coin_text"].rect.center)  # money stays
 
 
 def test_a_hidden_control_button_takes_no_click_while_placing(game):

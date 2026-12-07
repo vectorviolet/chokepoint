@@ -107,7 +107,7 @@ def free_tile_pos(game):
             )
             if game.game_area.collidepoint(
                 pos
-            ) and not game.tower_controller._is_over_ui(pos):
+            ) and not game.tower_controller.is_over_ui(pos):
                 return pos
     raise AssertionError("no free tile")
 
