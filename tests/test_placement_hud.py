@@ -164,14 +164,13 @@ def test_visible_tower_bar_still_switches_by_click_when_the_setting_is_off(game)
 
 
 def test_the_selected_towers_buttons_are_neither_drawn_nor_clickable(game):
-    game.set_toggle("keep_selection_while_buying", True)
     tower = TowerFactory.create(
         1, 5, 5, game.tower_config, game.assets, game.audio, game.tilemap.map_width
     )
     game.towers.append(tower)
-    game.game_state.selected_tower = tower
     money = game.game_state.money
     start_placing(game)
+    game.game_state.selected_tower = tower  # (a pick clears it; set it after)
     drawn = []
     tower.draw_selected_ui = lambda *args: drawn.append(args)
 
@@ -220,36 +219,7 @@ def test_keep_placing_keeps_the_panels_hidden_until_it_ends(game):
     assert not hud_rest(game)["controls"]
 
 
-@pytest.mark.parametrize("how", ["purchase", "cancel"])
-def test_selection_after_placement_with_keep_selection_off_and_on(game, how):
-    tower = TowerFactory.create(
-        1, 5, 5, game.tower_config, game.assets, game.audio, game.tilemap.map_width
-    )
-    game.towers.append(tower)
-    game.tower_controller.tower_positions.add((5, 5))
-    game.game_state.selected_tower = tower
-    game.set_toggle("keep_selection_while_buying", True)
-    start_placing(game)
-
-    # Keep selection while buying: the tower stays selected (range ring) while placing,
-    # with its info panel slid away.
-    assert game.game_state.selected_tower is tower
-    assert game._selected_tower() is tower
-    assert not hud_rest(game)["tower_info"]
-
-    if how == "purchase":
-        click(game, free_tile_pos(game))
-        assert game.game_state.selected_tower is tower  # a purchase keeps it
-        settle(game)
-        assert hud_rest(game)["tower_info"] and game.tower_info.is_open
-    else:
-        click(game, (900, 500), button=3)
-        assert game.game_state.selected_tower is None  # a cancel clears it
-        settle(game)
-        assert not game.tower_info.is_open
-
-
-def test_keep_selection_off_deselects_when_the_pick_starts(game):
+def test_picking_a_tower_deselects_and_closes_the_info_panel(game):
     tower = TowerFactory.create(
         1, 5, 5, game.tower_config, game.assets, game.audio, game.tilemap.map_width
     )

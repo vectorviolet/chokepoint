@@ -57,7 +57,7 @@ def focus(kind):
     [
         ("game", "skip_intro", "OFF"),
         ("game", "pause_on_focus_loss", "ON"),
-        ("game", "keep_selection_while_buying", "OFF"),
+        ("game", "show_tower_ranges_while_placing", "OFF"),
         ("display", "reduce_flashing", "OFF"),
     ],
 )

@@ -44,7 +44,7 @@ settings:
   version_label: "SÜRÜMÜ GÖSTER"
   skip_intro: "GİRİŞİ ATLA"
   pause_on_focus_loss: "ODAK KAYBINDA DURAKLAT"
-  keep_selection_while_buying: "SATIN ALIRKEN SEÇİMİ KORU"
+  show_tower_ranges_while_placing: "YERLEŞTİRİRKEN KULE MENZİLLERİNİ GÖSTER"
   hide_tower_panel_while_placing: "YERLEŞTİRİRKEN KULE PANELİNİ GİZLE"
   language: "DİL"
   master_volume: "ANA SES"

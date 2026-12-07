@@ -67,6 +67,7 @@ from ui.hud_slide import PLACEMENT_HIDDEN, HudSlide
 from ui.bomb_impact_feedback import BombImpactFeedback, ExplosionFrames
 from ui.death_feedback import DeathFeedback
 from ui.hit_feedback import HitFeedback
+from ui.range_area import RangeArea
 from ui.kill_feedback import KillFeedback
 from ui.spend_feedback import SpendFeedback
 from ui.life_lost_feedback import LifeLostFeedback
@@ -297,6 +298,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.hit_feedback: HitFeedback = HitFeedback(
             rng=rng(), reduce_flashing=self.toggles["reduce_flashing"]
         )
+        self.range_area = RangeArea()
         self.death_feedback: DeathFeedback = DeathFeedback(
             self.assets,
             self.audio.play_sfx,
@@ -320,9 +322,6 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             enemies=self.enemies,
             on_tower_sold=self._tower_sold,
             on_denied=self._deny_purchase,
-            keep_selection_while_buying=lambda: self.toggles[
-                "keep_selection_while_buying"
-            ],
         )
         # Keep placing after a placement (the HUD toggle / a Shift press). A
         # global setting: old settings files without it load as off.
@@ -1121,6 +1120,13 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         counter = panel["coin_text"].rect.move(offset)
         self.kill_feedback.draw_pop(canvas, counter)
         self.spend_feedback.draw(canvas, counter)
+
+    @override
+    def _show_placement_ranges(self) -> bool:
+        return (
+            self.toggles["show_tower_ranges_while_placing"]
+            and self.tower_controller.is_construct_mode()
+        )
 
     def _selected_tower(self) -> BaseTower | None:
         """The selected tower or plane, if it's still there (a tower may have
