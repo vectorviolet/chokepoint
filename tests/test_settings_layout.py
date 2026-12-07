@@ -1,24 +1,40 @@
-"""The Settings screen's layout: the title and tabs sit in the same place on
-every tab, and no row touches the logo, Back or Reset, in both languages, at
-both window sizes, whether Settings was opened from the main menu or the pause
-menu; each value reads as belonging to its own label."""
+"""The Settings page's layout (#149): one dark panel with the tabs in a strip on
+its left and one line per setting, the same on every tab. Checked on a real Game
+in both languages, at both window sizes, on the desktop and in the (fake)
+browser, whether Settings was opened from the main menu or the pause menu: the
+names end before their controls, every value fits between its arrows, everything
+is in the panel (which touches neither the title nor Back and Reset), the panel,
+the strip and the control column don't move between tabs, the rows are evenly
+spaced with no gap where the web hides some, the lit row follows the mouse or
+the keyboard focus, and a click at a control's drawn place does its job."""
 
+import dataclasses
 from functools import partial
 
 import pygame
 import pytest
 
 import app.game
+import app.settings_tabs
+from app.frame_rate import FrameRateOptions
 from app.game import Game
-from app.settings_tabs import DISPLAY_ROWS, SETTINGS_TABS
-from pygamine import SaveStore
+from app.settings_tabs import SETTINGS_TABS, SettingsTabs
+from app.volume_settings import VOLUME_SETTINGS
+from pygamine import SaveStore, web
+from pygamine.util.localization import localization, tr
+from ui.game_cursor import HAND, POINTER, is_over_widget
+from ui.settings_backdrop import HOT, IDLE, OPEN, TAB_TEXT_COLORS
 
 SIZES = [(1920, 1080), (1280, 720)]
 TABS = [tab.key for tab in SETTINGS_TABS if tab.shown]
+# The design numbers of the 1920x1080 layout (config/panels.yaml).
+PANEL = pygame.Rect(190, 190, 1540, 700)
 
 
-@pytest.fixture
-def game(monkeypatch, tmp_path, fake_ticks):
+@pytest.fixture(params=["desktop", "web"])
+def game(request, monkeypatch, tmp_path, fake_ticks):
+    if request.param == "web":
+        request.getfixturevalue("browser")
     monkeypatch.setattr(app.game, "SaveStore", partial(SaveStore, directory=tmp_path))
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (0, 0))
     return Game()
@@ -30,7 +46,11 @@ def resize(game, size):
     game.on_canvas_resized(size)
 
 
-def open_tab(game, tab, origin):
+def scale_of(size):
+    return size[0] / 1920
+
+
+def open_tab(game, tab, origin="main_menu"):
     if origin == "game":
         game._start_new_game()
     game._open_settings(origin)
@@ -38,100 +58,527 @@ def open_tab(game, tab, origin):
     assert game.panel_manager.current_panel == "settings"
 
 
-def shown(game, tab):
-    """The rects of the settings objects that are drawn on `tab`."""
-    return {
-        name: obj.rect
-        for name, obj in game.panel_manager["settings"].items()
-        if obj.active and obj.rect.width and obj.rect.height
-    }
+def panel(game):
+    return game.panel_manager["settings"]
+
+
+def visible_rows(tab):
+    return SETTINGS_TABS[[t.key for t in SETTINGS_TABS].index(tab)].visible_row_names
+
+
+def row_buttons(tab):
+    return SETTINGS_TABS[[t.key for t in SETTINGS_TABS].index(tab)].visible_rows
+
+
+def control_rect(p, name):
+    """The row's control column: its slider, or its arrows and what is between."""
+    if f"{name}_slider" in p:
+        return p[f"{name}_slider"].rect
+    back, nxt = p[f"{name}_back_button"].rect, p[f"{name}_next_button"].rect
+    return back.union(nxt)
+
+
+def descendants(obj):
+    for child in obj.children:
+        yield child
+        yield from descendants(child)
+
+
+def move_mouse(game, pos):
+    game.mouse.position = pos
+    game.handle_event(
+        pygame.event.Event(pygame.MOUSEMOTION, pos=pos, rel=(0, 0), buttons=(0, 0, 0))
+    )
+    game.update()
+
+
+def key_up(game, key):
+    game.handle_event(pygame.event.Event(pygame.KEYUP, key=key))
+    game.update()
+
+
+def click(game, pos):
+    game.mouse.position = pos
+    for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+        game.handle_event(pygame.event.Event(kind, button=1, pos=pos))
+
+
+@pytest.mark.parametrize("size", SIZES)
+@pytest.mark.parametrize("language", ["en", "tr"])
+def test_every_name_ends_before_its_control_starts(game, language, size):
+    resize(game, size)
+    game.set_language(language)
+    p = panel(game)
+    gap = 24 * scale_of(size)
+    for tab in TABS:
+        open_tab(game, tab)
+        for name in visible_rows(tab):
+            label, control = p[f"{name}_label_text"].rect, control_rect(p, name)
+            assert label.right + gap <= control.left, (name, tab, language, size)
+            row = p[f"{name}_row"].rect
+            assert row.contains(label) and row.contains(control), name
+
+
+def possible_values(game, name):
+    """Every text the row's value can show, in the current language."""
+    on_off = [tr("settings.on"), tr("settings.off")]
+    if name == "window_size":
+        sizes = {*game.available_resolutions(), (3840, 2160), (3200, 1800)}
+        return [f"{w}x{h}" for w, h in sizes]
+    if name == "window_mode":
+        if web.is_web():
+            return on_off
+        return [
+            tr(f"settings.window_mode_{mode}")
+            for mode in ("fullscreen", "borderless", "windowed")
+        ]
+    if name == "language":
+        return list(localization.languages().values())
+    if name == "frame_rate":
+        texts = []
+        for refresh in (None, 30, 60, 75, 144, 240, 360):
+            for entry in FrameRateOptions(refresh, 60).entries:
+                if entry.cap is None:
+                    texts.append(tr("settings.frame_rate_no_limit"))
+                elif entry.is_screen:
+                    texts.append(tr("settings.frame_rate_screen", rate=entry.cap))
+                else:
+                    texts.append(str(entry.cap))
+        return texts
+    return on_off
+
+
+@pytest.mark.parametrize("size", SIZES)
+@pytest.mark.parametrize("language", ["en", "tr"])
+def test_every_possible_value_fits_between_its_arrows(game, language, size):
+    resize(game, size)
+    game.set_language(language)
+    p = panel(game)
+    checked = set()
+    expected = set()
+    for tab in TABS:
+        open_tab(game, tab)
+        for name in visible_rows(tab):
+            if f"{name}_slider" in p:
+                continue
+            expected.add(name)
+            back, nxt = p[f"{name}_back_button"].rect, p[f"{name}_next_button"].rect
+            value = p[f"{name}_value_text"]
+            for text in possible_values(game, name):
+                value.set_text(text)
+                assert back.right < value.rect.left, (name, text, language, size)
+                assert value.rect.right < nxt.left, (name, text, language, size)
+                assert abs(value.rect.centery - back.centery) <= 2, (name, text)
+                checked.add(name)
+    assert checked == expected and len(expected) >= 8
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_the_percentage_fits_between_the_slider_and_the_edge(game, size):
+    resize(game, size)
+    open_tab(game, "audio")
+    p = panel(game)
+    for volume in VOLUME_SETTINGS:
+        percent = p[volume.label]
+        for text in ("0%", "100%"):
+            percent.set_text(text)
+            row = p[f"{volume.key}_row"].rect
+            assert p[volume.slider].rect.right < percent.rect.left
+            assert percent.rect.right <= row.right
 
 
 @pytest.mark.parametrize("origin", ["main_menu", "game"])
 @pytest.mark.parametrize("size", SIZES)
 @pytest.mark.parametrize("language", ["en", "tr"])
-@pytest.mark.parametrize("tab", TABS)
-def test_nothing_touches_the_logo_back_or_reset(game, tab, language, size, origin):
+def test_everything_is_inside_the_panel_which_touches_nothing_else(
+    game, language, size, origin
+):
     resize(game, size)
     game.set_language(language)
-    open_tab(game, tab, origin)
-    rects = shown(game, tab)
-    logo = rects["logo"]
-    back, reset = rects["back"], rects["reset"]
-    title = rects["settings_title_text"]
-    assert logo.bottom <= title.top
-    row_names = [
-        n
-        for n in rects
-        if n.startswith(f"{tab}_tab") is False
-        and n not in ("logo", "back", "reset", "settings_title_text")
-        and not n.startswith(("tab_", "back_", "reset_", "music_"))
-        and not n.endswith("_tab")
-    ]
-    assert row_names
-    for name in row_names:
-        for other in (logo, back, reset):
-            assert not rects[name].colliderect(other), (name, tab, language, size)
-    for name in row_names:
-        assert rects[name].top >= rects["tab_display_button"].bottom, name
+    p = panel(game)
+    backdrop = p["settings_backdrop"].rect
+    title = p["settings_title_text"].rect
+    back, reset = p["back"].rect, p["reset"].rect
+    assert abs(title.centerx - size[0] / 2) <= 1
+    assert title.bottom < backdrop.top < back.top
+    assert backdrop.bottom < back.top and backdrop.bottom < reset.top
+    for tab in TABS:
+        open_tab(game, tab, origin)
+        inside = [p[t].rect for t in (f"tab_{k}_button" for k in TABS)]
+        for name in visible_rows(tab):
+            inside += [obj.rect for obj in descendants(p[f"{name}_row"])]
+            inside.append(p[f"{name}_row"].rect)
+        assert len(inside) > 6
+        for rect in inside:
+            assert backdrop.contains(rect), (rect, tab, language, size)
+        assert not backdrop.colliderect(title)
+        assert not backdrop.colliderect(back) and not backdrop.colliderect(reset)
+        assert not backdrop.colliderect(p["music_toggle_button"].rect)
 
 
 @pytest.mark.parametrize("size", SIZES)
-def test_the_title_and_tabs_are_in_the_same_place_on_every_tab(game, size):
+def test_the_panel_has_the_designed_size_and_place(game, size):
     resize(game, size)
+    rect = panel(game)["settings_backdrop"].rect
+    s = scale_of(size)
+    cx, cy = size[0] / 2, size[1] / 2
+    assert rect.centerx == pytest.approx(cx + (PANEL.centerx - 960) * s, abs=2)
+    assert rect.centery == pytest.approx(cy + (PANEL.centery - 540) * s, abs=2)
+    assert rect.size == (round(PANEL.w * s), round(PANEL.h * s))
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_the_panel_strip_and_control_column_are_the_same_on_every_tab(game, size):
+    resize(game, size)
+    p = panel(game)
     seen = set()
     for tab in TABS:
-        open_tab(game, tab, "main_menu")
-        panel = game.panel_manager["settings"]
+        open_tab(game, tab)
+        names = visible_rows(tab)
+        # The control column: every row's control starts at the same x and its
+        # last thing (the `>` button, or the percentage) ends at the same x,
+        # on this tab and on every other.
+        lefts = {control_rect(p, name).left for name in names}
+        rights = {
+            p[
+                f"{name}_value_text" if f"{name}_slider" in p else f"{name}_next_button"
+            ].rect.right
+            for name in names
+        }
+        assert len(lefts) == 1 and len(rights) == 1, (tab, lefts, rights)
         seen.add(
-            tuple(
-                tuple(panel[n].rect)
-                for n in (
-                    "settings_title_text",
-                    *(f"tab_{t}_button" for t in TABS),
-                )
+            (
+                tuple(p["settings_backdrop"].rect),
+                tuple(p["settings_title_text"].rect),
+                *(tuple(p[f"tab_{k}_button"].rect) for k in TABS),
+                tuple(p[f"{tab}_tab"].rect),
+                *lefts,
+                *rights,
+                p[f"{names[0]}_row"].rect.left,
+                p[f"{names[0]}_row"].rect.width,
             )
         )
     assert len(seen) == 1
 
 
 @pytest.mark.parametrize("size", SIZES)
-@pytest.mark.parametrize("language", ["en", "tr"])
-def test_each_display_value_is_nearer_its_own_label_than_the_next_one(
-    game, language, size
-):
+def test_the_rows_are_evenly_spaced_with_no_gap_even_on_the_web(game, size):
     resize(game, size)
-    game.set_language(language)
-    open_tab(game, "display", "main_menu")
-    panel = game.panel_manager["settings"]
-    for row, following in zip(DISPLAY_ROWS, DISPLAY_ROWS[1:]):
-        label = panel[f"{row}_label_text"].rect
-        value = panel[f"{row}_value_text"].rect
-        next_label = panel[f"{following}_label_text"].rect
-        own = value.centery - label.centery
-        other = next_label.centery - value.centery
-        assert own + 6 * size[1] // 1080 < other, (row, own, other)
+    p = panel(game)
+    for tab in TABS:
+        open_tab(game, tab)
+        rows = [p[f"{name}_row"].rect for name in visible_rows(tab)]
+        group = p[f"{tab}_tab"].rect
+        assert rows[0].top == group.top, tab  # the first visible row is on top
+        steps = {b.top - a.top for a, b in zip(rows, rows[1:])}
+        assert max(steps) - min(steps) <= 1, (tab, steps)
+        assert min(steps) >= round(80 * scale_of(size)) - 1
+        assert all(a.bottom <= b.top + 1 for a, b in zip(rows, rows[1:]))
+        backdrop = p["settings_backdrop"]
+        assert [tuple(r) for r in backdrop.rows] == [tuple(r) for r in rows]
 
 
-def test_the_display_rows_use_the_game_tabs_pitch(game):
-    open_tab(game, "display", "main_menu")
-    panel = game.panel_manager["settings"]
-    display = [panel[f"{row}_label_text"].rect.top for row in DISPLAY_ROWS]
-    game_rows = ("skip_intro", "pause_on_focus_loss")
-    game_tops = [panel[f"{row}_label_text"].rect.top for row in game_rows]
-    assert {b - a for a, b in zip(display, display[1:])} == {
-        game_tops[1] - game_tops[0]
+def test_the_web_closes_up_the_rows_it_hides(game):
+    p = panel(game)
+    open_tab(game, "game")
+    first = p["pause_on_focus_loss_row"].rect.top == p["game_tab"].rect.top
+    skip = p["skip_intro_row"]
+    assert first == web.is_web()
+    assert skip.active == (not web.is_web())
+    open_tab(game, "display")
+    first = p["window_mode_row"].rect.top == p["display_tab"].rect.top
+    assert first == web.is_web()
+
+
+def test_the_tabs_rows_are_the_rows_in_panels_yaml(game):
+    """`row_names` is the one list of a tab's rows: it matches the row objects
+    of the tab's group, top to bottom."""
+    p = panel(game)
+    for tab in SETTINGS_TABS:
+        children = {id(child) for child in p[tab.group].children}
+        rows = [name for name, obj in p.items() if id(obj) in children]
+        assert [r for r in rows if r.endswith("_row")] == [
+            f"{n}_row" for n in tab.row_names
+        ]
+
+
+def test_the_logo_is_gone_from_settings_and_still_on_the_other_menu_pages(game):
+    assert "logo" not in panel(game)
+    for name in ("main_menu", "play_menu", "thanks", "credits"):
+        assert "logo" in game.panel_manager[name], name
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_the_fps_counter_overlaps_nothing_on_settings(game, size):
+    resize(game, size)
+    game.toggles["show_fps"] = True
+    open_tab(game, "display")
+    game.fps_counter.update(1000, 144)
+    counter = game.fps_counter.rect(*game._fps_counter_anchor(game.window))
+    p = panel(game)
+    for name in ("settings_backdrop", "settings_title_text", "music_toggle_button"):
+        assert not counter.colliderect(p[name].rect), name
+
+
+# -- the lit row and tab --------------------------------------------------------
+
+
+def test_the_row_under_the_mouse_is_lit(game):
+    p = panel(game)
+    open_tab(game, "display")
+    backdrop = p["settings_backdrop"]
+    names = visible_rows("display")
+    for index, name in enumerate(names):
+        row = p[f"{name}_row"].rect
+        move_mouse(game, (row.left + 40, row.centery))  # over the name
+        assert backdrop.hot_row == index, name
+        move_mouse(game, p[f"{name}_value_text"].rect.center)  # between the arrows
+        assert backdrop.hot_row == index, name
+        move_mouse(game, p[f"{name}_next_button"].rect.center)  # on a button
+        assert backdrop.hot_row == index, name
+    # The mouse leaves the rows for the empty part of the panel: the row that
+    # holds the keyboard focus (the last button the mouse was on) stays lit.
+    rest = p["settings_backdrop"].rect
+    move_mouse(game, (rest.left + 5, rest.bottom - 5))
+    assert backdrop.hot_row == len(names) - 1
+
+
+def test_the_row_holding_the_keyboard_focus_is_lit(game):
+    p = panel(game)
+    open_tab(game, "display")
+    backdrop = p["settings_backdrop"]
+    assert backdrop.hot_row is None  # focus is on a tab
+    names = visible_rows("display")
+    tabs = len([t for t in SETTINGS_TABS if t.shown])
+    for _ in range(tabs):
+        key_up(game, pygame.K_DOWN)
+    assert game.menu_controllers["settings"].focused is p[f"{names[0]}_back_button"]
+    assert backdrop.hot_row == 0
+    key_up(game, pygame.K_DOWN)  # the same row's `>`
+    assert backdrop.hot_row == 0
+    key_up(game, pygame.K_DOWN)
+    assert backdrop.hot_row == 1
+    key_up(game, pygame.K_UP)
+    key_up(game, pygame.K_UP)
+    key_up(game, pygame.K_UP)  # back on a tab
+    assert backdrop.hot_row is None
+
+
+def test_only_one_row_is_lit_whichever_moved_last(game):
+    p = panel(game)
+    open_tab(game, "display")
+    backdrop = p["settings_backdrop"]
+    names = visible_rows("display")
+    last = p[f"{names[-1]}_row"].rect
+    for _ in range(len([t for t in SETTINGS_TABS if t.shown])):
+        key_up(game, pygame.K_DOWN)  # focus on row 0
+    move_mouse(game, (last.left + 40, last.centery))  # the mouse moves to the last
+    assert backdrop.hot_row == len(names) - 1
+    key_up(game, pygame.K_DOWN)  # the keyboard takes over, mouse resting
+    focused = game.menu_controllers["settings"].focused
+    assert focused is not None
+    focused_row = {r.button: r.name for r in row_buttons("display")}[
+        game.settings_tabs.name_of(focused)
+    ]
+    assert backdrop.hot_row == names.index(focused_row)
+    assert backdrop.hot_row != len(names) - 1  # not the row the mouse rests on
+
+
+def test_a_hidden_row_is_never_lit_or_drawn(game):
+    p = panel(game)
+    backdrop = p["settings_backdrop"]
+    game.settings_tabs.mouse_mode = True
+    for tab in TABS:
+        open_tab(game, tab)
+        game.settings_tabs.mouse_mode = True
+        names = visible_rows(tab)
+        group = p[f"{tab}_tab"].rect
+        for y in range(group.top - 20, group.bottom + 20, 7):
+            game.settings_tabs.refresh((group.centerx, y))
+            if backdrop.hot_row is not None:
+                lit = backdrop.rows[backdrop.hot_row]
+                assert lit.top <= y < lit.bottom
+                assert lit == p[f"{names[backdrop.hot_row]}_row"].rect
+            assert len(backdrop.rows) == len(names)
+        assert all(p[f"{n}_row"].active for n in names)
+
+
+def test_the_tab_under_the_mouse_or_focused_looks_different_from_idle_and_open(game):
+    p = panel(game)
+    open_tab(game, "display")
+    backdrop = p["settings_backdrop"]
+
+    def looks():
+        return {k: look for (rect, look), k in zip(backdrop.tabs, TABS)}
+
+    def color(key):
+        return p[f"tab_{key}_button_text"].color
+
+    assert looks() == {"display": OPEN, "audio": IDLE, "game": IDLE}
+    move_mouse(game, p["tab_audio_button"].rect.center)
+    assert looks() == {"display": OPEN, "audio": HOT, "game": IDLE}
+    assert {color("display"), color("audio"), color("game")} == {
+        TAB_TEXT_COLORS[OPEN],
+        TAB_TEXT_COLORS[HOT],
+        TAB_TEXT_COLORS[IDLE],
     }
+    assert len({TAB_TEXT_COLORS[look] for look in (OPEN, HOT, IDLE)}) == 3
+    # The focus followed the mouse onto AUDIO, so it stays lit when the mouse leaves.
+    move_mouse(game, (5, 5))
+    assert looks() == {"display": OPEN, "audio": HOT, "game": IDLE}
+    key_up(game, pygame.K_DOWN)  # the keyboard moves the focus on to GAME
+    assert looks() == {"display": OPEN, "audio": IDLE, "game": HOT}
+    key_up(game, pygame.K_UP)
+    assert looks() == {"display": OPEN, "audio": HOT, "game": IDLE}
+    # The open tab keeps its own look while it is hovered.
+    move_mouse(game, p["tab_display_button"].rect.center)
+    assert looks()["display"] == OPEN
 
 
-def test_the_tab_buttons_keep_their_distance_to_the_rows(game):
-    """The tabs and every tab's first row moved up together."""
-    panel = game.panel_manager["settings"]
-    gaps = set()
-    for tab, first in (("display", "window_size"), ("game", "skip_intro")):
-        open_tab(game, tab, "main_menu")
-        gaps.add(
-            panel[f"{first}_label_text"].rect.top
-            - panel["tab_display_button"].rect.bottom
+def test_the_open_tab_has_its_own_bar_and_text_color(game):
+    open_tab(game, "game")
+    p = panel(game)
+    backdrop = p["settings_backdrop"]
+    canvas = pygame.Surface(game.window.get_size())
+    canvas.fill((0, 0, 0))
+    backdrop.draw(canvas)
+    open_rect = p["tab_game_button"].rect
+    idle_rect = p["tab_audio_button"].rect
+    bar = canvas.get_at((open_rect.left + 1, open_rect.centery))
+    assert tuple(bar)[:3] == (255, 204, 0)
+    assert tuple(canvas.get_at((idle_rect.left + 1, idle_rect.centery)))[:3] != (
+        255,
+        204,
+        0,
+    )
+    assert p["tab_game_button_text"].color == TAB_TEXT_COLORS[OPEN]
+
+
+# -- four tabs ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_four_tabs_fit_in_the_strip(game, monkeypatch, size):
+    """CONTROLS is hidden until #129 fills it; once shown its button has its place."""
+    resize(game, size)
+    shown = tuple(dataclasses.replace(t, shown=True) for t in SETTINGS_TABS)
+    monkeypatch.setattr(app.settings_tabs, "SETTINGS_TABS", shown)
+    p = panel(game)
+    tabs = SettingsTabs(p, "controls")
+    keys = [t.key for t in shown]
+    rects = [p[f"tab_{k}_button"].rect for k in keys]
+    backdrop = p["settings_backdrop"].rect
+    strip_width = round(300 * scale_of(size))
+    for rect in rects:
+        assert backdrop.contains(rect)
+        assert rect.left == backdrop.left and abs(rect.width - strip_width) <= 1
+        assert p[f"tab_{keys[rects.index(rect)]}_button_text"].rect.right < rect.right
+    for upper, lower in zip(rects, rects[1:]):
+        assert upper.bottom <= lower.top  # one below the other, apart
+    assert rects[-1].bottom < backdrop.bottom - 60 * scale_of(size)
+    assert p["tab_controls_button"].active
+    looks = [look for _, look in tabs.backdrop.tabs]
+    assert looks[-1] == OPEN and OPEN not in looks[:-1]
+
+
+def test_the_controls_tab_stays_hidden_until_it_is_shown(game):
+    open_tab(game, "display")
+    p = panel(game)
+    assert not p["tab_controls_button"].active
+    assert len(p["settings_backdrop"].tabs) == 3
+
+
+# -- clicks land where things are drawn -----------------------------------------
+
+
+def test_every_button_does_its_job_when_clicked_where_it_is_drawn(game, monkeypatch):
+    p = panel(game)
+    calls = []
+    for handler in {row.handler for tab in SETTINGS_TABS for row in tab.rows}:
+        monkeypatch.setattr(
+            game, handler, lambda arg, handler=handler: calls.append((handler, arg))
         )
-    assert len(gaps) == 1
+    checked = 0
+    for tab in TABS:
+        open_tab(game, tab)
+        for row in row_buttons(tab):
+            rect = p[row.button].rect
+            for point in (
+                rect.center,
+                (rect.left + 3, rect.top + 3),
+                (rect.right - 4, rect.bottom - 4),
+            ):
+                calls.clear()
+                click(game, point)
+                assert calls == [(row.handler, row.arg)], (row.button, point)
+                checked += 1
+            # A click just outside the button does not press it.
+            calls.clear()
+            click(game, (rect.left - 4, rect.centery))
+            assert calls == [], row.button
+    assert checked >= 30
+
+
+def test_the_tab_buttons_open_their_tabs_where_they_are_drawn(game):
+    p = panel(game)
+    open_tab(game, "display")
+    for key in ("game", "audio", "display"):
+        rect = p[f"tab_{key}_button"].rect
+        click(game, (rect.left + 4, rect.bottom - 4))
+        assert game.settings_tabs.active == key
+    click(game, p["back"].rect.center)
+    assert game.panel_manager.current_panel == "main_menu"
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_the_sliders_take_clicks_and_drags_where_they_are_drawn(game, size):
+    resize(game, size)
+    open_tab(game, "audio")
+    p = panel(game)
+    for volume in VOLUME_SETTINGS:
+        slider = p[volume.slider]
+        rect = slider.rect
+        y = rect.centery
+        click_x = rect.left + round(rect.width * 0.25)
+        game.mouse.position = (click_x, y)
+        game.handle_event(
+            pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(click_x, y))
+        )
+        assert slider.value == pytest.approx(0.25, abs=0.02)
+        drag_x = rect.left + round(rect.width * 0.75)
+        game.mouse.position = (drag_x, y)
+        game.handle_event(
+            pygame.event.Event(
+                pygame.MOUSEMOTION, pos=(drag_x, y), rel=(1, 0), buttons=(1, 0, 0)
+            )
+        )
+        game.handle_event(
+            pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=(drag_x, y))
+        )
+        assert slider.value == pytest.approx(0.75, abs=0.02)
+        assert getattr(game.audio, volume.getter)() == pytest.approx(0.75, abs=0.02)
+        assert p[volume.label].text == f"{round(slider.value * 100)}%"
+
+
+def test_the_hand_shows_over_every_control_and_tab_and_nowhere_else(game):
+    p = panel(game)
+    for tab in TABS:
+        open_tab(game, tab)
+        for k in TABS:
+            assert is_over_widget(p, p[f"tab_{k}_button"].rect.center)
+        for name in visible_rows(tab):
+            if f"{name}_slider" in p:
+                assert is_over_widget(p, p[f"{name}_slider"].rect.center)
+            else:
+                for side in ("back", "next"):
+                    assert is_over_widget(p, p[f"{name}_{side}_button"].rect.center)
+                assert not is_over_widget(p, p[f"{name}_value_text"].rect.center)
+            label = p[f"{name}_label_text"].rect
+            assert not is_over_widget(p, label.center), name
+    # The cursor itself: the hand over a tab, the pointer over the panel's blank.
+    assert game.game_cursor.update(p, p["tab_audio_button"].rect.center, None) == HAND
+    blank = (
+        p["settings_backdrop"].rect.left + 5,
+        p["settings_backdrop"].rect.bottom - 5,
+    )
+    assert game.game_cursor.update(p, blank, None) == POINTER

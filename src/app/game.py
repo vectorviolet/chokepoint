@@ -10,10 +10,10 @@ from app.frame_rate import DEFAULT as DEFAULT_FRAME_RATE
 from app.frame_rate import FrameRate, FrameRateOptions, is_valid
 from app.game_save import GameSaveMixin
 from app.settings_tabs import (
-    close_hidden_display_rows,
+    close_hidden_rows,
     DEFAULT_TAB,
     TOGGLE_SETTINGS,
-    WEB_HIDDEN_ROW_OBJECTS,
+    WEB_HIDDEN_ROWS,
     SettingsTabs,
 )
 from app.volume_settings import VOLUME_SETTINGS, VolumeSetting, saved_volume
@@ -80,6 +80,10 @@ from ui.buy_tooltip import BuyTooltip
 from ui.enemy_hp_label import EnemyHpLabel
 from ui.tower_info import TowerInfoPanel
 from ui.pause_panel import PAUSE_PANEL_OBJECTS, PausePanel
+from ui.settings_backdrop import (
+    make_settings_backdrop_factory,
+    make_settings_tab_factory,
+)
 from domain.game_state import GameState
 from pygamine import Transform
 from gameplay.tilemap import Tilemap
@@ -118,14 +122,14 @@ _GAMEOVER_POPUP_OBJECTS = (
 
 
 class _PanelLoader(PanelLoaderExt):
-    """The panel loader, with the browser's Settings layout: the DISPLAY rows
-    the web hides (Window size, Frame rate) leave no gap."""
+    """The panel loader, with the browser's Settings layout: the rows the web
+    hides (Window size, Frame rate, Skip intro) leave no gap."""
 
     @override
     def _preprocess(self, data: dict) -> None:
         super()._preprocess(data)
         if web.is_web():
-            close_hidden_display_rows(data["panels"]["settings"]["objects"])
+            close_hidden_rows(data["panels"]["settings"]["objects"])
 
 
 class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
@@ -515,6 +519,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             controller.buttons[0].focused = False
             focus.focused = True
         self.menu_controllers["settings"] = controller
+        self.settings_tabs.refresh()  # the lit row and tab follow the focus
 
     def _focused_settings_button(self) -> str | None:
         """Name of the Settings button the keyboard focus is on, if any."""
@@ -557,6 +562,10 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         loader.register("animated", make_animated_factory(self.assets))
         loader.register("slider", make_slider_factory(self.assets))
         loader.register("scrolling_panel", make_scrolling_panel_factory(self.assets))
+        loader.register(
+            "settings_backdrop", make_settings_backdrop_factory(loader.scale)
+        )
+        loader.register("settings_tab", make_settings_tab_factory())
 
         loader.load("config/panels.yaml")
         self.panel_manager["game"]["victory_subtitle_text"].set_params(wave=WIN_WAVE)
@@ -625,17 +634,17 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.panel_manager["settings"]["frame_rate_value_text"].set_text(text)
 
     def _apply_web_display_rows(self) -> None:
-        """Settings in the browser: the Window size, Frame rate and Skip intro rows
-        are hidden (the canvas has a fixed size; the browser paces the frames;
-        there is no splash), and the
+        """Settings in the browser: the `WEB_HIDDEN_ROWS` (Window size, Frame rate
+        and Skip intro) are hidden (the canvas has a fixed size; the browser paces
+        the frames; there is no splash), and the
         window mode row becomes the Fullscreen toggle (its caption is set here,
         in code, so it follows the language through _refresh_language_texts).
         Desktop keeps every row as authored."""
         if not web.is_web():
             return
         settings = self.panel_manager["settings"]
-        for name in WEB_HIDDEN_ROW_OBJECTS:
-            settings[name].active = False
+        for row in WEB_HIDDEN_ROWS:
+            settings[f"{row}_row"].active = False
         settings["window_mode_label_text"].set_text(
             tr("settings.window_mode_fullscreen")
         )
@@ -964,6 +973,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self.fps_counter.reset()
         self._update_cursor()
         if self.panel_manager.current_panel == "settings":
+            self.settings_tabs.refresh(self.mouse.position)
             # Picks up F11-triggered mode changes. In the browser this asks
             # the page, so it polls (a click refreshes at once; Esc out of
             # fullscreen shows within FULLSCREEN_POLL_FRAMES).

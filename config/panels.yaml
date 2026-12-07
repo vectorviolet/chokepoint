@@ -21,16 +21,76 @@ object_templates:
     asset: btn
     hover: btn_hover
     nine_slice: 10
-  # Settings tab button: the open tab shows the yellow "active" look.
+  # Settings page (src/app/settings_tabs.py, src/ui/settings_backdrop.py). The numbers
+  # are for the 1920x1080 layout: the panel is at [190, 190], 1540x700, its tab
+  # strip the left 300 px; the rows area (the tab groups) is the rest.
+  # A tab: plain text on the strip, no image; the backdrop draws its look.
   settings_tab_button:
-    size: [300, 70]
+    type: settings_tab
+    size: [300, 76]
+  settings_tab_text:
+    type: text
+    font: anton
+    font_size: 32
+    color: [190, 195, 200]
+    anchor: left
+    position: [36, 0]
+  settings_tab_group:
+    position: [510, 210]
+    size: [1210, 660]
+  # One setting's line: 80 px tall; its children are placed in it. The control
+  # column (arrows and value, or the slider) is the right 460 px, 24 px in from
+  # the edge, in the same place on every row.
+  settings_row:
+    size: [1210, 80]
+  settings_row_label:
+    type: text
+    font: fira_sans
+    font_size: 30
+    color: [205, 210, 215]
+    anchor: left
+    position: [32, 0]
+  settings_arrow:
+    size: [56, 56]
     asset: btn
     hover: btn_hover
-    nine_slice: 10
-    states:
-      selected:
-        asset: btn_active
-        hover: btn_active
+    nine_slice: 9  # not 10: the button must stay 2 corners wide at 1/3 scale (640x360)
+  settings_back_button:
+    extends: settings_arrow
+    anchor: left
+    position: [726, 0]
+  settings_next_button:
+    extends: settings_arrow
+    anchor: right
+    position: [-24, 0]
+  settings_back_text:
+    extends: button_text
+    font_size: 36
+    text: "<"
+  settings_next_text:
+    extends: button_text
+    font_size: 36
+    text: ">"
+  settings_value_text:
+    type: text
+    font: fira_sans_bold
+    font_size: 34
+    color: white
+    anchor: center
+    position: [351, 0]
+  settings_percent_text:
+    type: text
+    font: fira_sans_bold
+    font_size: 34
+    color: white
+    anchor: right
+    position: [-24, 0]
+  settings_slider:
+    type: slider
+    size: [330, 28]
+    value: 1.0
+    anchor: left
+    position: [726, 0]
   music_toggle_icon:
     parent: music_toggle_button
     position: [CENTER, CENTER]
@@ -380,519 +440,137 @@ panels:
         extends: music_toggle_icon
 
   settings:
-    extends: [menu_chrome]
     objects:
+      # The page: one dark panel with the tab strip on its left (a
+      # `settings_backdrop`, drawn first; src/ui/settings_backdrop.py), the title
+      # above it. No logo here. See "Settings tabs" in CLAUDE.md and
+      # src/app/settings_tabs.py.
+      settings_backdrop:
+        type: settings_backdrop
+        position: [190, 190]
+        size: [1540, 700]
+        color: [0, 0, 0, 195]
+        strip_width: 300
+        strip_color: [0, 0, 0, 90]
+        radius: 14
       settings_title_text:
         type: text
         font: anton
         font_size: 70
         color: [168, 224, 99]
-        position: [CENTER, 210]
+        position: [CENTER, 60]
         text_key: "settings.title"
 
-      # Tabs: a button per tab in the row below the title, and one group
-      # (`<tab>_tab`) holding that tab's rows. Rows are added by copying an
-      # existing row with `parent:` set to its tab's group; see "Settings tabs"
-      # in CLAUDE.md and src/app/settings_tabs.py.
-      tab_display_button:
-        extends: settings_tab_button
-        position: [300, 310]
-      tab_display_button_text:
-        extends: button_text
-        parent: tab_display_button
-        font_size: 36
-        text_key: "settings.tab_display"
-      tab_audio_button:
-        extends: settings_tab_button
-        position: [640, 310]
-      tab_audio_button_text:
-        extends: button_text
-        parent: tab_audio_button
-        font_size: 36
-        text_key: "settings.tab_audio"
-      tab_game_button:
-        extends: settings_tab_button
-        position: [980, 310]
-      tab_game_button_text:
-        extends: button_text
-        parent: tab_game_button
-        font_size: 36
-        text_key: "settings.tab_game"
-      tab_controls_button:
-        extends: settings_tab_button
-        position: [1320, 310]
-      tab_controls_button_text:
-        extends: button_text
-        parent: tab_controls_button
-        font_size: 36
-        text_key: "settings.tab_controls"
+      # Tabs: plain text in the strip, one below the other (the look of the
+      # open, hovered and focused tab is drawn by the backdrop), and one group
+      # (`<tab>_tab`) holding that tab's rows. A row is an object `<name>_row`
+      # (80 px tall) with the objects of its line as children: copy an existing
+      # row, set its y and its `parent:` tab group.
+      tab_display_button: { extends: settings_tab_button, position: [190, 210] }
+      tab_display_button_text: { extends: settings_tab_text, parent: tab_display_button, text_key: "settings.tab_display" }
+      tab_audio_button: { extends: settings_tab_button, position: [190, 294] }
+      tab_audio_button_text: { extends: settings_tab_text, parent: tab_audio_button, text_key: "settings.tab_audio" }
+      tab_game_button: { extends: settings_tab_button, position: [190, 378] }
+      tab_game_button_text: { extends: settings_tab_text, parent: tab_game_button, text_key: "settings.tab_game" }
+      tab_controls_button: { extends: settings_tab_button, position: [190, 462] }
+      tab_controls_button_text: { extends: settings_tab_text, parent: tab_controls_button, text_key: "settings.tab_controls" }
 
-      display_tab:
-        position: [610, 390]
-        size: [700, 549]
-      audio_tab:
-        position: [610, 390]
-        size: [700, 340]
-      game_tab:
-        position: [610, 390]
-        size: [700, 480]
-      controls_tab:
-        position: [610, 390]
-        size: [700, 300]
+      display_tab: { extends: settings_tab_group }
+      audio_tab: { extends: settings_tab_group }
+      game_tab: { extends: settings_tab_group }
+      controls_tab: { extends: settings_tab_group }
 
-      window_size_label_text:
-        type: text
-        font: fira_sans
-        font_size: 28
-        color: white
-        parent: display_tab
-        position: [CENTER, 0]
-        text_key: "settings.window_size"
-      window_size_back_button:
-        extends: btn-sm
-        parent: display_tab
-        position: [0, 25]
-      window_size_back_button_text:
-        extends: button_text
-        parent: window_size_back_button
-        text: "<"
-      window_size_value_text:
-        type: text
-        font: fira_sans
-        font_size: 37
-        color: white
-        background_color: [0, 0, 0, 100]
-        padding: [2, 24]
-        parent: display_tab
-        position: [CENTER, 32]
-        text: "1920x1080"
-      window_size_next_button:
-        extends: btn-sm
-        parent: display_tab
-        position: [636, 25]
-      window_size_next_button_text:
-        extends: button_text
-        parent: window_size_next_button
-        text: ">"
+      window_size_row: { extends: settings_row, parent: display_tab, position: [0, 0] }
+      window_size_label_text: { extends: settings_row_label, parent: window_size_row, text_key: "settings.window_size" }
+      window_size_back_button: { extends: settings_back_button, parent: window_size_row }
+      window_size_back_button_text: { extends: settings_back_text, parent: window_size_back_button }
+      window_size_value_text: { extends: settings_value_text, parent: window_size_row, text: "1920x1080" }
+      window_size_next_button: { extends: settings_next_button, parent: window_size_row }
+      window_size_next_button_text: { extends: settings_next_text, parent: window_size_next_button }
+      window_mode_row: { extends: settings_row, parent: display_tab, position: [0, 80] }
+      window_mode_label_text: { extends: settings_row_label, parent: window_mode_row, text_key: "settings.window_mode" }
+      window_mode_back_button: { extends: settings_back_button, parent: window_mode_row }
+      window_mode_back_button_text: { extends: settings_back_text, parent: window_mode_back_button }
+      window_mode_value_text: { extends: settings_value_text, parent: window_mode_row, text: "FULLSCREEN" }
+      window_mode_next_button: { extends: settings_next_button, parent: window_mode_row }
+      window_mode_next_button_text: { extends: settings_next_text, parent: window_mode_next_button }
+      frame_rate_row: { extends: settings_row, parent: display_tab, position: [0, 160] }
+      frame_rate_label_text: { extends: settings_row_label, parent: frame_rate_row, text_key: "settings.frame_rate" }
+      frame_rate_back_button: { extends: settings_back_button, parent: frame_rate_row }
+      frame_rate_back_button_text: { extends: settings_back_text, parent: frame_rate_back_button }
+      frame_rate_value_text: { extends: settings_value_text, parent: frame_rate_row, text: "165 (SCREEN)" }
+      frame_rate_next_button: { extends: settings_next_button, parent: frame_rate_row }
+      frame_rate_next_button_text: { extends: settings_next_text, parent: frame_rate_next_button }
+      show_fps_row: { extends: settings_row, parent: display_tab, position: [0, 240] }
+      show_fps_label_text: { extends: settings_row_label, parent: show_fps_row, text_key: "settings.show_fps" }
+      show_fps_back_button: { extends: settings_back_button, parent: show_fps_row }
+      show_fps_back_button_text: { extends: settings_back_text, parent: show_fps_back_button }
+      show_fps_value_text: { extends: settings_value_text, parent: show_fps_row, text: "OFF" }
+      show_fps_next_button: { extends: settings_next_button, parent: show_fps_row }
+      show_fps_next_button_text: { extends: settings_next_text, parent: show_fps_next_button }
+      reduce_flashing_row: { extends: settings_row, parent: display_tab, position: [0, 320] }
+      reduce_flashing_label_text: { extends: settings_row_label, parent: reduce_flashing_row, text_key: "settings.reduce_flashing" }
+      reduce_flashing_back_button: { extends: settings_back_button, parent: reduce_flashing_row }
+      reduce_flashing_back_button_text: { extends: settings_back_text, parent: reduce_flashing_back_button }
+      reduce_flashing_value_text: { extends: settings_value_text, parent: reduce_flashing_row, text: "OFF" }
+      reduce_flashing_next_button: { extends: settings_next_button, parent: reduce_flashing_row }
+      reduce_flashing_next_button_text: { extends: settings_next_text, parent: reduce_flashing_next_button }
+      version_label_row: { extends: settings_row, parent: display_tab, position: [0, 400] }
+      version_label_label_text: { extends: settings_row_label, parent: version_label_row, text_key: "settings.version_label" }
+      version_label_back_button: { extends: settings_back_button, parent: version_label_row }
+      version_label_back_button_text: { extends: settings_back_text, parent: version_label_back_button }
+      version_label_value_text: { extends: settings_value_text, parent: version_label_row, text: "ON" }
+      version_label_next_button: { extends: settings_next_button, parent: version_label_row }
+      version_label_next_button_text: { extends: settings_next_text, parent: version_label_next_button }
 
-      window_mode_label_text:
-        type: text
-        font: fira_sans
-        font_size: 28
-        color: white
-        parent: display_tab
-        position: [CENTER, 92]
-        text_key: "settings.window_mode"
-      window_mode_back_button:
-        extends: btn-sm
-        parent: display_tab
-        position: [0, 117]
-      window_mode_back_button_text:
-        extends: button_text
-        parent: window_mode_back_button
-        text: "<"
-      window_mode_value_text:
-        type: text
-        font: fira_sans
-        font_size: 37
-        color: white
-        background_color: [0, 0, 0, 100]
-        padding: [2, 24]
-        parent: display_tab
-        position: [CENTER, 124]
-        text: "FULLSCREEN"
-      window_mode_next_button:
-        extends: btn-sm
-        parent: display_tab
-        position: [636, 117]
-      window_mode_next_button_text:
-        extends: button_text
-        parent: window_mode_next_button
-        text: ">"
+      skip_intro_row: { extends: settings_row, parent: game_tab, position: [0, 0] }
+      skip_intro_label_text: { extends: settings_row_label, parent: skip_intro_row, text_key: "settings.skip_intro" }
+      skip_intro_back_button: { extends: settings_back_button, parent: skip_intro_row }
+      skip_intro_back_button_text: { extends: settings_back_text, parent: skip_intro_back_button }
+      skip_intro_value_text: { extends: settings_value_text, parent: skip_intro_row, text: "OFF" }
+      skip_intro_next_button: { extends: settings_next_button, parent: skip_intro_row }
+      skip_intro_next_button_text: { extends: settings_next_text, parent: skip_intro_next_button }
+      pause_on_focus_loss_row: { extends: settings_row, parent: game_tab, position: [0, 80] }
+      pause_on_focus_loss_label_text: { extends: settings_row_label, parent: pause_on_focus_loss_row, text_key: "settings.pause_on_focus_loss" }
+      pause_on_focus_loss_back_button: { extends: settings_back_button, parent: pause_on_focus_loss_row }
+      pause_on_focus_loss_back_button_text: { extends: settings_back_text, parent: pause_on_focus_loss_back_button }
+      pause_on_focus_loss_value_text: { extends: settings_value_text, parent: pause_on_focus_loss_row, text: "ON" }
+      pause_on_focus_loss_next_button: { extends: settings_next_button, parent: pause_on_focus_loss_row }
+      pause_on_focus_loss_next_button_text: { extends: settings_next_text, parent: pause_on_focus_loss_next_button }
+      show_tower_ranges_while_placing_row: { extends: settings_row, parent: game_tab, position: [0, 160] }
+      show_tower_ranges_while_placing_label_text: { extends: settings_row_label, parent: show_tower_ranges_while_placing_row, text_key: "settings.show_tower_ranges_while_placing" }
+      show_tower_ranges_while_placing_back_button: { extends: settings_back_button, parent: show_tower_ranges_while_placing_row }
+      show_tower_ranges_while_placing_back_button_text: { extends: settings_back_text, parent: show_tower_ranges_while_placing_back_button }
+      show_tower_ranges_while_placing_value_text: { extends: settings_value_text, parent: show_tower_ranges_while_placing_row, text: "OFF" }
+      show_tower_ranges_while_placing_next_button: { extends: settings_next_button, parent: show_tower_ranges_while_placing_row }
+      show_tower_ranges_while_placing_next_button_text: { extends: settings_next_text, parent: show_tower_ranges_while_placing_next_button }
+      hide_tower_panel_while_placing_row: { extends: settings_row, parent: game_tab, position: [0, 240] }
+      hide_tower_panel_while_placing_label_text: { extends: settings_row_label, parent: hide_tower_panel_while_placing_row, text_key: "settings.hide_tower_panel_while_placing" }
+      hide_tower_panel_while_placing_back_button: { extends: settings_back_button, parent: hide_tower_panel_while_placing_row }
+      hide_tower_panel_while_placing_back_button_text: { extends: settings_back_text, parent: hide_tower_panel_while_placing_back_button }
+      hide_tower_panel_while_placing_value_text: { extends: settings_value_text, parent: hide_tower_panel_while_placing_row, text: "OFF" }
+      hide_tower_panel_while_placing_next_button: { extends: settings_next_button, parent: hide_tower_panel_while_placing_row }
+      hide_tower_panel_while_placing_next_button_text: { extends: settings_next_text, parent: hide_tower_panel_while_placing_next_button }
+      language_row: { extends: settings_row, parent: game_tab, position: [0, 320] }
+      language_label_text: { extends: settings_row_label, parent: language_row, text_key: "settings.language" }
+      language_back_button: { extends: settings_back_button, parent: language_row }
+      language_back_button_text: { extends: settings_back_text, parent: language_back_button }
+      language_value_text: { extends: settings_value_text, parent: language_row, text: "ENGLISH" }  # set from the language's display name (Game)
+      language_next_button: { extends: settings_next_button, parent: language_row }
+      language_next_button_text: { extends: settings_next_text, parent: language_next_button }
 
-      frame_rate_label_text:
-        type: text
-        font: fira_sans
-        font_size: 28
-        color: white
-        parent: display_tab
-        position: [CENTER, 184]
-        text_key: "settings.frame_rate"
-      frame_rate_back_button:
-        extends: btn-sm
-        parent: display_tab
-        position: [0, 209]
-      frame_rate_back_button_text:
-        extends: button_text
-        parent: frame_rate_back_button
-        text: "<"
-      frame_rate_value_text:
-        type: text
-        font: fira_sans
-        font_size: 37
-        color: white
-        background_color: [0, 0, 0, 100]
-        padding: [2, 24]
-        parent: display_tab
-        position: [CENTER, 216]
-        text: "165 (SCREEN)"
-      frame_rate_next_button:
-        extends: btn-sm
-        parent: display_tab
-        position: [636, 209]
-      frame_rate_next_button_text:
-        extends: button_text
-        parent: frame_rate_next_button
-        text: ">"
-
-      show_fps_label_text:
-        type: text
-        font: fira_sans
-        font_size: 28
-        color: white
-        parent: display_tab
-        position: [CENTER, 276]
-        text_key: "settings.show_fps"
-      show_fps_back_button:
-        extends: btn-sm
-        parent: display_tab
-        position: [0, 301]
-      show_fps_back_button_text:
-        extends: button_text
-        parent: show_fps_back_button
-        text: "<"
-      show_fps_value_text:
-        type: text
-        font: fira_sans
-        font_size: 37
-        color: white
-        background_color: [0, 0, 0, 100]
-        padding: [2, 24]
-        parent: display_tab
-        position: [CENTER, 308]
-        text: "OFF"
-      show_fps_next_button:
-        extends: btn-sm
-        parent: display_tab
-        position: [636, 301]
-      show_fps_next_button_text:
-        extends: button_text
-        parent: show_fps_next_button
-        text: ">"
-
-      reduce_flashing_label_text:
-        type: text
-        font: fira_sans
-        font_size: 28
-        color: white
-        parent: display_tab
-        position: [CENTER, 368]
-        text_key: "settings.reduce_flashing"
-      reduce_flashing_back_button:
-        extends: btn-sm
-        parent: display_tab
-        position: [0, 393]
-      reduce_flashing_back_button_text:
-        extends: button_text
-        parent: reduce_flashing_back_button
-        text: "<"
-      reduce_flashing_value_text:
-        type: text
-        font: fira_sans
-        font_size: 37
-        color: white
-        background_color: [0, 0, 0, 100]
-        padding: [2, 24]
-        parent: display_tab
-        position: [CENTER, 400]
-        text: "OFF"
-      reduce_flashing_next_button:
-        extends: btn-sm
-        parent: display_tab
-        position: [636, 393]
-      reduce_flashing_next_button_text:
-        extends: button_text
-        parent: reduce_flashing_next_button
-        text: ">"
-
-      version_label_label_text:
-        type: text
-        font: fira_sans
-        font_size: 28
-        color: white
-        parent: display_tab
-        position: [CENTER, 460]
-        text_key: "settings.version_label"
-      version_label_back_button:
-        extends: btn-sm
-        parent: display_tab
-        position: [0, 485]
-      version_label_back_button_text:
-        extends: button_text
-        parent: version_label_back_button
-        text: "<"
-      version_label_value_text:
-        type: text
-        font: fira_sans
-        font_size: 37
-        color: white
-        background_color: [0, 0, 0, 100]
-        padding: [2, 24]
-        parent: display_tab
-        position: [CENTER, 492]
-        text: "ON"
-      version_label_next_button:
-        extends: btn-sm
-        parent: display_tab
-        position: [636, 485]
-      version_label_next_button_text:
-        extends: button_text
-        parent: version_label_next_button
-        text: ">"
-
-      skip_intro_label_text:
-        type: text
-        font: fira_sans
-        font_size: 28
-        color: white
-        parent: game_tab
-        position: [CENTER, 0]
-        text_key: "settings.skip_intro"
-      skip_intro_back_button:
-        extends: btn-sm
-        parent: game_tab
-        position: [0, 44]
-      skip_intro_back_button_text:
-        extends: button_text
-        parent: skip_intro_back_button
-        text: "<"
-      skip_intro_value_text:
-        type: text
-        font: fira_sans
-        font_size: 37
-        color: white
-        background_color: [0, 0, 0, 100]
-        padding: [8, 24]
-        parent: game_tab
-        position: [CENTER, 36]
-        text: "OFF"
-      skip_intro_next_button:
-        extends: btn-sm
-        parent: game_tab
-        position: [636, 44]
-      skip_intro_next_button_text:
-        extends: button_text
-        parent: skip_intro_next_button
-        text: ">"
-
-      pause_on_focus_loss_label_text:
-        type: text
-        font: fira_sans
-        font_size: 28
-        color: white
-        parent: game_tab
-        position: [CENTER, 92]
-        text_key: "settings.pause_on_focus_loss"
-      pause_on_focus_loss_back_button:
-        extends: btn-sm
-        parent: game_tab
-        position: [0, 136]
-      pause_on_focus_loss_back_button_text:
-        extends: button_text
-        parent: pause_on_focus_loss_back_button
-        text: "<"
-      pause_on_focus_loss_value_text:
-        type: text
-        font: fira_sans
-        font_size: 37
-        color: white
-        background_color: [0, 0, 0, 100]
-        padding: [8, 24]
-        parent: game_tab
-        position: [CENTER, 128]
-        text: "ON"
-      pause_on_focus_loss_next_button:
-        extends: btn-sm
-        parent: game_tab
-        position: [636, 136]
-      pause_on_focus_loss_next_button_text:
-        extends: button_text
-        parent: pause_on_focus_loss_next_button
-        text: ">"
-
-      show_tower_ranges_while_placing_label_text:
-        type: text
-        font: fira_sans
-        font_size: 28
-        color: white
-        parent: game_tab
-        position: [CENTER, 184]
-        text_key: "settings.show_tower_ranges_while_placing"
-      show_tower_ranges_while_placing_back_button:
-        extends: btn-sm
-        parent: game_tab
-        position: [0, 228]
-      show_tower_ranges_while_placing_back_button_text:
-        extends: button_text
-        parent: show_tower_ranges_while_placing_back_button
-        text: "<"
-      show_tower_ranges_while_placing_value_text:
-        type: text
-        font: fira_sans
-        font_size: 37
-        color: white
-        background_color: [0, 0, 0, 100]
-        padding: [8, 24]
-        parent: game_tab
-        position: [CENTER, 220]
-        text: "OFF"
-      show_tower_ranges_while_placing_next_button:
-        extends: btn-sm
-        parent: game_tab
-        position: [636, 228]
-      show_tower_ranges_while_placing_next_button_text:
-        extends: button_text
-        parent: show_tower_ranges_while_placing_next_button
-        text: ">"
-
-      hide_tower_panel_while_placing_label_text:
-        type: text
-        font: fira_sans
-        font_size: 28
-        color: white
-        parent: game_tab
-        position: [CENTER, 276]
-        text_key: "settings.hide_tower_panel_while_placing"
-      hide_tower_panel_while_placing_back_button:
-        extends: btn-sm
-        parent: game_tab
-        position: [0, 320]
-      hide_tower_panel_while_placing_back_button_text:
-        extends: button_text
-        parent: hide_tower_panel_while_placing_back_button
-        text: "<"
-      hide_tower_panel_while_placing_value_text:
-        type: text
-        font: fira_sans
-        font_size: 37
-        color: white
-        background_color: [0, 0, 0, 100]
-        padding: [8, 24]
-        parent: game_tab
-        position: [CENTER, 312]
-        text: "OFF"
-      hide_tower_panel_while_placing_next_button:
-        extends: btn-sm
-        parent: game_tab
-        position: [636, 320]
-      hide_tower_panel_while_placing_next_button_text:
-        extends: button_text
-        parent: hide_tower_panel_while_placing_next_button
-        text: ">"
-
-      language_label_text:
-        type: text
-        font: fira_sans
-        font_size: 28
-        color: white
-        parent: game_tab
-        position: [CENTER, 368]
-        text_key: "settings.language"
-      language_back_button:
-        extends: btn-sm
-        parent: game_tab
-        position: [0, 412]
-      language_back_button_text:
-        extends: button_text
-        parent: language_back_button
-        text: "<"
-      language_value_text:
-        type: text
-        font: fira_sans
-        font_size: 37
-        color: white
-        background_color: [0, 0, 0, 100]
-        padding: [8, 24]
-        parent: game_tab
-        position: [CENTER, 404]
-        text: "ENGLISH"  # set from the language's display name (Game)
-      language_next_button:
-        extends: btn-sm
-        parent: game_tab
-        position: [636, 412]
-      language_next_button_text:
-        extends: button_text
-        parent: language_next_button
-        text: ">"
-
-      master_volume_label_text:
-        type: text
-        font: fira_sans
-        font_size: 28
-        color: white
-        parent: audio_tab
-        position: [CENTER, 0]
-        text_key: "settings.master_volume"
-      master_volume_value_text:
-        type: text
-        font: fira_sans
-        font_size: 28
-        color: white
-        parent: audio_tab
-        position: [CENTER, 38]
-        text: "100%"
-      master_volume_slider:
-        type: slider
-        parent: audio_tab
-        position: [CENTER, 74]
-        size: [440, 28]
-        value: 1.0
-
-      sfx_volume_label_text:
-        type: text
-        font: fira_sans
-        font_size: 28
-        color: white
-        parent: audio_tab
-        position: [CENTER, 100]
-        text_key: "settings.sfx_volume"
-      sfx_volume_value_text:
-        type: text
-        font: fira_sans
-        font_size: 28
-        color: white
-        parent: audio_tab
-        position: [CENTER, 138]
-        text: "100%"
-      sfx_volume_slider:
-        type: slider
-        parent: audio_tab
-        position: [CENTER, 174]
-        size: [440, 28]
-        value: 1.0
-
-      music_volume_label_text:
-        type: text
-        font: fira_sans
-        font_size: 28
-        color: white
-        parent: audio_tab
-        position: [CENTER, 210]
-        text_key: "settings.music_volume"
-      music_volume_value_text:
-        type: text
-        font: fira_sans
-        font_size: 28
-        color: white
-        parent: audio_tab
-        position: [CENTER, 238]
-        text: "100%"
-      music_volume_slider:
-        type: slider
-        parent: audio_tab
-        position: [CENTER, 274]
-        size: [440, 28]
-        value: 1.0
+      master_volume_row: { extends: settings_row, parent: audio_tab, position: [0, 0] }
+      master_volume_label_text: { extends: settings_row_label, parent: master_volume_row, text_key: "settings.master_volume" }
+      master_volume_slider: { extends: settings_slider, parent: master_volume_row }
+      master_volume_value_text: { extends: settings_percent_text, parent: master_volume_row, text: "100%" }
+      sfx_volume_row: { extends: settings_row, parent: audio_tab, position: [0, 80] }
+      sfx_volume_label_text: { extends: settings_row_label, parent: sfx_volume_row, text_key: "settings.sfx_volume" }
+      sfx_volume_slider: { extends: settings_slider, parent: sfx_volume_row }
+      sfx_volume_value_text: { extends: settings_percent_text, parent: sfx_volume_row, text: "100%" }
+      music_volume_row: { extends: settings_row, parent: audio_tab, position: [0, 160] }
+      music_volume_label_text: { extends: settings_row_label, parent: music_volume_row, text_key: "settings.music_volume" }
+      music_volume_slider: { extends: settings_slider, parent: music_volume_row }
+      music_volume_value_text: { extends: settings_percent_text, parent: music_volume_row, text: "100%" }
 
       back:
         extends: btn-sm

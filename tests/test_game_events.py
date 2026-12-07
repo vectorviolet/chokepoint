@@ -81,6 +81,16 @@ class FakeLifeLostFeedback:
         self.volume_applied += 1
 
 
+class FakeSettingsTabs:
+    """Records the events the Settings page is told about."""
+
+    def __init__(self):
+        self.events = []
+
+    def note_input(self, event) -> None:
+        self.events.append(event)
+
+
 class FakeCamera:
     def __init__(self):
         self.events = []
@@ -212,6 +222,7 @@ class FakeGame(GameEventsMixin):
             }
         )
         self.mouse = type("M", (), {"position": (0, 0)})()
+        self.settings_tabs = FakeSettingsTabs()
         self.audio = FakeAudio()
         self.click_sound_path = "assets/sfx/click.ogg"
         self.game_state = GameState(start_money=money, start_lives=10)
@@ -777,6 +788,16 @@ def test_the_game_panel_has_no_music_toggle():
     game._toggle_music()  # skips the game panel rather than failing on it
 
     assert "music_toggle_icon" not in game.panel_manager["game"]
+
+
+def test_settings_events_tell_the_page_which_device_moved():
+    game = FakeGame()
+    game.panel_manager["settings"]["back"].clicked = True
+    event = click_up()
+
+    game._handle_settings_event(event)
+
+    assert game.settings_tabs.events == [event]
 
 
 def test_settings_tab_click_opens_that_tab():

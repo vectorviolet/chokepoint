@@ -102,6 +102,8 @@ def make_game(**overrides):
     # Application forwards mouse, window, ... to its Display (pygamine 0.29.0);
     # a bare namespace stands in for it so tests can set those attributes.
     game.display = SimpleNamespace()
+    game.mouse = SimpleNamespace(position=(0, 0))
+    game.settings_tabs = SimpleNamespace(refresh=Spy())
     game.game_state = GameState(start_money=500, start_lives=10)
     game.panel_manager = FakePanelManager({"game": make_game_panel()})
     game._bind_popup_objects()
@@ -325,6 +327,28 @@ def test_update_on_settings_also_refreshes_the_window_mode_label():
     game.update()
 
     assert len(game._refresh_window_mode_label.calls) == 1
+
+
+def test_update_on_settings_lights_the_row_under_the_mouse():
+    game = make_game(mouse=SimpleNamespace(position=(321, 123)))
+    game.panel_manager.current_panel = "settings"
+    game.menu_demo = SimpleNamespace(update=Spy())
+    game._fullscreen_poll = 0
+    game._refresh_window_mode_label = Spy()
+
+    game.update()
+
+    assert game.settings_tabs.refresh.calls == [((321, 123),)]
+
+
+def test_update_outside_settings_leaves_the_settings_page_alone():
+    game = make_game()
+    game.panel_manager.current_panel = "main_menu"
+    game.menu_demo = SimpleNamespace(update=Spy())
+
+    game.update()
+
+    assert game.settings_tabs.refresh.calls == []
 
 
 def test_update_on_the_game_panel_calls_update_game_with_the_frame_time(fake_ticks):
