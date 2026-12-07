@@ -572,22 +572,25 @@ panels:
       music_volume_slider: { extends: settings_slider, parent: music_volume_row }
       music_volume_value_text: { extends: settings_percent_text, parent: music_volume_row, text: "100%" }
 
+      # Back lines up with the tab strip (same left edge and width as the panel's
+      # strip), Reset with the panel's right edge, 24 px below the panel.
       back:
         extends: btn-sm
-        size: [375, 100]
-        position: [93, 960]
+        size: [300, 72]
+        position: [190, 914]
       back_text:
         extends: button_text
         parent: back
+        font_size: 34
         text_key: "common.back"
       reset:
         extends: btn-sm
-        size: [375, 100]
-        position: [493, 960]
+        size: [340, 72]
+        position: [1390, 914]
       reset_text:
         extends: button_text
         parent: reset
-        font_size: 36
+        font_size: 34
         text_key: "settings.reset"
       music_toggle_button:
         extends: btn-sm

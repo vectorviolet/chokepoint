@@ -202,6 +202,7 @@ def test_everything_is_inside_the_panel_which_touches_nothing_else(
     assert abs(title.centerx - size[0] / 2) <= 1
     assert title.bottom < backdrop.top < back.top
     assert backdrop.bottom < back.top and backdrop.bottom < reset.top
+    assert back.top == reset.top
     for tab in TABS:
         open_tab(game, tab, origin)
         inside = [p[t].rect for t in (f"tab_{k}_button" for k in TABS)]
@@ -318,6 +319,110 @@ def test_the_fps_counter_overlaps_nothing_on_settings(game, size):
     p = panel(game)
     for name in ("settings_backdrop", "settings_title_text", "music_toggle_button"):
         assert not counter.colliderect(p[name].rect), name
+
+
+# -- Back and Reset line up with the panel ---------------------------------------
+
+
+def bottom_slot_rects(game, size):
+    """Where the bottom-center pill is drawn for each message the game shows
+    there: the web's private-window notice and the F11 window mode labels."""
+    from pygamine.app.display import WINDOW_MODES
+
+    rects = []
+    shows = [lambda: game.notice.show("notice.private_window", "x", hold_ms=60_000)]
+    shows += [lambda mode=mode: game.mode_label.show(mode) for mode in WINDOW_MODES]
+    for show in shows:
+        show()
+        surface = pygame.Surface(size, pygame.SRCALPHA)
+        game.notice_slot.draw(surface)
+        rect = surface.get_bounding_rect()
+        assert rect.width > 0
+        rects.append(rect)
+    return rects
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_back_and_reset_line_up_with_the_panel(game, size):
+    resize(game, size)
+    open_tab(game, "display")
+    p = panel(game)
+    k = scale_of(size)
+    backdrop, strip = p["settings_backdrop"].rect, p["tab_display_button"].rect
+    back, reset = p["back"].rect, p["reset"].rect
+    # Back's left edge is the panel's and it is as wide as the tab strip; Reset's
+    # right edge is the panel's; both are the same height at the same top.
+    assert back.left == backdrop.left
+    assert abs(back.width - strip.width) <= 1
+    assert reset.right == backdrop.right
+    assert back.height == reset.height and back.top == reset.top
+    assert (back.width, back.height) == (round(300 * k), round(72 * k))
+    assert (reset.width, reset.height) == (round(340 * k), round(72 * k))
+    assert abs(back.top - backdrop.bottom - 24 * k) <= 1
+
+
+@pytest.mark.parametrize("size", SIZES)
+@pytest.mark.parametrize("language", ["en", "tr"])
+def test_the_back_and_reset_texts_have_the_same_size_and_fit(game, language, size):
+    resize(game, size)
+    game.set_language(language)
+    open_tab(game, "display")
+    p = panel(game)
+    back_text, reset_text = p["back_text"], p["reset_text"]
+    assert back_text.font.get_height() == reset_text.font.get_height()
+    for button, text in ((p["back"], back_text), (p["reset"], reset_text)):
+        assert button.rect.contains(text.rect), (language, size, text.text)
+        assert text.rect.width <= button.rect.width - 2 * round(24 * scale_of(size))
+
+
+@pytest.mark.parametrize("size", SIZES)
+@pytest.mark.parametrize("language", ["en", "tr"])
+def test_back_and_reset_overlap_nothing(game, language, size):
+    resize(game, size)
+    game.set_language(language)
+    open_tab(game, "display")
+    p = panel(game)
+    back, reset = p["back"].rect, p["reset"].rect
+    others = [p[name].rect for name in ("settings_backdrop", "settings_title_text")]
+    others.append(p["music_toggle_button"].rect)
+    others.append(game.version_label.rect(pygame.Surface(size)))
+    others += bottom_slot_rects(game, size)
+    counter = game.fps_counter
+    game.toggles["show_fps"] = True
+    counter.update(1000, 144)
+    others.append(counter.rect(*game._fps_counter_anchor(game.window)))
+    for rect in (back, reset):
+        for other in others:
+            assert not rect.colliderect(other), (rect, other)
+    assert not back.colliderect(reset)
+
+
+def test_back_and_reset_work_where_they_are_drawn(game, monkeypatch):
+    calls = []
+    monkeypatch.setattr(game, "_leave_settings", lambda: calls.append("back"))
+    monkeypatch.setattr(game, "_reset_settings", lambda: calls.append("reset"))
+    open_tab(game, "display")
+    p = panel(game)
+    for name in ("back", "reset"):
+        rect = p[name].rect
+        for point in (
+            rect.center,
+            (rect.left + 3, rect.top + 3),
+            (rect.right - 4, rect.bottom - 4),
+        ):
+            calls.clear()
+            click(game, point)
+            assert calls == [name], (name, point)
+        # Just outside the drawn button does nothing.
+        for point in (
+            (rect.left - 4, rect.centery),
+            (rect.right + 4, rect.centery),
+            (rect.centerx, rect.top - 4),
+            (rect.centerx, rect.bottom + 4),
+        ):
+            calls.clear()
+            click(game, point)
+            assert name not in calls, (name, point)
 
 
 # -- the lit row and tab --------------------------------------------------------

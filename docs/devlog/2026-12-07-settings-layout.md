@@ -73,8 +73,9 @@ The numbers (1920x1080 layout, scaled with the UI scale like the other chrome):
   the pointer wanders. When the mouse moves from one row's arrow to another row's name, the
   keyboard focus leaves the old arrow for the open tab's button, so only one row looks selected
   and Enter can't change a row that isn't lit (the lead's rule, from the PR review).
-- "SETTINGS" is the only title (centered, y 60) and the logo is not shown on this page. Back,
-  Reset and the music button are unchanged. No scrolling.
+- "SETTINGS" is the only title (centered, y 60) and the logo is not shown on this page. The
+  music button is unchanged. No scrolling.
+- Back and Reset are smaller and line up with the panel (see "Back and Reset" below).
 
 How it is built: the rows and tabs are in `config/panels.yaml` with object templates (a row is an
 invisible 80 px object with the line's objects as its children, so a new row is a small copy). The
@@ -89,11 +90,39 @@ The web build's hidden rows (Window size and Frame rate on DISPLAY, Skip intro o
 one list, `WEB_HIDDEN_ROWS`. Skip intro used to leave an empty slot at the top of the GAME tab in
 the browser (only DISPLAY closed its gaps); `close_hidden_rows` now closes them on every tab.
 
+### Back and Reset
+
+The first build kept Back and Reset as they were (375 x 100, Anton 48 and 36, at x 93 and 493).
+Next to the new panel they were much bigger than everything else on the page, stuck out to the
+left of the panel, and Reset sat right beside Back although it restores everything without
+asking. The owner picked option 1 from three mockups (2026-12-07):
+
+- Back: 300 x 72 at (190, 914): its left edge is the panel's and it is as wide as the tab strip.
+- Reset: 340 x 72 at (1390, 914): its right edge is the panel's right edge (1730).
+- Both texts Anton 34, the same size. The panel ends at y 890, so the gap is 24 px.
+- Colors, hover look, actions and keyboard order are unchanged. Only the Settings page changed;
+  Back on the Play and Credits pages is as it was (#134 looks at those).
+
+<table>
+<tr>
+<td><img src="img/149-backreset-current.png" width="400"><br>The look before.</td>
+<td><img src="img/149-backreset-chosen.png" width="400"><br>Chosen (option 1).</td>
+<td><img src="img/149-backreset-rejected.png" width="400"><br>Rejected (option 2).</td>
+</tr>
+</table>
+
+The chosen option in Turkish, the longest texts ("VARSAYILANA DÖN" fits in 340 px):
+
+<img src="img/149-backreset-chosen-tr.png" width="400">
+
 ## Rejected alternatives
 
 - Tabs on top (option 1), one card per row (B): the owner picked the other style and layout;
   no separate reasons were given.
 - One scrolling list (option 3): see above.
+- Back and Reset inside the panel (rows at its bottom): it costs one row of space and Back
+  would look like a tab.
+- The other Back/Reset mockup (option 2, above): not chosen by the owner.
 
 ## Result
 
@@ -144,4 +173,5 @@ change in pygamine. Tests: `tests/test_settings_layout.py` (both languages, 1920
 
 - The CONTROLS tab (#129) needs more rows than fit in 700 px (eight rows fit): then scroll, or
   split it into groups.
-- The UI scale setting (#134) changes the sizes of Back and Reset, or the panel's.
+- The UI scale setting (#134) changes the sizes of Back and Reset (the Play and Credits pages
+  still use the big ones), or the panel's.
