@@ -171,6 +171,9 @@ PLANE_UPGRADE_PRICE = load_tower_config().plane_upgrade_price
 
 
 class FakeGame(GameEventsMixin):
+    def _update_frame_rate(self):  # the refresh rate is read again on opening Settings
+        pass
+
     def __init__(self, *, has_saved_game=False, money=10_000):
         self.panel_manager = FakePanelManager(
             {

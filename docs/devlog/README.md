@@ -62,6 +62,7 @@ PR. "Owner" is the project owner; "Claude" is the Claude Code session that imple
 | 2026-12-05 | [Measuring and cutting desktop frame time](2026-12-05-frame-time.md) | Performance | #188, PR #223 |
 | 2026-12-05 | [Placement hides the HUD, and spending shows feedback](2026-12-05-placement-hud-and-spend-feedback.md) | UI, feedback, settings | #138, #139, PR #222 |
 | 2026-12-06 | [Show tower ranges while placing a tower](2026-12-06-show-tower-ranges-while-placing.md) | UI, settings | #225, #226, PR #227 |
+| 2026-12-07 | [Frame rate and Show FPS settings](2026-12-07-frame-rate-and-show-fps.md) | UI, settings | #118, PR #229 |
 <!-- index:end -->
 
 ## Adding an entry

@@ -429,7 +429,7 @@ panels:
 
       display_tab:
         position: [610, 460]
-        size: [700, 420]
+        size: [700, 484]
       audio_tab:
         position: [610, 460]
         size: [700, 340]
@@ -451,7 +451,7 @@ panels:
       window_size_back_button:
         extends: btn-sm
         parent: display_tab
-        position: [0, 50]
+        position: [0, 40]
       window_size_back_button_text:
         extends: button_text
         parent: window_size_back_button
@@ -462,14 +462,14 @@ panels:
         font_size: 37
         color: white
         background_color: [0, 0, 0, 100]
-        padding: [8, 24]
+        padding: [2, 24]
         parent: display_tab
-        position: [CENTER, 42]
+        position: [CENTER, 34]
         text: "1920x1080"
       window_size_next_button:
         extends: btn-sm
         parent: display_tab
-        position: [636, 50]
+        position: [636, 40]
       window_size_next_button_text:
         extends: button_text
         parent: window_size_next_button
@@ -481,12 +481,12 @@ panels:
         font_size: 28
         color: white
         parent: display_tab
-        position: [CENTER, 100]
+        position: [CENTER, 76]
         text_key: "settings.window_mode"
       window_mode_back_button:
         extends: btn-sm
         parent: display_tab
-        position: [0, 150]
+        position: [0, 116]
       window_mode_back_button_text:
         extends: button_text
         parent: window_mode_back_button
@@ -497,17 +497,87 @@ panels:
         font_size: 37
         color: white
         background_color: [0, 0, 0, 100]
-        padding: [8, 24]
+        padding: [2, 24]
         parent: display_tab
-        position: [CENTER, 142]
+        position: [CENTER, 110]
         text: "FULLSCREEN"
       window_mode_next_button:
         extends: btn-sm
         parent: display_tab
-        position: [636, 150]
+        position: [636, 116]
       window_mode_next_button_text:
         extends: button_text
         parent: window_mode_next_button
+        text: ">"
+
+      frame_rate_label_text:
+        type: text
+        font: fira_sans
+        font_size: 28
+        color: white
+        parent: display_tab
+        position: [CENTER, 152]
+        text_key: "settings.frame_rate"
+      frame_rate_back_button:
+        extends: btn-sm
+        parent: display_tab
+        position: [0, 192]
+      frame_rate_back_button_text:
+        extends: button_text
+        parent: frame_rate_back_button
+        text: "<"
+      frame_rate_value_text:
+        type: text
+        font: fira_sans
+        font_size: 37
+        color: white
+        background_color: [0, 0, 0, 100]
+        padding: [2, 24]
+        parent: display_tab
+        position: [CENTER, 186]
+        text: "165 (SCREEN)"
+      frame_rate_next_button:
+        extends: btn-sm
+        parent: display_tab
+        position: [636, 192]
+      frame_rate_next_button_text:
+        extends: button_text
+        parent: frame_rate_next_button
+        text: ">"
+
+      show_fps_label_text:
+        type: text
+        font: fira_sans
+        font_size: 28
+        color: white
+        parent: display_tab
+        position: [CENTER, 228]
+        text_key: "settings.show_fps"
+      show_fps_back_button:
+        extends: btn-sm
+        parent: display_tab
+        position: [0, 268]
+      show_fps_back_button_text:
+        extends: button_text
+        parent: show_fps_back_button
+        text: "<"
+      show_fps_value_text:
+        type: text
+        font: fira_sans
+        font_size: 37
+        color: white
+        background_color: [0, 0, 0, 100]
+        padding: [2, 24]
+        parent: display_tab
+        position: [CENTER, 262]
+        text: "OFF"
+      show_fps_next_button:
+        extends: btn-sm
+        parent: display_tab
+        position: [636, 268]
+      show_fps_next_button_text:
+        extends: button_text
+        parent: show_fps_next_button
         text: ">"
 
       reduce_flashing_label_text:
@@ -516,12 +586,12 @@ panels:
         font_size: 28
         color: white
         parent: display_tab
-        position: [CENTER, 200]
+        position: [CENTER, 304]
         text_key: "settings.reduce_flashing"
       reduce_flashing_back_button:
         extends: btn-sm
         parent: display_tab
-        position: [0, 250]
+        position: [0, 344]
       reduce_flashing_back_button_text:
         extends: button_text
         parent: reduce_flashing_back_button
@@ -532,14 +602,14 @@ panels:
         font_size: 37
         color: white
         background_color: [0, 0, 0, 100]
-        padding: [8, 24]
+        padding: [2, 24]
         parent: display_tab
-        position: [CENTER, 242]
+        position: [CENTER, 338]
         text: "OFF"
       reduce_flashing_next_button:
         extends: btn-sm
         parent: display_tab
-        position: [636, 250]
+        position: [636, 344]
       reduce_flashing_next_button_text:
         extends: button_text
         parent: reduce_flashing_next_button
@@ -551,12 +621,12 @@ panels:
         font_size: 28
         color: white
         parent: display_tab
-        position: [CENTER, 300]
+        position: [CENTER, 380]
         text_key: "settings.version_label"
       version_label_back_button:
         extends: btn-sm
         parent: display_tab
-        position: [0, 350]
+        position: [0, 420]
       version_label_back_button_text:
         extends: button_text
         parent: version_label_back_button
@@ -567,14 +637,14 @@ panels:
         font_size: 37
         color: white
         background_color: [0, 0, 0, 100]
-        padding: [8, 24]
+        padding: [2, 24]
         parent: display_tab
-        position: [CENTER, 342]
+        position: [CENTER, 414]
         text: "ON"
       version_label_next_button:
         extends: btn-sm
         parent: display_tab
-        position: [636, 350]
+        position: [636, 420]
       version_label_next_button_text:
         extends: button_text
         parent: version_label_next_button

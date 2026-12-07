@@ -30,6 +30,7 @@ TOGGLE_SETTINGS = (
     "pause_on_focus_loss",
     "show_tower_ranges_while_placing",
     "hide_tower_panel_while_placing",
+    "show_fps",
     "reduce_flashing",
     "version_label",
 )
@@ -79,7 +80,7 @@ class SettingsTab:
         return f"{self.key}_tab"
 
 
-# DISPLAY on desktop: window size, window mode, then the toggles. In the
+# DISPLAY on desktop: window size, window mode, frame rate, then the toggles. In the
 # browser the canvas has a fixed size and there are no window modes: the size
 # row is hidden (Game._refresh_window_size_label) and the window mode row
 # becomes a single Fullscreen ON/OFF toggle (same objects, same handler).
@@ -87,7 +88,11 @@ _WINDOW_MODE_ROW = (
     SettingsRow("window_mode_back_button", "_cycle_window_mode", -1),
     SettingsRow("window_mode_next_button", "_cycle_window_mode", 1),
 )
-_DISPLAY_TOGGLES = toggle_rows("reduce_flashing", "version_label")
+_FRAME_RATE_ROW = (
+    SettingsRow("frame_rate_back_button", "_cycle_frame_rate", -1),
+    SettingsRow("frame_rate_next_button", "_cycle_frame_rate", 1),
+)
+_DISPLAY_TOGGLES = toggle_rows("show_fps", "reduce_flashing", "version_label")
 
 
 def row_objects(prefix: str) -> tuple[str, ...]:
@@ -105,10 +110,15 @@ def row_objects(prefix: str) -> tuple[str, ...]:
     )
 
 
-# The rows the browser build hides: Window size (the canvas has a fixed size)
+# The rows the browser build hides: Window size (the canvas has a fixed size),
+# Frame rate (the browser paces the frames and the engine ignores the cap there)
 # and Skip intro (the web build never shows the splash). Their web_rows below
 # leave them out of the keyboard order and the click dispatch.
-WEB_HIDDEN_ROW_OBJECTS = (*row_objects("window_size"), *row_objects("skip_intro"))
+WEB_HIDDEN_ROW_OBJECTS = (
+    *row_objects("window_size"),
+    *row_objects("frame_rate"),
+    *row_objects("skip_intro"),
+)
 _GAME_TOGGLES = toggle_rows(
     "skip_intro",
     "pause_on_focus_loss",
@@ -128,6 +138,7 @@ SETTINGS_TABS = (
             SettingsRow("window_size_back_button", "_cycle_window_size", -1),
             SettingsRow("window_size_next_button", "_cycle_window_size", 1),
             *_WINDOW_MODE_ROW,
+            *_FRAME_RATE_ROW,
             *_DISPLAY_TOGGLES,
         ),
         web_rows=(*_WINDOW_MODE_ROW, *_DISPLAY_TOGGLES),

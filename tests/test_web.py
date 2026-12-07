@@ -147,6 +147,7 @@ def test_desktop_display_tab_is_unchanged(desktop_game):
     desktop_game._open_settings("main_menu")
     p = settings(desktop_game)
     assert all(p[n].active for n in row_objects("window_size"))
+    assert all(p[n].active for n in row_objects("frame_rate"))
     assert p["window_mode_label_text"].text == "WINDOW MODE"
     names = {desktop_game.settings_tabs.name_of(b) for b in _focus(desktop_game)}
     assert "window_size_back_button" in names
@@ -161,11 +162,16 @@ def test_web_display_tab_hides_the_size_row_and_shows_a_fullscreen_toggle(web_ga
     web_game._open_settings("main_menu")
     p = settings(web_game)
     assert not any(p[n].active for n in row_objects("window_size"))
+    # The browser paces the frames: no Frame rate row; Show FPS stays.
+    assert not any(p[n].active for n in row_objects("frame_rate"))
+    assert p["show_fps_back_button"].active
     assert p["window_mode_label_text"].text == "FULLSCREEN"
     assert p["window_mode_value_text"].text == "OFF"
     assert p["reduce_flashing_back_button"].active  # the rest is unchanged
     names = {web_game.settings_tabs.name_of(b) for b in _focus(web_game)}
     assert "window_size_back_button" not in names
+    assert "frame_rate_back_button" not in names
+    assert {"show_fps_back_button", "show_fps_next_button"} <= names
     assert {"window_mode_back_button", "window_mode_next_button"} <= names
 
 

@@ -22,7 +22,8 @@ How a scenario is held steady:
   are replaced between frames too.
 
 What one "frame" here is: one `_tick()` plus one `draw()`, i.e. the game at
-its 165 FPS cap (TICKS_PER_SECOND = 165 = window fps, so one tick per frame).
+a 165 FPS frame rate (TICKS_PER_SECOND = 165, so one tick per frame; the Frame rate
+setting does not matter here, the script drives ticks and draws itself).
 Game speed x4 does NOT run more ticks: each tick advances game time by
 TICK_MS * speed and moves things speed times further, so x4 mostly means more
 shots and kills per tick. At a lower display rate f, a frame runs 165/f

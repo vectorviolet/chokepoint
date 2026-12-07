@@ -41,8 +41,9 @@ counts in CI.
 - **One frame** is one `_tick()` (simulation) plus one `draw()` (the whole frame,
   HUD included), and each is timed separately with `perf_counter`. The table
   reports the mean, p95 and max in ms over 120 frames.
-- **Fixed tick:** `TICKS_PER_SECOND = 165`, the same as the window's fps cap, so
-  at the cap one tick runs per frame. **Speed x4 does not run more ticks.** Each
+- **Fixed tick:** `TICKS_PER_SECOND = 165`, the frame cap the speeds were tuned at (the
+  default cap on a 165 Hz screen; the Frame rate setting picks another), so
+  at 165 FPS one tick runs per frame. **Speed x4 does not run more ticks.** Each
   tick advances game time by `TICK_MS * speed` and moves things `speed` times
   farther, so x4 means more shots, hits, kills and sounds per tick. At a display
   rate of f FPS, a frame runs 165/f ticks.
@@ -100,7 +101,7 @@ Times are in ms.
   enemies, and they spawn over time, so fewer than that are alive at once.
   Endless mode grows waves past wave 30. A late-game defense is assumed to have
   roughly 20 to 40 towers. The `30 x 20` rows
-  use about 11 to 20% of the simulation budget and run at the 165 FPS cap.
+  use about 11 to 20% of the simulation budget and run at 165 FPS.
 - **There are stutter spikes even at real-game sizes.** Single ticks of 5 to 17
   ms at `30 x 20`, and 18 to 43 ms at `100 x 50`, against a 6 ms frame at 165
   FPS. They come from shot sounds (hotspot 2 below), they are worst at x4, and

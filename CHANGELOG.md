@@ -24,6 +24,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - While you place a tower the round, lives, selected tower's info panel and the button panel slide out of the way (the coin counter stays); the tower panel hides too with the new Settings > GAME toggle "Hide tower panel while placing" (off by default). Everything returns after a purchase or a right-click cancel ([#222](https://github.com/vectorviolet/chokepoint/pull/222), [devlog](docs/devlog/2026-12-05-placement-hud-and-spend-feedback.md)).
 - Spending coins (buying a tower, upgrading a tower or the planes) shows a red floating "-$N" beside the coin counter and tints the counter red for a moment ([#222](https://github.com/vectorviolet/chokepoint/pull/222), [devlog](docs/devlog/2026-12-05-placement-hud-and-spend-feedback.md)).
 - Two debug tools for development: F1 shows more (FPS, frame time, frame cap, window, current panel, the object under the mouse and versions) and F2 outlines the buttons and panels of the current screen and names the one under the mouse ([#228](https://github.com/vectorviolet/chokepoint/pull/228)).
+- Settings > DISPLAY has a "Frame rate" row (30 to 240, No limit; the entry matching your screen's refresh rate is marked "(SCREEN)" and is the default, a plain frame cap, saved as "screen" so it follows your monitor; hidden in the browser, which paces the frames itself) and a "Show FPS" toggle (a small frame counter in the top-right, off by default). The game speed does not depend on either ([#229](https://github.com/vectorviolet/chokepoint/pull/229), [devlog](docs/devlog/2026-12-07-frame-rate-and-show-fps.md)).
 
 ### Changed
 
@@ -31,6 +32,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - The plane-upgrade button is grayed like the tower buy buttons whenever you can't afford the upgrade (it follows your money live; clicking or pressing U is still denied), and once bought it turns yellow, like the other buttons that are on, with its icon in full color ([#205](https://github.com/vectorviolet/chokepoint/pull/205), [devlog](docs/devlog/2026-11-04-planes-icon.md)).
 - The floating "+$N" over a kill runs on real time: it keeps rising and fading while the game is paused, and x2/x4 speed no longer hurries it ([#216](https://github.com/vectorviolet/chokepoint/pull/216), [devlog](docs/devlog/2026-11-12-money-hud-on-arrival.md)).
 - The GAME setting "Keep selection while buying" is replaced by "Show tower ranges while placing" (off by default): picking a tower to buy now always deselects the selected tower, and with the new setting on the ranges of all ground towers show as one light merged area (one edge around it, no stronger where ranges overlap, a heavy cannon's blind spot a gap only where no other tower covers it) while you place one ([#227](https://github.com/vectorviolet/chokepoint/pull/227), [devlog](docs/devlog/2026-12-06-show-tower-ranges-while-placing.md)).
+- The default frame cap is your screen's refresh rate instead of a fixed 165 ([#229](https://github.com/vectorviolet/chokepoint/pull/229), [devlog](docs/devlog/2026-12-07-frame-rate-and-show-fps.md)).
 
 ### Fixed
 

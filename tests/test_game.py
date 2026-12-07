@@ -125,7 +125,9 @@ def make_game(**overrides):
     game.toggles = {
         "pause_on_focus_loss": True,
         "hide_tower_panel_while_placing": False,
+        "show_fps": False,
     }
+    game.fps_counter = SimpleNamespace(update=Spy(), reset=Spy())
     game.tower_controller = SimpleNamespace(is_construct_mode=lambda: False)
     game.life_lost_feedback = SimpleNamespace(lives_lost=Spy(), update=Spy())
     game.tower_info = SimpleNamespace(show=Spy(), draw_hp_fill=Spy())
@@ -275,11 +277,15 @@ def test_on_canvas_resized_reflows_camera_and_panels_once_constructed():
     game = make_game(_construction_complete=True)
     game._reflow_camera = Spy()
     game._reflow_panels = Spy()
+    game._apply_frame_rate = (
+        Spy()
+    )  # the refresh rate is read again (test_frame_rate.py)
 
     game.on_canvas_resized((800, 600))
 
     assert game._reflow_camera.calls == [((800, 600),)]
     assert game._reflow_panels.calls == [((800, 600),)]
+    assert len(game._apply_frame_rate.calls) == 1
 
 
 def test_reflow_camera_updates_game_area_and_clamps_the_camera():
