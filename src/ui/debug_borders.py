@@ -14,7 +14,9 @@ Colors (the legend is in docs/devlog/2026-12-07-debug-borders.md):
     red      the area a shot uses: a missile's or shell's explosion distance,
              a bomb's splash radius, around the shot's position
     cyan     the click area: an enemy's or a plane's sprite rect grown by
-             ENEMY_CLICK_PADDING, a ground tower's tile
+             ENEMY_CLICK_PADDING, a ground tower's tile. A tile is as big as
+             the tower's platform box, so there the shared outline alternates
+             cyan and green dashes (both stay visible, on the real edge)
     white    the `position` that distances are measured to, a small cross
     magenta  the range of the tower under the mouse and of the selected one
              (a plane's is its bombs' splash radius), the heavy cannon's blind
@@ -41,6 +43,8 @@ POSITION_COLOR = (255, 255, 255)
 RANGE_COLOR = (255, 0, 255)
 HOVER_COLOR = Debug.HOVER_COLOR
 
+SHARED_EDGE_TOLERANCE = 1  # px: boxes this close count as the same
+DASH_LENGTH = 4  # px of a dash, and of the gap after it
 POSITION_ARM = 4  # screen px from the center of a position cross to its tips
 
 
@@ -145,6 +149,7 @@ def draw_world_borders(
     try:
         _draw_click_areas(surface, camera, battle)
         _draw_sprite_boxes(surface, camera, battle)
+        _mark_shared_edges(surface, camera, battle)
         _draw_shot_areas(surface, camera, battle)
         _draw_positions(surface, camera, battle)
         shown = [t for t in (hovered, selected) if isinstance(t, BaseTower)]
@@ -167,6 +172,39 @@ def _draw_sprite_boxes(surface, camera, battle) -> None:
     for entity in (*battle.towers, *battle.enemies, *battle.shots()):
         for box in (entity_box(camera, entity), *extra_boxes(camera, entity)):
             Debug.draw_rect(surface, box, SPRITE_COLOR)
+
+
+def _same_rect(a: pygame.Rect, b: pygame.Rect) -> bool:
+    return all(abs(x - y) <= SHARED_EDGE_TOLERANCE for x, y in zip(a, b))
+
+
+def _mark_shared_edges(surface, camera, battle) -> None:
+    """A ground tower's tile is as big as its platform's box (and, with the
+    barrel pointing straight, its turret's), so the green box would cover the
+    cyan one. Where they coincide, the click area's edge is drawn again as
+    dashes of the click color, so the edge shows both colors."""
+    for entity in battle.towers:
+        area = click_area(entity)
+        assert area is not None
+        click = world_to_screen_rect(camera, area)
+        boxes = (entity_box(camera, entity), *extra_boxes(camera, entity))
+        if any(_same_rect(click, box) for box in boxes):
+            _draw_dashed_rect(surface, click, CLICK_COLOR)
+
+
+def _draw_dashed_rect(surface, rect: pygame.Rect, color) -> None:
+    """The outline of `rect` (the pixels Debug.draw_rect() paints) in dashes."""
+    left, top = rect.left, rect.top
+    right, bottom = rect.right - 1, rect.bottom - 1
+    step = 2 * DASH_LENGTH
+    for start in range(0, rect.width, step):
+        end = min(start + DASH_LENGTH, rect.width) - 1
+        pygame.draw.line(surface, color, (left + start, top), (left + end, top))
+        pygame.draw.line(surface, color, (left + start, bottom), (left + end, bottom))
+    for start in range(0, rect.height, step):
+        end = min(start + DASH_LENGTH, rect.height) - 1
+        pygame.draw.line(surface, color, (left, top + start), (left, top + end))
+        pygame.draw.line(surface, color, (right, top + start), (right, top + end))
 
 
 def _draw_shot_areas(surface, camera, battle) -> None:

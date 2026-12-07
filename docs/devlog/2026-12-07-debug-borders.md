@@ -30,9 +30,13 @@ F2 in a battle (the HUD's own outlines come from the engine):
 | green | The sprite as drawn: a box per drawn surface (a turret and its platform, a tank's hull and its turret, a plane and its shadow, a missile with its flame, a shot). |
 | red | The area a shot uses. A missile (`Projectile`) and a tank's shell (`TankBullet`) explode within their `EXPLODE_DISTANCE` of the target's position: a circle of that radius around the shot. A `Bomb` damages enemies whose position is within `radius` of it: that circle around the bomb. Muzzle flashes hit at once and have no area: only the green box. |
 | white | A small cross on the `position` of every tower and enemy, the point those distances are measured to. |
-| cyan | The click area: an enemy or a plane is picked inside its sprite rect grown by `ENEMY_CLICK_PADDING`, a ground tower by its tile. |
+| cyan | The click area: an enemy or a plane is picked inside its sprite rect grown by `ENEMY_CLICK_PADDING`, a ground tower by its tile. A tile is exactly as big as the tower's platform box, so there the shared outline alternates cyan and green dashes (both stay visible, on the real edge). |
 | magenta | A tower's range (a plane's `range` is its bombs' splash radius) and the heavy cannon's blind spot as the inner circle. Only for the tower under the mouse and the selected one. |
 | yellow | The object under the mouse, the one a click would pick (plane, else enemy, else ground tower), with a label: kind, level and HP. |
+
+<img src="img/224-f2-tower-edge.png" width="640">
+
+A ground tower up close (zoom 1, enlarged 10 times): the tile and the platform box coincide, so their edge alternates cyan and green; the larger green box is the rotated turret.
 
 <img src="img/224-f2-hovered-cannon.png" width="640">
 
@@ -58,6 +62,8 @@ The old Play button entry is gone from the block at the top left; the mouse and 
   shadow and a tank's turret got small accessors for the same reason (the way each is placed was
   inside `draw()`). Sprite boxes are worked out the way `Camera.draw()` blits; a test draws each kind
   alone and compares the box with the drawn pixels at zoom 1, 0.5 and 2, and after the camera moved.
+- **Hover follows the click order, buttons included.** Over the selected tower's sell or upgrade button nothing is highlighted, because a click there sells or upgrades.
+- **Shared edges alternate colors.** The first version drew the tile first and the platform box over it, hiding the cyan. Drawing the tile on top would hide the green instead, and moving it off the real edge would misstate the click area, so where the two coincide the edge is dashed in both colors.
 - **The borders are drawn with the battle, not in the engine's hook.** The hook runs after the HUD
   and the popups, so the outlines would cover both. Drawn at the end of the battle layer (inside the
   game area's clip) they sit under the HUD like the sprites do, and nothing is drawn under a popup.

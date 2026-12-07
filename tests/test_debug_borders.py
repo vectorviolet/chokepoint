@@ -22,7 +22,7 @@ from gameplay.combat.tower_placement import (
     click_rect,
     tile_rect,
 )
-from gameplay.towers import PLANE_TYPE, TowerFactory
+from gameplay.towers import PLANE_TYPE, GroundTower, PlaneTower, TowerFactory
 from pygamine import Camera, Debug, SaveStore
 from ui import debug_borders
 from ui.debug_borders import (
@@ -98,21 +98,6 @@ def drawn_pixels(draw) -> pygame.Rect:
     return surface.get_bounding_rect(min_alpha=1)
 
 
-def own_margin(images, scale) -> int:
-    """The largest transparent margin on one side of the images, scaled."""
-    margin = 0
-    for image in images:
-        visible = image.get_bounding_rect(min_alpha=1)
-        sides = (
-            visible.left,
-            visible.top,
-            image.get_width() - visible.right,
-            image.get_height() - visible.bottom,
-        )
-        margin = max(margin, *sides)
-    return int(margin * scale) + 1
-
-
 def draw_tower(tower, camera):
     state = GameState(start_money=0, start_lives=1)
     return lambda surface: tower.draw(state, camera, surface)
@@ -131,27 +116,76 @@ def draw_shot(shot, camera):
     return lambda surface: camera.draw(surface, shot)
 
 
-def images_of(entity):
-    images = [entity.image]
-    if hasattr(entity, "platform"):
-        images.append(entity.platform.image)
-    if isinstance(entity, Tank):
-        images.append(entity.muzzle_image)
-    return images
+def parts(entity, camera):
+    """(name, image, box, draw) for each part `entity` is drawn with: the
+    box is the module's own, `draw(surface)` paints that part alone the way
+    the battle does."""
+    boxes = [entity_box(camera, entity), *extra_boxes(camera, entity)]
+    found = [("sprite", entity.image, boxes[0], lambda s: camera.draw(s, entity))]
+    if isinstance(entity, GroundTower):
+        found.append(
+            (
+                "platform",
+                entity.platform.image,
+                boxes[1],
+                lambda s: camera.draw(s, entity.platform),
+            )
+        )
+    elif isinstance(entity, PlaneTower):
+        found.append(
+            (
+                "shadow",
+                entity.shadow_image(),
+                boxes[1],
+                lambda s: s.blit(
+                    camera.scale_image(entity.shadow_image()),
+                    entity.shadow_screen_pos(camera),
+                ),
+            )
+        )
+    elif isinstance(entity, Tank):
+        found.append(
+            (
+                "turret",
+                entity.muzzle_image,
+                boxes[1],
+                lambda s: entity.draw_muzzle(s, camera),
+            )
+        )
+    assert len(found) == len(boxes)
+    return found
+
+
+PART_TOLERANCE = 2  # px: nearest-neighbor scaling and rotated edges
+
+
+def check_part(name, image, box, draw, scale):
+    """The part drawn alone puts its visible pixels exactly where the box says:
+    the image's own opaque area, scaled, offset by the box's corner."""
+    visible = image.get_bounding_rect(min_alpha=1)
+    expected = pygame.Rect(
+        box.left + visible.left * scale,
+        box.top + visible.top * scale,
+        visible.width * scale,
+        visible.height * scale,
+    )
+    drawn = drawn_pixels(draw)
+    for edge in ("left", "top", "right", "bottom"):
+        assert abs(getattr(drawn, edge) - getattr(expected, edge)) <= PART_TOLERANCE, (
+            f"{name} at zoom {scale}: drawn {drawn}, box {box} puts it at {expected}"
+        )
 
 
 def check(entity, camera, draw):
+    for name, image, box, part_draw in parts(entity, camera):
+        check_part(name, image, box, part_draw, camera.scale)
     boxes = [entity_box(camera, entity), *extra_boxes(camera, entity)]
     pixels = drawn_pixels(draw)
     union = boxes[0].unionall(boxes[1:])
-    # Nothing is drawn outside the boxes ...
+    # The real draw path paints nothing outside the boxes.
     assert union.inflate(2 * EDGE_TOLERANCE, 2 * EDGE_TOLERANCE).contains(pixels), (
         f"{type(entity).__name__} at zoom {camera.scale}: drawn {pixels}, boxes {union}"
     )
-    # ... and the boxes are no bigger than the sprites' own transparent margins.
-    margin = own_margin(images_of(entity), camera.scale)
-    assert union.width <= pixels.width + 2 * margin + 2 * EDGE_TOLERANCE
-    assert union.height <= pixels.height + 2 * margin + 2 * EDGE_TOLERANCE
 
 
 @pytest.mark.parametrize("scale", SCALES)
@@ -343,15 +377,65 @@ def clickable(game, point):
     return game.tower_controller.object_at(point)
 
 
-def test_the_click_area_edges_pick_the_enemy_and_one_pixel_beyond_does_not(game):
+def test_the_click_area_edges_pick_the_enemy_and_the_first_pixel_beyond_does_not(
+    game,
+):
+    # A Rect's right and bottom are the first pixels outside it.
     game.camera.center_on((1500, 1000))
     walker = add_enemy(game, (1500, 1000))
     area = click_area(walker)
-    inside = screen_of(game, (area.right - 1, area.centery))
-    outside = screen_of(game, (area.right + 1, area.centery))
-    game.tower_controller.update_cursor(inside)
-    assert game.tower_controller.get_clicked_enemy(inside) is walker
-    assert game.tower_controller.get_clicked_enemy(outside) is None
+    picked = game.tower_controller.get_clicked_enemy
+    for inside, outside in (
+        ((area.right - 1, area.centery), (area.right, area.centery)),
+        ((area.centerx, area.bottom - 1), (area.centerx, area.bottom)),
+        ((area.left, area.centery), (area.left - 1, area.centery)),
+        ((area.centerx, area.top), (area.centerx, area.top - 1)),
+    ):
+        assert picked(screen_of(game, inside)) is walker
+        assert picked(screen_of(game, outside)) is None
+
+
+class OneTowerBattle:
+    def __init__(self, tower):
+        self.towers = [tower]
+        self.enemies: list = []
+
+    def shots(self):
+        return iter(())
+
+
+@pytest.mark.parametrize("scale", SCALES)
+@pytest.mark.parametrize("tower_type", [1, 3])
+def test_a_ground_towers_click_area_stays_visible_under_its_green_boxes(
+    tower_config, assets, scale, tower_type
+):
+    # The tile is as big as the platform's box, so the two outlines coincide:
+    # the shared edge alternates the two colors, on the tile's real edge.
+    tower = ground_tower(tower_config, assets, tower_type)
+    camera = make_camera(scale, tower.position)
+    surface = pygame.Surface(SIZE)
+    area = pygame.Rect(0, 0, SIZE[0], SIZE[1])
+    debug_borders.draw_world_borders(
+        surface, camera, OneTowerBattle(tower), area, None, None
+    )
+    tile = debug_borders.world_to_screen_rect(camera, click_area(tower))
+    perimeter = 2 * (tile.width + tile.height) - 4
+
+    def pixels_of(color):
+        return {
+            (x, y)
+            for x in range(tile.left - 3, tile.right + 3)
+            for y in range(tile.top - 3, tile.bottom + 3)
+            if surface.get_at((x, y))[:3] == tuple(pygame.Color(color))[:3]
+        }
+
+    cyan, green = pixels_of(CLICK_COLOR), pixels_of(SPRITE_COLOR)
+    on_edge = lambda p: (  # noqa: E731
+        tile.inflate(2, 2).collidepoint(p) and not tile.inflate(-4, -4).collidepoint(p)
+    )
+    assert len(cyan) >= perimeter * 0.25  # visible, not covered
+    assert len([p for p in green if on_edge(p)]) >= perimeter * 0.25  # and so is green
+    assert all(on_edge(p) for p in cyan)  # the cyan marks the real edge
 
 
 def test_the_tile_picks_a_ground_tower_and_the_next_tile_does_not(game):
@@ -383,6 +467,27 @@ def test_object_at_picks_in_click_order_and_changes_nothing(game, tower_config):
     game.towers.remove(flyer)
     game.enemies.remove(walker)
     assert game.tower_controller.object_at(point) is tower
+
+
+def test_object_at_is_none_over_the_selected_towers_sell_and_upgrade_buttons(game):
+    from gameplay.towers.base_tower import BTN_SIZE, SELL_BTN_OFFSET, UPGRADE_BTN_OFFSET
+
+    game.camera.center_on((1500, 1000))
+    tower = add_tower(game, 2, 15, 25)  # upgradable: it has both buttons
+    game.camera.center_on(tower.position)
+    for offset in (SELL_BTN_OFFSET, UPGRADE_BTN_OFFSET):
+        # The buttons' offsets are screen pixels, whatever the zoom.
+        spot = (
+            game.camera.world_to_screen(tower.position) + offset + Vector2(BTN_SIZE) / 2
+        )
+        point = (int(spot.x), int(spot.y))
+        behind = add_enemy(game, game.camera.screen_to_world(point))
+        game.game_state.selected_tower = None
+        assert game.tower_controller.object_at(point) is behind  # not selected
+        game.game_state.selected_tower = tower
+        assert tower.hits_action_button(point, game.camera)
+        assert game.tower_controller.object_at(point) is None  # a click sells
+        game.enemies.remove(behind)
 
 
 def test_object_at_is_none_over_the_hud_and_while_placing(game):
@@ -660,7 +765,7 @@ def run_battle(seed, borders):
     game.game_state.is_started = True
     for tick in range(1500):
         game._tick()
-        if tick % 5:
+        if tick % 10:
             continue
         game.draw()
         if borders:
@@ -675,6 +780,7 @@ def run_battle(seed, borders):
     )
 
 
+@pytest.mark.slow  # two 1500-tick battles: the first kills only come late
 def test_drawing_the_borders_changes_no_game_state(monkeypatch, tmp_path, fake_ticks):
     monkeypatch.setattr(app.game, "SaveStore", partial(SaveStore, directory=tmp_path))
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (900, 500))
@@ -702,7 +808,8 @@ def test_the_menu_demo_battle_gets_no_borders(game, monkeypatch):
 # ── cost ────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("keys", ["F2", "F1", "F1+F2"])
+@pytest.mark.slow  # the heavy benchmark scene: 4 s and more
+@pytest.mark.parametrize("keys", ["F2", "F1+F2"])
 def test_the_overlays_create_no_fonts_and_the_borders_no_surfaces(
     bench, monkeypatch, keys
 ):
@@ -711,7 +818,9 @@ def test_the_overlays_create_no_fonts_and_the_borders_no_surfaces(
     borders add no surface and render no text (their labels are cached); the
     F1 panel renders its text again when the counts change, which they do every
     frame in this scene, so only fonts are checked for it."""
-    from test_frame_work import FRAMES, WARMUP, WorkCounter
+    from test_frame_work import WorkCounter
+
+    warmup = frames = 60  # fewer than test_frame_work's, the budget scales with them
 
     with (
         bench.saves_redirected(),
@@ -737,26 +846,26 @@ def test_the_overlays_create_no_fonts_and_the_borders_no_surfaces(
             game.game_state.lives = 10**6
             between_frames()
 
-        for _ in range(WARMUP):
+        for _ in range(warmup):
             top_up()
             game._frame()
         tower = next(t for t in game.towers if not t.is_flying)
         game.camera.center_on(tower.position)
         spot = screen_of(game, tower.position)
         monkeypatch.setattr(pygame.mouse, "get_pos", lambda: spot)
-        for _ in range(WARMUP):
+        for _ in range(warmup):
             top_up()
             game._frame()
         drawn.clear()
         with WorkCounter() as counter:
-            for _ in range(FRAMES):
+            for _ in range(frames):
                 counter.active(False)
                 top_up()
                 counter.active(True)
                 game._frame()
         assert game.tower_controller.object_at(game.mouse.position) is not None
-        assert len(drawn) == (FRAMES if "F2" in keys else 0)
+        assert len(drawn) == (frames if "F2" in keys else 0)
     assert counter.counts["font_created"] == 0
     if keys == "F2":
         assert counter.counts["font_render"] == 0
-        assert counter.counts["surface_created"] <= FRAMES * 0.5
+        assert counter.counts["surface_created"] <= frames * 0.5

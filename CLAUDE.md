@@ -228,11 +228,12 @@ engine's `draw_debug_borders()` hook, which runs after them; the menu demo has n
 the sprite as drawn (`Camera.draw()`'s box; a turret's platform, a tank's turret and a plane's shadow
 get their own), red = the area a shot uses (a missile's or shell's `EXPLODE_DISTANCE`, a bomb's
 `radius`), cyan = the click area (`click_rect()` and `tile_rect()` in `tower_placement.py`, which the
-clicks use), white cross = the `position` that distances use, magenta = the range (a plane's is its
+clicks use; a ground tower's tile coincides with its platform's green box, so there the shared edge
+alternates cyan and green dashes), white cross = the `position` that distances use, magenta = the range (a plane's is its
 splash radius) and a cannon's blind spot, only for the hovered and the selected tower, yellow = the
-object under the mouse (`TowerPlacementController.object_at()`, the click order) with a label. The
+object under the mouse (`TowerPlacementController.object_at()`, the click order; none over the HUD or the selected tower's sell/upgrade buttons) with a label. The
 numbers must come from the game's own constants and methods, not copies; `tests/test_debug_borders.py`
-compares each box with the drawn pixels. Nothing runs with both keys off.
+draws each part (sprite, platform, turret, shadow) alone and compares its box with its own pixels. Nothing runs with both keys off.
 
 ### Projectiles / IGameContext
 

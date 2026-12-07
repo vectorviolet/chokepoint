@@ -182,14 +182,22 @@ class TowerPlacementController:
     def object_at(self, mouse_pos: tuple) -> BaseTower | Enemy | None:
         """What a click on the map at `mouse_pos` (screen) would pick, in
         _handle_selection()'s order: a plane, else an enemy, else a ground
-        tower; None over the HUD, outside the map and while a tower is being
-        placed (the click places it instead). Changes nothing."""
+        tower; None over the HUD, over the selected tower's sell or upgrade
+        button (a click there acts on that tower), outside the map and while a
+        tower is being placed (the click places it instead). Changes nothing."""
         if (
             self.is_construct_mode()
             or not self._game_area.collidepoint(mouse_pos)
             or self.is_over_ui(mouse_pos)
         ):
             return None
+        selected = self._game_state.selected_tower
+        if (
+            selected is not None
+            and selected in self._towers
+            and selected.hits_action_button(mouse_pos, self._camera)
+        ):
+            return None  # a click sells or upgrades the selected tower instead
         plane = self.get_clicked_plane(mouse_pos)
         if plane is not None:
             return plane
