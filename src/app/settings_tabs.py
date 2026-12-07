@@ -1,21 +1,27 @@
 """The Settings screen's tabs (DISPLAY, AUDIO, GAME, CONTROLS).
 
 Each tab is a button (`tab_<key>_button`) plus a group object (`<key>_tab`)
-in config/panels.yaml; the rows of a tab are objects whose `parent:` is that
-group, so showing or hiding the group shows or hides the rows (a hidden
-object takes no events and isn't drawn). Layout lives in panels.yaml only.
+in config/panels.yaml; a tab's rows are row objects (`<name>_row`, one line of
+the page, the setting's name, value and buttons as its children) whose
+`parent:` is that group, so showing or hiding the group shows or hides the
+rows (a hidden object takes no events and isn't drawn). Layout lives in
+panels.yaml; this module only says which rows each tab has, in order, which the
+browser build hides, and lights the tab and row the mouse or keyboard is on.
 
 To fill a tab that has no rows yet (CONTROLS): copy a row in
-panels.yaml with `parent: <key>_tab`, list the row's `<` / `>` buttons in
-that tab's `rows` below (each with the Game method that handles it), and set
-`shown=True`. Its tab button then appears and the tab opens like the others.
+panels.yaml into the tab's group (`parent: <key>_tab`, its own y), list its
+name in that tab's `row_names` and its `<` / `>` buttons in `rows` below (each
+with the Game method that handles it), and set `shown=True`. Its tab button
+then appears and the tab opens like the others.
 """
 
 from dataclasses import dataclass
 
 import pygame
 
+from app.volume_settings import VOLUME_SETTINGS
 from pygamine import web
+from ui.settings_backdrop import HOT, IDLE, OPEN, TAB_TEXT_COLORS
 
 DEFAULT_TAB = "display"
 
@@ -44,6 +50,11 @@ class SettingsRow:
     handler: str  # name of the Game method called as handler(arg)
     arg: int | str  # the step of a `<` (-1) or `>` (1) button, or a toggle's key
 
+    @property
+    def name(self) -> str:
+        """The row it is in: `window_size` for `window_size_back_button`."""
+        return self.button.rsplit("_", 2)[0]
+
 
 def toggle_rows(*keys: str) -> tuple[SettingsRow, ...]:
     """The `<` and `>` buttons of each toggle in `keys`, top to bottom."""
@@ -59,17 +70,25 @@ def toggle_rows(*keys: str) -> tuple[SettingsRow, ...]:
 class SettingsTab:
     key: str
     shown: bool  # False: no rows yet, so the tab button stays hidden
+    # The tab's rows by name (`<name>_row` in panels.yaml), top to bottom: the
+    # sliders' rows too, which have no buttons.
+    row_names: tuple[str, ...] = ()
     # The tab's buttons, top to bottom (the sliders are mouse-only).
     rows: tuple[SettingsRow, ...] = ()
-    # The rows shown in the browser build instead (None: the same as `rows`).
-    web_rows: tuple[SettingsRow, ...] | None = None
+
+    @property
+    def visible_row_names(self) -> tuple[str, ...]:
+        """The rows this platform shows (the browser hides `WEB_HIDDEN_ROWS`)."""
+        if not web.is_web():
+            return self.row_names
+        return tuple(name for name in self.row_names if name not in WEB_HIDDEN_ROWS)
 
     @property
     def visible_rows(self) -> tuple[SettingsRow, ...]:
-        """The rows this platform shows, which the keyboard focus visits."""
-        if web.is_web() and self.web_rows is not None:
-            return self.web_rows
-        return self.rows
+        """The buttons this platform shows, which the keyboard focus visits."""
+        if not web.is_web():
+            return self.rows
+        return tuple(row for row in self.rows if row.name not in WEB_HIDDEN_ROWS)
 
     @property
     def button(self) -> str:
@@ -79,6 +98,12 @@ class SettingsTab:
     def group(self) -> str:
         return f"{self.key}_tab"
 
+
+# The rows the browser build hides: Window size (the canvas has a fixed size),
+# Frame rate (the browser paces the frames and the engine ignores the cap there)
+# and Skip intro (the web build never shows the splash). Their buttons leave the
+# keyboard order and the click dispatch, and the rows below close up.
+WEB_HIDDEN_ROWS = ("window_size", "frame_rate", "skip_intro")
 
 # DISPLAY on desktop: window size, window mode, frame rate, then the toggles. In the
 # browser the canvas has a fixed size and there are no window modes: the size
@@ -95,60 +120,39 @@ _FRAME_RATE_ROW = (
 _DISPLAY_TOGGLES = toggle_rows("show_fps", "reduce_flashing", "version_label")
 
 
-def row_objects(prefix: str) -> tuple[str, ...]:
-    """The panel objects of one `< value >` row named `prefix` in panels.yaml."""
-    return tuple(
-        f"{prefix}_{part}"
-        for part in (
-            "label_text",
-            "back_button",
-            "back_button_text",
-            "value_text",
-            "next_button",
-            "next_button_text",
-        )
+def row_objects(name: str) -> tuple[str, ...]:
+    """The panel objects of the `< value >` row `name` in panels.yaml."""
+    return (
+        f"{name}_row",
+        *(
+            f"{name}_{part}"
+            for part in (
+                "label_text",
+                "back_button",
+                "back_button_text",
+                "value_text",
+                "next_button",
+                "next_button_text",
+            )
+        ),
     )
 
 
-# DISPLAY's `< value >` rows, top to bottom (their objects in panels.yaml), and
-# the ones the browser build hides: Window size (the canvas has a fixed size) and
-# Frame rate (the browser paces the frames and the engine ignores the cap there).
-DISPLAY_ROWS = (
-    "window_size",
-    "window_mode",
-    "frame_rate",
-    "show_fps",
-    "reduce_flashing",
-    "version_label",
-)
-WEB_HIDDEN_DISPLAY_ROWS = ("window_size", "frame_rate")
-# Every object the browser build hides: those rows, and Skip intro (the web build
-# never shows the splash). Their web_rows below leave them out of the keyboard
-# order and the click dispatch.
-WEB_HIDDEN_ROW_OBJECTS = (
-    *(name for row in WEB_HIDDEN_DISPLAY_ROWS for name in row_objects(row)),
-    *row_objects("skip_intro"),
-)
-
-
-def close_hidden_display_rows(objects: dict) -> None:
-    """Moves the DISPLAY rows below a row the browser hides up by one row pitch
-    each, so the visible rows close up (`objects`: the settings panel's object
-    definitions from panels.yaml, before they are built). The pitch is the
-    distance between the first two rows' labels."""
-    pitch = (
-        objects[f"{DISPLAY_ROWS[1]}_label_text"]["position"][1]
-        - objects[f"{DISPLAY_ROWS[0]}_label_text"]["position"][1]
-    )
-    hidden_above = 0
-    for row in DISPLAY_ROWS:
-        if row in WEB_HIDDEN_DISPLAY_ROWS:
-            hidden_above += 1
-            continue
-        for name in row_objects(row):
-            position = objects[name]["position"]
-            if isinstance(position[1], int):  # the buttons' texts are centered
-                position[1] -= hidden_above * pitch
+def close_hidden_rows(objects: dict) -> None:
+    """Moves the rows below a row the browser hides up, in every tab, so the
+    visible rows close up (`objects`: the settings panel's object definitions
+    from panels.yaml, before they are built). Each hidden row's own pitch (the
+    distance to the row below it) is taken out. A row's children move with it."""
+    for tab in SETTINGS_TABS:
+        rows = [objects[f"{name}_row"]["position"] for name in tab.row_names]
+        ys = [position[1] for position in rows]
+        taken_out = 0
+        for index, name in enumerate(tab.row_names):
+            if name in WEB_HIDDEN_ROWS:
+                if index + 1 < len(ys):
+                    taken_out += ys[index + 1] - ys[index]
+            else:
+                rows[index][1] = ys[index] - taken_out
 
 
 _GAME_TOGGLES = toggle_rows(
@@ -166,6 +170,14 @@ SETTINGS_TABS = (
     SettingsTab(
         "display",
         shown=True,
+        row_names=(
+            "window_size",
+            "window_mode",
+            "frame_rate",
+            "show_fps",
+            "reduce_flashing",
+            "version_label",
+        ),
         rows=(
             SettingsRow("window_size_back_button", "_cycle_window_size", -1),
             SettingsRow("window_size_next_button", "_cycle_window_size", 1),
@@ -173,14 +185,23 @@ SETTINGS_TABS = (
             *_FRAME_RATE_ROW,
             *_DISPLAY_TOGGLES,
         ),
-        web_rows=(*_WINDOW_MODE_ROW, *_DISPLAY_TOGGLES),
     ),
-    SettingsTab("audio", shown=True),
+    SettingsTab(
+        "audio",
+        shown=True,
+        row_names=tuple(volume.key for volume in VOLUME_SETTINGS),
+    ),
     SettingsTab(
         "game",
         shown=True,
+        row_names=(
+            "skip_intro",
+            "pause_on_focus_loss",
+            "show_tower_ranges_while_placing",
+            "hide_tower_panel_while_placing",
+            "language",
+        ),
         rows=(*_GAME_TOGGLES, *_LANGUAGE_ROW),
-        web_rows=(*_GAME_TOGGLES[2:], *_LANGUAGE_ROW),
     ),
     SettingsTab("controls", shown=False),
 )
@@ -196,7 +217,15 @@ class SettingsTabs:
 
     def __init__(self, panel, active: str) -> None:
         self.panel = panel
+        self.backdrop = panel["settings_backdrop"]
         self.active = active
+        # Whether the mouse or the keyboard moved last: the one that did lights
+        # the row and tab (never both, so one row is lit at a time).
+        self.mouse_mode = False
+        self._mouse_position: tuple[float, float] | None = None
+        # The row whose slider a held mouse press began on: it stays the lit
+        # row until the button is released, wherever the pointer goes.
+        self._dragged_row: str | None = None
         self.select(active)
 
     def tab(self, key: str) -> SettingsTab:
@@ -207,6 +236,7 @@ class SettingsTabs:
         button and hides the buttons of tabs that aren't shown yet."""
         assert self.tab(key).shown, f"settings tab {key!r} is hidden"
         self.active = key
+        self._dragged_row = None
         for tab in SETTINGS_TABS:
             is_open = tab.key == key
             self.panel[tab.group].active = is_open
@@ -216,6 +246,7 @@ class SettingsTabs:
             if not is_open:
                 for row in tab.visible_rows:
                     self._clear_hover(self.panel[row.button])
+        self.refresh()
 
     @staticmethod
     def _clear_hover(button) -> None:
@@ -224,6 +255,98 @@ class SettingsTabs:
         button.handle_event(
             pygame.event.Event(pygame.MOUSEMOTION, pos=_OFFSCREEN), _OFFSCREEN
         )
+
+    def note_press(self, event, mouse_position: tuple[float, float]) -> None:
+        """Tracks a held press on a slider (`mouse_position` is where the mouse
+        is): while it lasts that slider's row stays the lit one."""
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            self._dragged_row = None
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            self._dragged_row = next(
+                (
+                    name
+                    for name in self.tab(self.active).visible_row_names
+                    if f"{name}_slider" in self.panel
+                    and self.panel[f"{name}_slider"].is_mouse_over(mouse_position)
+                ),
+                None,
+            )
+
+    def note_input(self, event) -> None:
+        """Tells which device moved last (any mouse event or any key), on any
+        page: opening Settings with the keyboard must not light a row because
+        the mouse was last used on an earlier visit."""
+        if event.type in (
+            pygame.MOUSEMOTION,
+            pygame.MOUSEBUTTONDOWN,
+            pygame.MOUSEBUTTONUP,
+        ):
+            self.mouse_mode = True
+        elif event.type in (pygame.KEYDOWN, pygame.KEYUP):
+            self.mouse_mode = False
+
+    def refresh(self, mouse_position: tuple[float, float] | None = None) -> None:
+        """Updates what the backdrop draws and the tab texts' colors: the open tab,
+        the row under the mouse or holding the keyboard focus (the mouse's, when
+        it moved last and is over a row or tab; else the focus's: one at a time),
+        and the tab under the mouse or focused. Called every frame while
+        Settings is open, and when a tab opens."""
+        if mouse_position is not None:
+            self._mouse_position = mouse_position
+        tab = self.tab(self.active)
+        row_names = tab.visible_row_names
+        rows = [self.panel[f"{name}_row"].rect for name in row_names]
+        shown = [t for t in SETTINGS_TABS if t.shown]
+        hot_tab: str | None = None
+        hot_row: int | None = None
+        mouse = self._mouse_position
+        if self._dragged_row in row_names:
+            hot_row = row_names.index(self._dragged_row)
+        elif self.mouse_mode and mouse is not None:
+            hot_tab = next(
+                (t.key for t in shown if self.panel[t.button].is_mouse_over(mouse)),
+                None,
+            )
+            hot_row = next(
+                (i for i, rect in enumerate(rows) if rect.collidepoint(mouse)), None
+            )
+            self._release_focus_from_other_rows(tab, row_names, hot_row)
+        if hot_tab is None and hot_row is None:
+            focused = next((b for b in self.focus_order() if b.focused), None)
+            if focused is not None:
+                name = self.name_of(focused)
+                hot_tab = next((t.key for t in shown if t.button == name), None)
+                row = next((r for r in tab.visible_rows if r.button == name), None)
+                if row is not None:
+                    hot_row = row_names.index(row.name)
+        looks = []
+        for t in shown:
+            look = OPEN if t.key == self.active else HOT if t.key == hot_tab else IDLE
+            self.panel[f"{t.button}_text"].set_color(TAB_TEXT_COLORS[look])
+            looks.append((self.panel[t.button].rect, look))
+        self.backdrop.show(looks, rows, hot_row)
+
+    def _release_focus_from_other_rows(
+        self, tab: SettingsTab, row_names: tuple[str, ...], hot_row: int | None
+    ) -> None:
+        """Only one row ever looks selected, and Enter never changes a row other
+        than the lit one: when the mouse is over a row but not over one of its
+        buttons (its name, its value, a slider) and the keyboard focus is on a
+        button of a different row, the focus moves to the open tab's button
+        (which looks as it did, and Enter there only reopens the tab)."""
+        mouse = self._mouse_position
+        if hot_row is None or mouse is None:
+            return
+        lit = row_names[hot_row]
+        row_buttons = {r.button for r in tab.visible_rows}
+        own = {r.button for r in tab.visible_rows if r.name == lit}
+        if any(self.panel[name].is_mouse_over(mouse) for name in own):
+            return  # the focus follows the mouse onto its own buttons
+        focused = next((b for b in self.focus_order() if b.focused), None)
+        if focused is None or self.name_of(focused) not in row_buttons - own:
+            return
+        focused.focused = False
+        self.panel[tab.button].focused = True
 
     def focus_order(self) -> list:
         """Buttons the keyboard cycles: the shown tab buttons, the open tab's

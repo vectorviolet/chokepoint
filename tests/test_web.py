@@ -613,9 +613,18 @@ def test_desktop_never_asks_the_page(desktop_game, monkeypatch):
     assert not desktop_game.pause_panel.is_open
 
 
-def _label_tops(game, rows) -> list[int]:
+def _evenly(tops, count) -> bool:
+    """Whether `tops` are `count` evenly spaced rows from 0, give or take the
+    pixel the scaling rounds."""
+    pitch = tops[-1] / (count - 1)
+    return len(tops) == count and all(
+        abs(top - k * pitch) <= 1 for k, top in enumerate(tops)
+    )
+
+
+def _row_tops(game, rows, tab="display") -> list[int]:
     p = settings(game)
-    return [p[f"{row}_label_text"].rect.top - p["display_tab"].rect.top for row in rows]
+    return [p[f"{row}_row"].rect.top - p[f"{tab}_tab"].rect.top for row in rows]
 
 
 def test_the_web_display_rows_close_up_over_the_hidden_ones(web_game):
@@ -623,18 +632,49 @@ def test_the_web_display_rows_close_up_over_the_hidden_ones(web_game):
     the tab and keep the desktop's pitch, with no gap where a hidden one was."""
     web_game._open_settings("main_menu")
     visible = ("window_mode", "show_fps", "reduce_flashing", "version_label")
-    pitch = _label_tops(web_game, ("frame_rate",))[0] // 2  # the hidden rows stay put
-    tops = _label_tops(web_game, visible)
-    assert tops == [k * pitch for k in range(4)]
+    pitch = _row_tops(web_game, ("frame_rate",))[0] / 2  # the hidden rows stay put
+    tops = _row_tops(web_game, visible)
+    assert _evenly(tops, 4) and tops[0] == 0
+    assert abs(tops[1] - pitch) <= 1
     # still so after a language switch and a canvas resize rebuild the objects
     web_game.set_language("tr")
-    assert _label_tops(web_game, visible) == tops
+    assert _row_tops(web_game, visible) == tops
     web_game.window = pygame.Surface((1280, 720))
     web_game.set_size((1280, 720))
     web_game.on_canvas_resized((1280, 720))
-    scaled = _label_tops(web_game, visible)
+    scaled = _row_tops(web_game, visible)
     assert scaled == sorted(scaled) and scaled[0] == 0
     assert len({b - a for a, b in zip(scaled, scaled[1:])}) <= 2  # rounding only
+
+
+def test_the_web_game_rows_close_up_over_skip_intro(web_game):
+    """Skip intro is hidden (the web has no splash): the GAME rows left start at
+    the top of the tab, with no empty slot where it was."""
+    web_game._open_settings("main_menu")
+    web_game._show_settings_tab("game")
+    visible = (
+        "pause_on_focus_loss",
+        "show_tower_ranges_while_placing",
+        "hide_tower_panel_while_placing",
+        "language",
+    )
+    tops = _row_tops(web_game, visible, "game")
+    assert tops[0] == 0
+    assert _evenly(tops, 4) and tops[1] > 0
+
+
+def test_the_desktop_game_rows_keep_their_places(desktop_game):
+    desktop_game._open_settings("main_menu")
+    desktop_game._show_settings_tab("game")
+    rows = (
+        "skip_intro",
+        "pause_on_focus_loss",
+        "show_tower_ranges_while_placing",
+        "hide_tower_panel_while_placing",
+        "language",
+    )
+    tops = _row_tops(desktop_game, rows, "game")
+    assert _evenly(tops, 5) and tops[0] == 0
 
 
 def test_the_desktop_display_rows_keep_their_places(desktop_game):
@@ -647,5 +687,5 @@ def test_the_desktop_display_rows_keep_their_places(desktop_game):
         "reduce_flashing",
         "version_label",
     )
-    tops = _label_tops(desktop_game, rows)
-    assert tops == [k * tops[1] for k in range(6)]
+    tops = _row_tops(desktop_game, rows)
+    assert _evenly(tops, 6) and tops[0] == 0
