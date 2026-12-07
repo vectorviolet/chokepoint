@@ -110,15 +110,47 @@ def row_objects(prefix: str) -> tuple[str, ...]:
     )
 
 
-# The rows the browser build hides: Window size (the canvas has a fixed size),
-# Frame rate (the browser paces the frames and the engine ignores the cap there)
-# and Skip intro (the web build never shows the splash). Their web_rows below
-# leave them out of the keyboard order and the click dispatch.
+# DISPLAY's `< value >` rows, top to bottom (their objects in panels.yaml), and
+# the ones the browser build hides: Window size (the canvas has a fixed size) and
+# Frame rate (the browser paces the frames and the engine ignores the cap there).
+DISPLAY_ROWS = (
+    "window_size",
+    "window_mode",
+    "frame_rate",
+    "show_fps",
+    "reduce_flashing",
+    "version_label",
+)
+WEB_HIDDEN_DISPLAY_ROWS = ("window_size", "frame_rate")
+# Every object the browser build hides: those rows, and Skip intro (the web build
+# never shows the splash). Their web_rows below leave them out of the keyboard
+# order and the click dispatch.
 WEB_HIDDEN_ROW_OBJECTS = (
-    *row_objects("window_size"),
-    *row_objects("frame_rate"),
+    *(name for row in WEB_HIDDEN_DISPLAY_ROWS for name in row_objects(row)),
     *row_objects("skip_intro"),
 )
+
+
+def close_hidden_display_rows(objects: dict) -> None:
+    """Moves the DISPLAY rows below a row the browser hides up by one row pitch
+    each, so the visible rows close up (`objects`: the settings panel's object
+    definitions from panels.yaml, before they are built). The pitch is the
+    distance between the first two rows' labels."""
+    pitch = (
+        objects[f"{DISPLAY_ROWS[1]}_label_text"]["position"][1]
+        - objects[f"{DISPLAY_ROWS[0]}_label_text"]["position"][1]
+    )
+    hidden_above = 0
+    for row in DISPLAY_ROWS:
+        if row in WEB_HIDDEN_DISPLAY_ROWS:
+            hidden_above += 1
+            continue
+        for name in row_objects(row):
+            position = objects[name]["position"]
+            if isinstance(position[1], int):  # the buttons' texts are centered
+                position[1] -= hidden_above * pitch
+
+
 _GAME_TOGGLES = toggle_rows(
     "skip_intro",
     "pause_on_focus_loss",

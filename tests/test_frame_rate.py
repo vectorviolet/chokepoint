@@ -9,7 +9,7 @@ import pygame
 import pytest
 
 import app.game
-from app.frame_rate import FRAME_RATES, NO_LIMIT, SCREEN, FrameRateOptions
+from app.frame_rate import FRAME_RATES, NO_LIMIT, SCREEN, FrameRateOptions, is_valid
 from app.game import Game
 from app.settings_tabs import SETTINGS_TABS
 from pygamine import SaveStore
@@ -106,21 +106,30 @@ def test_an_unknown_refresh_rate_has_no_marked_entry():
 
 
 def test_a_number_equal_to_the_refresh_rate_is_the_screen_entry():
-    """A 144 saved on another monitor must not be a second 144 entry."""
+    """A 144 picked on another monitor must not be a second 144 entry."""
     options = FrameRateOptions(144, 165)
     assert options.entry(144) is options.entry(SCREEN)
-    assert options.normalize(144) == SCREEN
     assert [e.cap for e in options.entries].count(144) == 1
-    other = FrameRateOptions(165, 165)
-    assert other.entry(144).is_screen is False
-    assert other.normalize(144) == 144
+    assert FrameRateOptions(165, 165).entry(144).is_screen is False
+
+
+def test_a_number_with_no_entry_acts_as_the_default():
+    options = FrameRateOptions(60, 165)
+    assert not options.has_entry(75)
+    assert options.entry(75) is options.entry(SCREEN)
+    assert FrameRateOptions(75, 165).has_entry(75)
 
 
 @pytest.mark.parametrize(
-    "bad", [None, True, False, 0, -60, 61, 75, 1.5, "60", "fast", [], {}, "Screen"]
+    "bad", [None, True, False, 0, -60, 1.5, "60", "fast", [], {}, "Screen"]
 )
-def test_only_real_entries_are_valid(bad):
-    assert not FrameRateOptions(60, 165).is_valid(bad)
+def test_invalid_values_are_not_choices(bad):
+    assert not is_valid(bad)
+
+
+@pytest.mark.parametrize("good", [SCREEN, NO_LIMIT, 30, 75, 61, 240])
+def test_screens_no_limit_and_whole_numbers_are_choices(good):
+    assert is_valid(good)
 
 
 def test_the_fallback_is_one_of_the_fixed_rates():
@@ -205,7 +214,6 @@ def test_the_engine_is_capped_at_startup(make_game):
         {},  # an old settings file without the key
         {"frame_rate": None},
         {"frame_rate": "fast"},
-        {"frame_rate": 61},
         {"frame_rate": 0},
         {"frame_rate": True},
         {"frame_rate": [60]},
@@ -217,16 +225,57 @@ def test_a_missing_or_invalid_value_loads_the_default(make_game, settings):
     assert game.fps_limit == 60
 
 
-def test_a_saved_number_equal_to_this_screens_rate_follows_the_screen(
+def test_a_saved_number_equal_to_this_screens_rate_is_the_screen_entry(
     make_game, screen
 ):
     """The 144 was picked as a plain cap on a 165 Hz monitor; on a 144 Hz one it
-    is the screen entry (one entry, no duplicate), saved as "screen" from now on."""
+    is the screen entry (one entry, no duplicate) but stays a 144 in the file."""
     screen["hz"] = 144
     game = make_game({"frame_rate": 144})
-    assert game.frame_rate == SCREEN
+    assert (game.fps_limit, value(game)) == (144, "144 (SCREEN)")
+    assert saved(game)["frame_rate"] == 144
+
+
+def test_a_number_the_player_picked_survives_a_visit_to_another_monitor(game, screen):
+    """Picked 60 on a 144 Hz screen, opened Settings on a 60 Hz one (where 60 is
+    the screen entry), came back: still a plain 60, not the 144 Hz default."""
+    screen["hz"] = 144
+    game._open_settings("main_menu")
+    game._set_frame_rate(60)
+    assert (game.fps_limit, value(game)) == (60, "60")
+    screen["hz"] = 60
+    game._open_settings("main_menu")
+    assert (game.fps_limit, value(game)) == (60, "60 (SCREEN)")
+    game.on_canvas_resized(game.size)
+    assert game.frame_rate == 60
+    screen["hz"] = 144
+    game._open_settings("main_menu")
+    assert (game.frame_rate, game.fps_limit, value(game)) == (60, 60, "60")
+    assert saved(game)["frame_rate"] == 60
+
+
+@pytest.mark.parametrize("stored", [75, 61])
+def test_a_number_with_no_entry_here_uses_the_default_and_stays_stored(
+    make_game, screen, stored
+):
+    game = make_game({"frame_rate": stored})
+    assert (game.fps_limit, value(game)) == (60, "60 (SCREEN)")
+    game._open_settings("main_menu")
+    assert game.frame_rate == stored
+    assert saved(game)["frame_rate"] == stored
+    screen["hz"] = stored  # the monitor it was picked on
+    game._open_settings("main_menu")
+    assert (game.fps_limit, value(game)) == (stored, f"{stored} (SCREEN)")
+    click(game, "frame_rate_next_button")  # the player changes it: now stored
+    assert saved(game)["frame_rate"] != stored
+
+
+def test_the_screen_entry_is_saved_as_screen_only_when_picked(game):
+    game._open_settings("main_menu")
+    click(game, "frame_rate_next_button")  # 60 (SCREEN) -> 90
+    assert saved(game)["frame_rate"] == 90
+    click(game, "frame_rate_back_button")  # back onto the screen entry
     assert saved(game)["frame_rate"] == SCREEN
-    assert value(game) == "144 (SCREEN)"
 
 
 def test_reset_to_default_restores_the_screen_entry(game):
@@ -238,14 +287,48 @@ def test_reset_to_default_restores_the_screen_entry(game):
     assert saved(game)["frame_rate"] == SCREEN
 
 
-def test_the_refresh_rate_is_read_again_on_a_window_mode_change(game, screen):
-    assert game.fps_limit == 60
-    screen["hz"] = 144  # the window went to another monitor
-    game.on_canvas_resized(
-        game.size
-    )  # the engine calls it after every window mode change
+@pytest.fixture
+def same_canvas(monkeypatch):
+    """The engine tells `on_canvas_resized()` only when the canvas size changes,
+    and fullscreen and borderless share one size: this is that case (the dummy
+    driver can't give two modes one size, so the hook is silenced)."""
+    monkeypatch.setattr(Game, "on_canvas_resized", lambda self, size: None)
+
+
+def test_the_refresh_rate_is_read_again_after_f11(game, screen, same_canvas):
+    assert (game.window_mode, game.fps_limit) == ("fullscreen", 60)
+    screen["hz"] = 144  # borderless is on the 144 Hz monitor
+    game.cycle_window_mode()  # what F11 calls
+    assert game.window_mode == "borderless"
     assert game.fps_limit == 144
-    assert game.frame_rate == SCREEN
+    game._open_settings("main_menu")  # the label followed too
+    assert value(game) == "144 (SCREEN)"
+
+
+def test_the_refresh_rate_is_read_again_after_the_window_mode_row(
+    game, screen, same_canvas
+):
+    game._open_settings("main_menu")
+    screen["hz"] = 120
+    click(game, "window_mode_next_button")
+    assert game.window_mode == "borderless"
+    assert (game.fps_limit, value(game)) == (120, "120 (SCREEN)")
+
+
+def test_the_refresh_rate_is_read_again_after_a_reset(game, screen, same_canvas):
+    game.set_borderless_fullscreen()
+    screen["hz"] = 144
+    game._open_settings("main_menu")
+    screen["hz"] = 75  # reset puts the window back on the other monitor
+    click(game, "reset")
+    assert game.window_mode == "fullscreen"
+    assert (game.fps_limit, value(game)) == (75, "75 (SCREEN)")
+
+
+def test_the_refresh_rate_is_read_again_when_the_canvas_changes(game, screen):
+    screen["hz"] = 144  # the window went to another monitor
+    game.on_canvas_resized(game.size)
+    assert (game.fps_limit, game.frame_rate) == (144, SCREEN)
 
 
 def test_the_refresh_rate_is_read_again_when_settings_opens(game, screen):
@@ -288,9 +371,8 @@ def test_the_game_never_asks_for_vsync(game, monkeypatch):
     game._open_settings("main_menu")
     for _ in range(3):
         click(game, "frame_rate_next_button")
-    game.on_canvas_resized(
-        game.size
-    )  # the engine calls it after every window mode change
+    game.on_canvas_resized(game.size)
+    game.cycle_window_mode()
 
 
 # ── keyboard order ───────────────────────────────────────────────────────────
@@ -426,51 +508,82 @@ def test_update_reads_the_engines_measured_rate_while_shown(game, monkeypatch):
     assert game.fps_counter.text == ""  # starts fresh when shown again
 
 
-@pytest.mark.parametrize("size", [(1920, 1080), (1280, 720)])
-@pytest.mark.parametrize("panel", ["main_menu", "play_menu", "credits", "settings"])
-def test_in_the_menus_the_counter_sits_in_the_top_right_corner(game, panel, size):
+def resize(game, size):
     game.window = pygame.Surface(size)
     game.set_size(size)
     game.on_canvas_resized(size)
+
+
+@pytest.mark.parametrize("size", [(1920, 1080), (1280, 720)])
+@pytest.mark.parametrize("panel", ["main_menu", "play_menu", "credits", "settings"])
+def test_in_the_menus_the_counter_sits_in_the_top_right_corner(game, panel, size):
+    resize(game, size)
     game.set_toggle("show_fps", True)
     game.panel_manager.current_panel = panel
     game.update()
-    rect = game.fps_counter.rect(size[0] - fps_counter.MARGIN)
-    assert rect.right == size[0] - fps_counter.MARGIN
-    assert rect.top == fps_counter.MARGIN
-    # nothing of the panel is in that corner
-    panel_objects = game.panel_manager[panel].values()
-    for obj in panel_objects:
+    right, top = game._fps_counter_anchor(game.window)
+    margin = round(fps_counter.MARGIN * game.ui_scale)
+    assert (right, top) == (size[0] - margin, margin)
+    rect = game.fps_counter.rect(right, top)
+    for obj in game.panel_manager[panel].values():
         if (
             getattr(obj, "active", True)
             and hasattr(obj, "draw")
             and hasattr(obj, "rect")
+            and obj.rect.width < size[0] // 2  # not a full-window background
         ):
-            r = obj.rect
-            if r.width < size[0] // 2:  # not a full-window background
-                assert not rect.colliderect(r), (panel, obj)
+            assert not rect.colliderect(obj.rect), (panel, obj)
 
 
 @pytest.mark.parametrize("size", [(1920, 1080), (1280, 720)])
 @pytest.mark.parametrize("language", ["en", "tr"])
 def test_in_a_battle_the_counter_covers_no_hud_object(game, size, language):
-    game.window = pygame.Surface(size)
-    game.set_size(size)
-    game.on_canvas_resized(size)
+    resize(game, size)
     game.set_language(language)
     game._start_new_game()
     game.set_toggle("show_fps", True)
     game.update()
     panel = game.panel_manager["game"]
-    right = panel["control_panel_bg"].rect.left - fps_counter.MARGIN
-    rect = game.fps_counter.rect(right)
+    rect = game.fps_counter.rect(*game._fps_counter_anchor(game.window))
     assert rect.left >= 0 and rect.top >= 0
+    assert rect.top == panel["control_panel_bg"].rect.top  # level with its top
+    assert rect.right < panel["control_panel_bg"].rect.left
     popups = game._popup_object_ids
     for name, obj in panel.items():
         if id(obj) in popups or not getattr(obj, "active", True):
             continue
         if hasattr(obj, "draw") and hasattr(obj, "rect"):
             assert not rect.colliderect(obj.rect), name
+
+
+def test_the_counter_follows_the_ui_scale(game):
+    game.set_toggle("show_fps", True)
+    sizes = {}
+    for size in ((1920, 1080), (1280, 720)):
+        resize(game, size)
+        game.update()
+        assert game.fps_counter.ui_scale == game.ui_scale
+        sizes[size] = (
+            game.ui_scale,
+            game.fps_counter.margin,
+            game.fps_counter.rect(0, 0).height,
+        )
+    (
+        (full_scale, full_margin, full_height),
+        (small_scale, small_margin, small_height),
+    ) = (
+        sizes[(1920, 1080)],
+        sizes[(1280, 720)],
+    )
+    assert full_scale == 1 and small_scale == pytest.approx(2 / 3)
+    assert full_margin == 15 and small_margin == 10
+    assert small_height < full_height * 0.8  # the font shrank too
+
+
+@pytest.mark.parametrize("scale", [0, -1, float("nan"), float("inf")])
+def test_a_bad_ui_scale_is_refused(game, scale):
+    with pytest.raises(ValueError):
+        game.fps_counter.ui_scale = scale
 
 
 def test_the_counter_is_drawn_over_the_hud_and_under_the_popups(game, monkeypatch):

@@ -33,6 +33,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - The floating "+$N" over a kill runs on real time: it keeps rising and fading while the game is paused, and x2/x4 speed no longer hurries it ([#216](https://github.com/vectorviolet/chokepoint/pull/216), [devlog](docs/devlog/2026-11-12-money-hud-on-arrival.md)).
 - The GAME setting "Keep selection while buying" is replaced by "Show tower ranges while placing" (off by default): picking a tower to buy now always deselects the selected tower, and with the new setting on the ranges of all ground towers show as one light merged area (one edge around it, no stronger where ranges overlap, a heavy cannon's blind spot a gap only where no other tower covers it) while you place one ([#227](https://github.com/vectorviolet/chokepoint/pull/227), [devlog](docs/devlog/2026-12-06-show-tower-ranges-while-placing.md)).
 - The default frame cap is your screen's refresh rate instead of a fixed 165 ([#229](https://github.com/vectorviolet/chokepoint/pull/229), [devlog](docs/devlog/2026-12-07-frame-rate-and-show-fps.md)).
+- The Settings title and tab buttons sit 70 px higher (on every tab, with every tab's rows moved up the same amount) to make room for the six DISPLAY rows ([#229](https://github.com/vectorviolet/chokepoint/pull/229), [devlog](docs/devlog/2026-12-07-frame-rate-and-show-fps.md)).
 
 ### Fixed
 

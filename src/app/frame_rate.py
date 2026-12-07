@@ -5,10 +5,16 @@ A *choice* is what the settings file holds and the Game keeps: `SCREEN` (follow
 the monitor), `NO_LIMIT`, or a frame cap as a number. The entries are what the
 `< >` row cycles through: `FRAME_RATES`, the screen's refresh rate if it is not
 among them (75 Hz, say), then "No limit". The entry equal to the refresh rate
-is the screen entry (its label carries the "(SCREEN)" mark). A number can
-never name two entries: one equal to the refresh rate *is* the screen entry,
-so a saved 144 means "follow the screen" on a 144 Hz monitor and a plain 144
-cap on any other.
+is the screen entry (its label carries the "(SCREEN)" mark).
+
+The stored choice is never rewritten by a lookup; it only changes when the
+player picks an entry (`FrameRateEntry.choice`: SCREEN for the screen entry, the
+number for any other). A lookup maps it for this screen: a number equal to the
+refresh rate shows and acts as the screen entry (never a second entry), so a 60
+picked on a 144 Hz monitor reads "60 (SCREEN)" on a 60 Hz one and is a plain 60
+again back on the 144 Hz one. A number with no entry on this screen (a 75 picked
+on a 75 Hz monitor, now on a 60 Hz one) acts as the default until the player
+changes it.
 
 It is a plain frame cap everywhere: the game never asks for VSync (pygamine's
 `set_vsync()` is a stub, see ADR 0013 there).
@@ -26,6 +32,16 @@ DEFAULT = SCREEN
 FRAME_RATES = (30, 60, 90, 120, 144, 165, 240)
 
 FrameRate = int | str  # SCREEN, NO_LIMIT or a frame cap in frames per second
+
+
+def is_valid(value: object) -> TypeGuard[FrameRate]:
+    """Whether `value`, read from a settings file, is a choice: SCREEN, NO_LIMIT
+    or a positive whole number (which may have no entry on this screen). Anything
+    else (None, a bool, 0, a float, other text) is invalid and loads the default."""
+    if value in (SCREEN, NO_LIMIT):
+        return True
+    # bool is an int, but True is not a frame cap.
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
 
 
 @dataclass(frozen=True)
@@ -56,34 +72,30 @@ class FrameRateOptions:
             FrameRateEntry(NO_LIMIT, None, False),
         )
 
-    def is_valid(self, value: object) -> TypeGuard[FrameRate]:
-        """Whether `value`, read from a settings file, names an entry."""
-        if value in (SCREEN, NO_LIMIT):
-            return True
-        # bool is an int, but True is not a frame cap.
-        return (
-            isinstance(value, int)
-            and not isinstance(value, bool)
-            and (value in FRAME_RATES or value == self.refresh_rate)
+    def has_entry(self, choice: FrameRate) -> bool:
+        """Whether `choice` names an entry on this screen (a number may not)."""
+        assert is_valid(choice), choice
+        return choice in (SCREEN, NO_LIMIT) or any(
+            entry.cap == choice for entry in self.entries
         )
 
     def index(self, choice: FrameRate) -> int:
-        """The position of the one entry `choice` means."""
-        assert self.is_valid(choice), choice
-        if choice == SCREEN:
-            choice = self.refresh_rate or self.fallback
-        for position, entry in enumerate(self.entries):
-            if choice in (entry.choice, entry.cap):
-                return position
-        raise AssertionError(f"no entry for {choice!r}")  # is_valid() vouched for it
+        """The position of the one entry `choice` means here: the screen entry
+        for SCREEN and for a number with no entry on this screen."""
+        assert is_valid(choice), choice
+        if choice == NO_LIMIT:
+            return len(self.entries) - 1
+        wanted = choice if self.has_entry(choice) and choice != SCREEN else None
+        if wanted is None:
+            wanted = self.refresh_rate or self.fallback
+        return next(
+            position
+            for position, entry in enumerate(self.entries)
+            if entry.cap == wanted
+        )
 
     def entry(self, choice: FrameRate) -> FrameRateEntry:
         return self.entries[self.index(choice)]
-
-    def normalize(self, choice: FrameRate) -> FrameRate:
-        """`choice` as its entry saves it: a number equal to the refresh rate
-        becomes SCREEN, so it keeps following the monitor."""
-        return self.entry(choice).choice if choice != SCREEN else SCREEN
 
     def step(self, choice: FrameRate, step: int) -> FrameRate:
         """The choice `step` entries after the one `choice` means, wrapping."""

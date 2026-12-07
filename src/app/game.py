@@ -7,9 +7,10 @@ from pygame import Rect
 
 from app.game_events import GameEventsMixin
 from app.frame_rate import DEFAULT as DEFAULT_FRAME_RATE
-from app.frame_rate import FrameRate, FrameRateOptions
+from app.frame_rate import FrameRate, FrameRateOptions, is_valid
 from app.game_save import GameSaveMixin
 from app.settings_tabs import (
+    close_hidden_display_rows,
     DEFAULT_TAB,
     TOGGLE_SETTINGS,
     WEB_HIDDEN_ROW_OBJECTS,
@@ -64,7 +65,6 @@ from pygamine import SaveStore
 from pygamine import GameAudio
 from gameplay.combat.enemy import Enemy
 from ui.game_cursor import GameCursor
-from ui.fps_counter import MARGIN as FPS_COUNTER_MARGIN
 from ui.fps_counter import FpsCounter
 from ui.game_hud import GameHUD
 from ui.hud_slide import PLACEMENT_HIDDEN, HudSlide
@@ -115,6 +115,17 @@ _GAMEOVER_POPUP_OBJECTS = (
     "gameover_main_menu",
     "gameover_main_menu_text",
 )
+
+
+class _PanelLoader(PanelLoaderExt):
+    """The panel loader, with the browser's Settings layout: the DISPLAY rows
+    the web hides (Window size, Frame rate) leave no gap."""
+
+    @override
+    def _preprocess(self, data: dict) -> None:
+        super()._preprocess(data)
+        if web.is_web():
+            close_hidden_display_rows(data["panels"]["settings"]["objects"])
 
 
 class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
@@ -239,7 +250,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         )
         saved_frame_rate = saved_settings.get("frame_rate")
         self.frame_rate: FrameRate = DEFAULT_FRAME_RATE
-        if self._frame_rate_options.is_valid(saved_frame_rate):
+        if is_valid(saved_frame_rate):
             self.frame_rate = saved_frame_rate
         self._apply_frame_rate()
 
@@ -380,7 +391,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         # Coins spent (a tower bought, a tower or the planes upgraded): one hook
         # for the red "-$N" and the counter's tint.
         self.spend_feedback = SpendFeedback(self.assets.font_path("fira_sans_bold"))
-        self.fps_counter = FpsCounter(self.assets.font_path("fira_sans_bold"))
+        self.fps_counter = FpsCounter(
+            self.assets.font_path("fira_sans_bold"), self.ui_scale
+        )
         self.game_state.add_spend_listener(self._on_money_spent)
         self.set_reduce_flashing(self.toggles["reduce_flashing"])
         self.life_lost_feedback = LifeLostFeedback(
@@ -530,14 +543,15 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         """The YAML-parsing half of load_panels(), split out so a canvas
         resize can re-run just this part (positions/sizes depend on the
         window_transform passed in) without re-parsing config/assets.yaml."""
-        loader = PanelLoaderExt(self.panel_manager, window_transform, self.assets)
+        loader = _PanelLoader(self.panel_manager, window_transform, self.assets)
         loader.authored_size = self._authored_ui_size
         loader.scale = min(
             1.0,
             window_transform.width / self._authored_ui_size[0],
             window_transform.height / self._authored_ui_size[1],
         )
-        self.version_label.ui_scale = loader.scale  # follows the UI chrome's shrink
+        self.ui_scale = loader.scale  # the UI chrome's shrink at this canvas size
+        self.version_label.ui_scale = self.ui_scale
         loader.register("object", make_factory(self.assets), default=True)
         loader.register("text", make_text_factory(self.assets))
         loader.register("animated", make_animated_factory(self.assets))
@@ -579,15 +593,14 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     def _apply_frame_rate(self) -> None:
         """Reads the screen's refresh rate again (it changes with the window
-        mode and the monitor), then applies the cap the current choice means. The
-        choice is kept as its entry saves it: a number equal to the refresh rate
-        follows the screen from now on. The row's text is the caller's job
-        (`_update_frame_rate()`), as the panels may not exist yet."""
+        mode and the monitor), then applies the cap the current choice means on
+        this screen. The stored choice itself is never changed here (a number the
+        player picked survives a visit to another monitor). The row's text is the
+        caller's job (`_update_frame_rate()`), as the panels may not exist yet."""
         refresh = self.refresh_rate()
         if refresh != self._frame_rate_options.refresh_rate:
             self._frame_rate_options = FrameRateOptions(refresh, self._fallback_fps)
         options = self._frame_rate_options
-        self.frame_rate = options.normalize(self.frame_rate)
         self.set_fps_limit(options.entry(self.frame_rate).cap)
 
     def _update_frame_rate(self) -> None:
@@ -597,7 +610,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     def _set_frame_rate(self, choice: FrameRate) -> None:
         """Picks a Frame rate entry (one of `_frame_rate_options.entries`)."""
-        assert self._frame_rate_options.is_valid(choice), choice
+        assert is_valid(choice), choice
         self.frame_rate = choice
         self._update_frame_rate()
 
@@ -862,13 +875,40 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         for name in _GAMEOVER_POPUP_OBJECTS:
             panel[name].active = active
 
+    # ── window mode changes ──────────────────────────────────────────────────
+    #
+    # F11, the Window mode row, Reset, a saved mode and a resolution pick all end
+    # in one of these three (the engine looks them up at call time). The engine
+    # tells on_canvas_resized() only when the canvas size changes, and fullscreen
+    # and borderless share one size, so the refresh rate is read again here too:
+    # the two modes can be on monitors that run at different rates.
+
+    @override
+    def set_fullscreen(self) -> None:
+        super().set_fullscreen()
+        self._after_window_mode_change()
+
+    @override
+    def set_borderless_fullscreen(self) -> None:
+        super().set_borderless_fullscreen()
+        self._after_window_mode_change()
+
+    @override
+    def set_windowed(self) -> None:
+        super().set_windowed()
+        self._after_window_mode_change()
+
+    def _after_window_mode_change(self) -> None:
+        if self._construction_complete:  # the first modes are set in __init__
+            self._update_frame_rate()
+
     # ── canvas resize ────────────────────────────────────────────────────────
 
     @override
     def on_canvas_resized(self, new_size: tuple[int, int]) -> None:
         if not self._construction_complete:
             return  # Application.__init__ is still setting up the first display mode
-        self._apply_frame_rate()  # a window mode change may have moved it to another monitor
+        self._apply_frame_rate()  # the canvas size changed (see also the mode setters)
         self._reflow_camera(new_size)
         self._reflow_panels(new_size)
 
@@ -897,6 +937,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.pause_panel.rebind(self.panel_manager)
         self.buy_tooltip.rebind(self.panel_manager, new_size)
         self.hud_slide.rebind(self.panel_manager, new_size)
+        self.fps_counter.ui_scale = self.ui_scale
         self._bind_settings_ui()
         self._build_menu_controllers(settings_focus)
         self._sync_game_ui()
@@ -1155,17 +1196,21 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
     def _draw_fps_counter(self, canvas: pygame.Surface) -> None:
         """The Show FPS counter, top-right. In a battle the HUD's control panel
         owns the corner (its left edge, which doesn't move when Tab slides it
-        away), so the counter sits just left of it; the F1 panel, which shows
-        the rate itself, is drawn over that corner, so the counter steps aside."""
+        away), so the counter sits just left of it, level with its top; the F1
+        panel, which shows the rate itself, is drawn over that corner, so the
+        counter steps aside."""
         if not self.toggles["show_fps"] or self._is_in_debug_mode:
             return
-        right = canvas.get_width() - FPS_COUNTER_MARGIN
+        self.fps_counter.draw(canvas, *self._fps_counter_anchor(canvas))
+
+    def _fps_counter_anchor(self, canvas: pygame.Surface) -> tuple[int, int]:
+        """The counter's right edge and top: the corner, or in a battle the spot
+        left of the control panel and level with its top."""
+        margin = self.fps_counter.margin
         if self.panel_manager.current_panel == "game":
-            right = (
-                self.panel_manager["game"]["control_panel_bg"].rect.left
-                - FPS_COUNTER_MARGIN
-            )
-        self.fps_counter.draw(canvas, right)
+            control_panel = self.panel_manager["game"]["control_panel_bg"].rect
+            return control_panel.left - margin, control_panel.top
+        return canvas.get_width() - margin, margin
 
     def _any_popup_open(self) -> bool:
         return (
