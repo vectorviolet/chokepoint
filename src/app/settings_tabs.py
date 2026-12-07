@@ -30,6 +30,7 @@ TOGGLE_SETTINGS = (
     "pause_on_focus_loss",
     "show_tower_ranges_while_placing",
     "hide_tower_panel_while_placing",
+    "show_fps",
     "reduce_flashing",
     "version_label",
 )
@@ -79,7 +80,7 @@ class SettingsTab:
         return f"{self.key}_tab"
 
 
-# DISPLAY on desktop: window size, window mode, then the toggles. In the
+# DISPLAY on desktop: window size, window mode, frame rate, then the toggles. In the
 # browser the canvas has a fixed size and there are no window modes: the size
 # row is hidden (Game._refresh_window_size_label) and the window mode row
 # becomes a single Fullscreen ON/OFF toggle (same objects, same handler).
@@ -87,7 +88,11 @@ _WINDOW_MODE_ROW = (
     SettingsRow("window_mode_back_button", "_cycle_window_mode", -1),
     SettingsRow("window_mode_next_button", "_cycle_window_mode", 1),
 )
-_DISPLAY_TOGGLES = toggle_rows("reduce_flashing", "version_label")
+_FRAME_RATE_ROW = (
+    SettingsRow("frame_rate_back_button", "_cycle_frame_rate", -1),
+    SettingsRow("frame_rate_next_button", "_cycle_frame_rate", 1),
+)
+_DISPLAY_TOGGLES = toggle_rows("show_fps", "reduce_flashing", "version_label")
 
 
 def row_objects(prefix: str) -> tuple[str, ...]:
@@ -105,10 +110,47 @@ def row_objects(prefix: str) -> tuple[str, ...]:
     )
 
 
-# The rows the browser build hides: Window size (the canvas has a fixed size)
-# and Skip intro (the web build never shows the splash). Their web_rows below
-# leave them out of the keyboard order and the click dispatch.
-WEB_HIDDEN_ROW_OBJECTS = (*row_objects("window_size"), *row_objects("skip_intro"))
+# DISPLAY's `< value >` rows, top to bottom (their objects in panels.yaml), and
+# the ones the browser build hides: Window size (the canvas has a fixed size) and
+# Frame rate (the browser paces the frames and the engine ignores the cap there).
+DISPLAY_ROWS = (
+    "window_size",
+    "window_mode",
+    "frame_rate",
+    "show_fps",
+    "reduce_flashing",
+    "version_label",
+)
+WEB_HIDDEN_DISPLAY_ROWS = ("window_size", "frame_rate")
+# Every object the browser build hides: those rows, and Skip intro (the web build
+# never shows the splash). Their web_rows below leave them out of the keyboard
+# order and the click dispatch.
+WEB_HIDDEN_ROW_OBJECTS = (
+    *(name for row in WEB_HIDDEN_DISPLAY_ROWS for name in row_objects(row)),
+    *row_objects("skip_intro"),
+)
+
+
+def close_hidden_display_rows(objects: dict) -> None:
+    """Moves the DISPLAY rows below a row the browser hides up by one row pitch
+    each, so the visible rows close up (`objects`: the settings panel's object
+    definitions from panels.yaml, before they are built). The pitch is the
+    distance between the first two rows' labels."""
+    pitch = (
+        objects[f"{DISPLAY_ROWS[1]}_label_text"]["position"][1]
+        - objects[f"{DISPLAY_ROWS[0]}_label_text"]["position"][1]
+    )
+    hidden_above = 0
+    for row in DISPLAY_ROWS:
+        if row in WEB_HIDDEN_DISPLAY_ROWS:
+            hidden_above += 1
+            continue
+        for name in row_objects(row):
+            position = objects[name]["position"]
+            if isinstance(position[1], int):  # the buttons' texts are centered
+                position[1] -= hidden_above * pitch
+
+
 _GAME_TOGGLES = toggle_rows(
     "skip_intro",
     "pause_on_focus_loss",
@@ -128,6 +170,7 @@ SETTINGS_TABS = (
             SettingsRow("window_size_back_button", "_cycle_window_size", -1),
             SettingsRow("window_size_next_button", "_cycle_window_size", 1),
             *_WINDOW_MODE_ROW,
+            *_FRAME_RATE_ROW,
             *_DISPLAY_TOGGLES,
         ),
         web_rows=(*_WINDOW_MODE_ROW, *_DISPLAY_TOGGLES),

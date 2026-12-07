@@ -147,6 +147,7 @@ def test_desktop_display_tab_is_unchanged(desktop_game):
     desktop_game._open_settings("main_menu")
     p = settings(desktop_game)
     assert all(p[n].active for n in row_objects("window_size"))
+    assert all(p[n].active for n in row_objects("frame_rate"))
     assert p["window_mode_label_text"].text == "WINDOW MODE"
     names = {desktop_game.settings_tabs.name_of(b) for b in _focus(desktop_game)}
     assert "window_size_back_button" in names
@@ -161,11 +162,16 @@ def test_web_display_tab_hides_the_size_row_and_shows_a_fullscreen_toggle(web_ga
     web_game._open_settings("main_menu")
     p = settings(web_game)
     assert not any(p[n].active for n in row_objects("window_size"))
+    # The browser paces the frames: no Frame rate row; Show FPS stays.
+    assert not any(p[n].active for n in row_objects("frame_rate"))
+    assert p["show_fps_back_button"].active
     assert p["window_mode_label_text"].text == "FULLSCREEN"
     assert p["window_mode_value_text"].text == "OFF"
     assert p["reduce_flashing_back_button"].active  # the rest is unchanged
     names = {web_game.settings_tabs.name_of(b) for b in _focus(web_game)}
     assert "window_size_back_button" not in names
+    assert "frame_rate_back_button" not in names
+    assert {"show_fps_back_button", "show_fps_next_button"} <= names
     assert {"window_mode_back_button", "window_mode_next_button"} <= names
 
 
@@ -605,3 +611,41 @@ def test_desktop_never_asks_the_page(desktop_game, monkeypatch):
     desktop_game.update()  # would raise: there is no platform.window
 
     assert not desktop_game.pause_panel.is_open
+
+
+def _label_tops(game, rows) -> list[int]:
+    p = settings(game)
+    return [p[f"{row}_label_text"].rect.top - p["display_tab"].rect.top for row in rows]
+
+
+def test_the_web_display_rows_close_up_over_the_hidden_ones(web_game):
+    """Window size and Frame rate are hidden: the rows left start at the top of
+    the tab and keep the desktop's pitch, with no gap where a hidden one was."""
+    web_game._open_settings("main_menu")
+    visible = ("window_mode", "show_fps", "reduce_flashing", "version_label")
+    pitch = _label_tops(web_game, ("frame_rate",))[0] // 2  # the hidden rows stay put
+    tops = _label_tops(web_game, visible)
+    assert tops == [k * pitch for k in range(4)]
+    # still so after a language switch and a canvas resize rebuild the objects
+    web_game.set_language("tr")
+    assert _label_tops(web_game, visible) == tops
+    web_game.window = pygame.Surface((1280, 720))
+    web_game.set_size((1280, 720))
+    web_game.on_canvas_resized((1280, 720))
+    scaled = _label_tops(web_game, visible)
+    assert scaled == sorted(scaled) and scaled[0] == 0
+    assert len({b - a for a, b in zip(scaled, scaled[1:])}) <= 2  # rounding only
+
+
+def test_the_desktop_display_rows_keep_their_places(desktop_game):
+    desktop_game._open_settings("main_menu")
+    rows = (
+        "window_size",
+        "window_mode",
+        "frame_rate",
+        "show_fps",
+        "reduce_flashing",
+        "version_label",
+    )
+    tops = _label_tops(desktop_game, rows)
+    assert tops == [k * tops[1] for k in range(6)]

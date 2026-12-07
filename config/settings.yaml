@@ -1,5 +1,8 @@
 window:
   size: [1920, 1080]
+  # The frame cap at startup, and the Frame rate row's "screen" entry when the
+  # screen's refresh rate is unknown (None; always on the web). One of FRAME_RATES
+  # in src/app/frame_rate.py. The tick rate (TICKS_PER_SECOND) is separate.
   fps: 165
   title: "Chokepoint"
 
@@ -12,6 +15,7 @@ gameplay:
   pause_on_focus_loss: true  # Settings > GAME: a battle pauses when the window loses focus; saved in settings
   show_tower_ranges_while_placing: false  # Settings > GAME: while a tower is being placed, the ranges of all ground towers show as one merged area; saved in settings
   hide_tower_panel_while_placing: false  # Settings > GAME: the tower panel also hides while a tower is being placed (the other panels always do); saved in settings
+  show_fps: false  # Settings > DISPLAY: a small frame rate counter in the top-right; saved in settings
   reduce_flashing: false  # Settings > DISPLAY: no white hit flash, dimmer explosions; saved in settings
   version_label: true  # Settings > DISPLAY: the version in the menus' bottom-right corner; saved in settings
 

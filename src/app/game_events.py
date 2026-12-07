@@ -117,6 +117,7 @@ class GameEventsMixin:
         """Opens Settings on its first tab; Back leads to `return_panel`."""
         self._settings_return_panel = return_panel
         self.panel_manager.current_panel = "settings"
+        self._update_frame_rate()  # the window may have moved to another monitor
         self._show_settings_tab(DEFAULT_TAB, focus_tab=True)
 
     def _leave_settings(self) -> None:
@@ -134,6 +135,10 @@ class GameEventsMixin:
         self.cycle_window_mode(step)
         self._refresh_window_mode_label()
         self._refresh_window_size_label()
+
+    def _cycle_frame_rate(self, step: int) -> None:
+        """The Frame rate row's `<` / `>`: the previous / next entry, wrapping."""
+        self._set_frame_rate(self._frame_rate_options.step(self.frame_rate, step))
 
     def _cycle_language(self, step: int) -> None:
         """The Language row's `<` / `>`: the previous / next language, wrapping."""

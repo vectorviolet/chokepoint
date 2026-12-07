@@ -114,7 +114,7 @@ def _build_scene(
 ) -> tuple[Game, Callable[[], None]]:
     game = benchmark_load.build_game(speed=1, zoom="1")
     game.set_resolution(size)
-    game._fps = 0  # no frame cap
+    game.set_fps_limit(None)  # no frame cap, whatever the Frame rate setting says
     game._elapsed_frame_ms = lambda: TICK_MS  # one tick per frame, as at 165 FPS
     load = SCENES[name]
     if load is None:

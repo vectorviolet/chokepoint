@@ -158,7 +158,7 @@ class Watcher:
         # Fast-forward draws as often as it can while there is something to
         # tick; otherwise the game's own frame cap.
         ticking = self.fast_forward and not self.paused and not self.run.finished
-        game.clock.tick(0 if ticking else game._fps)
+        game.clock.tick(0 if ticking else game.fps_limit or 0)
         game._listen_inputs()
         for event in pygame.event.get():
             self.handle_event(event)
