@@ -67,6 +67,7 @@ from ui.hud_slide import PLACEMENT_HIDDEN, HudSlide
 from ui.bomb_impact_feedback import BombImpactFeedback, ExplosionFrames
 from ui.death_feedback import DeathFeedback
 from ui.hit_feedback import HitFeedback
+from ui.range_area import RangeArea
 from ui.kill_feedback import KillFeedback
 from ui.spend_feedback import SpendFeedback
 from ui.life_lost_feedback import LifeLostFeedback
@@ -297,6 +298,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.hit_feedback: HitFeedback = HitFeedback(
             rng=rng(), reduce_flashing=self.toggles["reduce_flashing"]
         )
+        self.range_area = RangeArea()
         self.death_feedback: DeathFeedback = DeathFeedback(
             self.assets,
             self.audio.play_sfx,

@@ -79,7 +79,7 @@ def test_the_cache_is_bounded_in_bytes_and_drops_the_oldest():
 
 
 def test_a_ring_bigger_than_the_whole_cache_is_drawn_but_not_kept():
-    radius = int((MAX_CACHED_RING_BYTES / 4) ** 0.5 / 2) + 50  # just over the cache
+    radius = 1500  # 3000 x 3000 x 4 = 36 MB
     assert range_ring._ring_bytes(radius) > MAX_CACHED_RING_BYTES
     canvas = pygame.Surface((10, 10), pygame.SRCALPHA)
 

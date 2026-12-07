@@ -1,7 +1,8 @@
-"""Show tower ranges while placing (#225) in a real Game() (saves in a
+"""Show tower ranges while placing (#225, #226) in a real Game() (saves in a
 temporary directory): picking a tower to buy always deselects the selected
-tower; with the GAME tab setting on, every ground tower shows its range ring
-(under all towers, planes left out) while a tower is being placed."""
+tower; with the GAME tab setting on, the ground towers' ranges show as one
+merged area (under all towers, planes left out) while a tower is being
+placed. The area's pixels are tested in test_range_area.py."""
 
 import pygame
 import pytest
@@ -31,21 +32,23 @@ def game(make_game):
 
 
 @pytest.fixture
-def events(monkeypatch):
-    """What a frame draws, in order: ("ring", tower_type) per range ring and
-    ("tower", tower_type) per tower."""
-    log: list[tuple[str, int]] = []
-    from gameplay.towers import base_tower, ground_tower
+def events(monkeypatch, game):
+    """What a frame draws, in order: ("area", [towers]) for the merged range
+    area and ("tower", tower) for each ground tower."""
+    log: list[tuple[str, object]] = []
+    from gameplay.towers import ground_tower
 
-    monkeypatch.setattr(
-        base_tower,
-        "draw_range_ring",
-        lambda surface, center, *args: log.append(("ring", center)),
-    )
+    original_area = game.range_area.draw
+
+    def draw_area(surface, camera, towers):
+        log.append(("area", list(towers)))
+        original_area(surface, camera, towers)
+
+    monkeypatch.setattr(game.range_area, "draw", draw_area)
     original = ground_tower.GroundTower.draw
 
     def draw(self, game_state, camera, surface):
-        log.append(("tower", tuple(camera.world_to_screen(self.position))))
+        log.append(("tower", self))
         original(self, game_state, camera, surface)
 
     monkeypatch.setattr(ground_tower.GroundTower, "draw", draw)
@@ -113,13 +116,6 @@ def draw_frame(game):
     game._draw_battle(game.window, game.camera)
 
 
-def rings_in(events):
-    return [e for e in events if e[0] == "ring"]
-
-
-# ── the pick always deselects ────────────────────────────────────────────────
-
-
 @pytest.mark.parametrize("on", [False, True])
 @pytest.mark.parametrize("how", ["click", "key"])
 def test_picking_a_tower_deselects_and_closes_the_info_panel(game, how, on):
@@ -151,42 +147,47 @@ def test_a_refused_pick_keeps_the_selection(game):
 # ── the rings ────────────────────────────────────────────────────────────────
 
 
+def areas_in(events):
+    return [towers for kind, towers in events if kind == "area"]
+
+
+# ── the area ─────────────────────────────────────────────────────────────────
+
+
 def test_it_is_off_by_default(game):
     assert game.toggles[KEY] is False
 
 
-def test_off_no_tower_shows_a_ring_while_placing(game, events):
+def test_off_no_area_is_drawn_while_placing(game, events):
     add_tower(game, 1, 5, 5)
-    add_tower(game, 2, 6, 6)
     press(game, pygame.K_1)
 
     draw_frame(game)
 
-    assert rings_in(events) == []
+    assert areas_in(events) == []
 
 
-def test_on_every_ground_tower_shows_a_ring_while_placing(game, events):
-    add_tower(game, 1, 5, 5)
-    add_tower(game, 2, 6, 6)
-    add_tower(game, 3, 7, 7)
+def test_on_the_area_covers_every_ground_tower_while_placing(game, events):
+    towers = [add_tower(game, 1, 5, 5), add_tower(game, 2, 6, 6)]
+    towers.append(add_tower(game, 3, 7, 7))
     game.set_toggle(KEY, True)
     press(game, pygame.K_1)
 
     draw_frame(game)
 
-    assert len(rings_in(events)) == 3
+    assert areas_in(events) == [towers]
 
 
-def test_on_but_not_placing_shows_no_ring(game, events):
+def test_on_but_not_placing_draws_no_area(game, events):
     add_tower(game, 1, 5, 5)
     game.set_toggle(KEY, True)
 
     draw_frame(game)
 
-    assert rings_in(events) == []
+    assert areas_in(events) == []
 
 
-def test_the_rings_are_drawn_before_every_tower(game, events):
+def test_the_area_is_drawn_before_every_tower(game, events):
     for i in range(3):
         add_tower(game, 1 + i, 5 + i, 5 + i)
     game.set_toggle(KEY, True)
@@ -194,11 +195,10 @@ def test_the_rings_are_drawn_before_every_tower(game, events):
 
     draw_frame(game)
 
-    kinds = [kind for kind, _ in events]
-    assert kinds == ["ring"] * 3 + ["tower"] * 3
+    assert [kind for kind, _ in events] == ["area"] + ["tower"] * 3
 
 
-def test_a_plane_shows_no_ring(game, events):
+def test_a_plane_is_left_out_of_the_area(game, events):
     plane = add_tower(game, 4, 5, 5)
     assert plane.is_flying
     ground = add_tower(game, 1, 6, 6)
@@ -207,13 +207,11 @@ def test_a_plane_shows_no_ring(game, events):
 
     draw_frame(game)
 
-    assert rings_in(events) == [
-        ("ring", tuple(game.camera.world_to_screen(ground.position)))
-    ]
+    assert areas_in(events) == [[ground]]
 
 
-def test_a_destroyed_tower_shows_no_ring(game, events):
-    add_tower(game, 1, 5, 5)
+def test_a_destroyed_tower_is_left_out_of_the_area(game, events):
+    alive = add_tower(game, 1, 5, 5)
     dead = add_tower(game, 2, 6, 6)
     dead.hp = 0
     assert dead.is_destroyed()
@@ -222,44 +220,58 @@ def test_a_destroyed_tower_shows_no_ring(game, events):
 
     draw_frame(game)
 
-    assert len(rings_in(events)) == 1
+    assert areas_in(events) == [[alive]]
 
 
-def test_a_tower_removed_while_placing_loses_its_ring(game, events):
+def test_a_tower_removed_while_placing_leaves_the_area_at_once(game):
     add_tower(game, 1, 5, 5)
     sold = add_tower(game, 2, 6, 6)
     game.set_toggle(KEY, True)
     press(game, pygame.K_1)
+    draw_frame(game)
+    assert game.range_area.rebuilds == 1
+
     game.towers.remove(sold)
-
+    draw_frame(game)
     draw_frame(game)
 
-    assert len(rings_in(events)) == 1
+    assert game.range_area.rebuilds == 2
 
 
-def test_the_ring_has_the_selected_towers_look(game, monkeypatch):
-    tower = add_tower(game, 3, 5, 5)  # the heavy cannon: it has a blind spot
-    calls = []
-    from gameplay.towers import base_tower
-
-    monkeypatch.setattr(
-        base_tower, "draw_range_ring", lambda surface, *args: calls.append(args)
-    )
-    game.game_state.selected_tower = tower
-    draw_frame(game)
-    selected_look = calls.copy()
-    calls.clear()
-
-    game.game_state.selected_tower = None
+def test_a_tower_bought_while_placing_joins_the_area_at_once(game, events):
+    first = add_tower(game, 1, 5, 5)
+    game.keep_placing = True
     game.set_toggle(KEY, True)
     press(game, pygame.K_1)
     draw_frame(game)
 
-    assert selected_look and calls == selected_look
+    click(game, free_tile_pos(game))
+    events.clear()
+    draw_frame(game)
+
+    (area_towers,) = areas_in(events)
+    assert first in area_towers and len(area_towers) == 2
+
+
+def test_the_selected_towers_ring_outside_placement_is_unchanged(game, monkeypatch):
+    tower = add_tower(game, 3, 5, 5)
+    rings = []
+    from gameplay.towers import base_tower
+
+    monkeypatch.setattr(
+        base_tower, "draw_range_ring", lambda surface, *args: rings.append(args)
+    )
+    game.game_state.selected_tower = tower
+    game.set_toggle(KEY, True)
+
+    draw_frame(game)
+
+    assert len(rings) == 1
+    assert game.range_area.rebuilds == 0  # no placement: no area
 
 
 @pytest.mark.parametrize("how", ["purchase", "cancel"])
-def test_the_rings_go_when_placement_ends(game, events, how):
+def test_the_area_goes_when_placement_ends(game, events, how):
     add_tower(game, 1, 5, 5)
     game.set_toggle(KEY, True)
     press(game, pygame.K_1)
@@ -273,10 +285,10 @@ def test_the_rings_go_when_placement_ends(game, events, how):
     events.clear()
     draw_frame(game)
 
-    assert rings_in(events) == []
+    assert areas_in(events) == []
 
 
-def test_the_rings_stay_while_keep_placing_continues(game, events):
+def test_the_area_stays_while_keep_placing_continues(game, events):
     add_tower(game, 1, 5, 5)
     game.keep_placing = True
     game.set_toggle(KEY, True)
@@ -287,15 +299,13 @@ def test_the_rings_stay_while_keep_placing_continues(game, events):
     events.clear()
     draw_frame(game)
 
-    assert len(rings_in(events)) == 2  # the new tower has one too
+    (area_towers,) = areas_in(events)
+    assert len(area_towers) == 2  # the new tower is in it too
 
 
-def test_the_menu_demo_never_shows_rings(game, events):
+def test_the_menu_demo_never_shows_the_area(game):
     game.set_toggle(KEY, True)
     assert game.menu_demo._show_placement_ranges() is False
-
-
-# ── the setting ──────────────────────────────────────────────────────────────
 
 
 def test_the_setting_is_saved_and_loaded(make_game):
@@ -346,50 +356,3 @@ def test_the_game_tab_row_flips_it(game):
 
 
 # ── the ring cache holds every ring at the highest zoom ──────────────────────
-
-
-def test_at_the_highest_zoom_every_ring_stays_cached(game, monkeypatch):
-    """Every ground type and level on the map plus the cursor's ring of each
-    ground type fit the ring cache at the highest zoom, so a frame builds no
-    ring after the first. (A cache that is too small is rebuilt every frame:
-    each ring is evicted just before it is drawn again.)"""
-    from ui import range_ring
-
-    range_ring.clear_cache()
-    row = 2
-    for tower_type in (1, 2, 3):
-        for level in range(1, game.tower_config.max_levels[tower_type - 1] + 1):
-            tower = add_tower(game, tower_type, row, 5 + level)
-            tower.level = level
-        row += 1
-    game.set_toggle(KEY, True)
-    game.camera.scale = game.settings["camera"]["zoom_max"]
-    game.camera.center_on(game.towers[0].position)
-    game.mouse.update = lambda: None
-    builds = []
-    original = range_ring._make_ring
-    monkeypatch.setattr(
-        range_ring, "_make_ring", lambda *a: builds.append(a) or original(*a)
-    )
-
-    free = tuple(game.game_area.center)
-    blocked = tuple(
-        int(v) for v in game.camera.world_to_screen(game.towers[0].position)
-    )
-
-    def frame(tower_type, mouse):
-        game.mouse.position = mouse
-        game.tower_controller.buying_tower_type = tower_type
-        game.tower_controller.update_cursor(mouse)
-        game._draw_game()
-
-    # The cursor's ring is green over a free tile and red over a tower's.
-    combos = [(t, m) for t in (1, 2, 3) for m in (free, blocked)]
-    for combo in combos:  # a first pass fills the cache
-        frame(*combo)
-    assert builds
-    builds.clear()
-    for combo in combos + combos[:2]:
-        frame(*combo)
-
-    assert builds == []
