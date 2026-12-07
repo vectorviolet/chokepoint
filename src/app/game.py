@@ -1160,7 +1160,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self.camera.info(),
             self.panel_manager["main_menu"]["play"].info(),
         ]
-        Debug.draw(self.window, pygame.font.SysFont("Consolas", 20), debug_info)
+        Debug.draw(self.window, Debug.get_font("Consolas", 20, system=True), debug_info)
 
     # ── exit ──────────────────────────────────────────────────────────────────
 

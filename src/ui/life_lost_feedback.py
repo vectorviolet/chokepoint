@@ -21,7 +21,9 @@ ALPHA_PER_LIFE = 125  # vignette opacity at its edges, per life lost
 MAX_STRENGTH = 2.0  # lives' worth: at most ~250 alpha at the edges
 EDGE = 0.22  # the vignette's depth, as a share of the shorter canvas side
 COLOR = (200, 0, 0)
-ALERT_CHANNEL = 2  # pygamine reserves 0-2: 0 is the music, 3+ the SFX pool
+# pygamine reserves channels 0-2 (0 is its unused MUSIC_CHANNEL: the music plays on
+# mixer.music) and pools the SFX on 3+
+ALERT_CHANNEL = 2
 _MASK_SIZE = (96, 54)  # built small, then smoothly scaled to the canvas
 
 

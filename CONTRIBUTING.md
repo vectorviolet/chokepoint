@@ -135,6 +135,11 @@ Locally: `uv run python scripts/build_web.py`, then serve `build/web/` with any 
 (`python -m http.server`) and open it in a desktop browser. `--stage-only` skips pygbag; CI runs
 that on every PR. `--check-limits` checks an existing `build/web` against itch.io's limits.
 
+`.github/workflows/web-smoke.yml` (pygamine's reusable workflow, ADR 0012 there) builds the bundle on every push to `main`
+and on **Run workflow**, starts it in headless Chrome, clicks "CLICK TO PLAY" and waits for the game's first frame; a failure uploads
+the console log and a screenshot as the artifact `web-smoke`. It is not a required check and does not run on pull requests (it
+needs pygbag's CDN). Locally, after `scripts/build_web.py`: `uv run python -m pygamine.devtools.web_smoke`.
+
 After the **first** release that pushes an `html5` build, the owner sets it up once on the itch.io
 edit page (the tag run can't do this):
 
