@@ -23,7 +23,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - The mouse cursor is Kenney's: a pointer, a hand over buttons and things you can select, and a crosshair while placing a tower. On desktop it is the system's hardware cursor, so it never lags behind the mouse; the browser build now shows the same Kenney cursor drawn by the game (pygamine's software fallback) instead of the system arrow ([#219](https://github.com/vectorviolet/chokepoint/pull/219), [devlog](docs/devlog/2026-11-30-kenney-cursor.md)).
 - While you place a tower the round, lives, selected tower's info panel and the button panel slide out of the way (the coin counter stays); the tower panel hides too with the new Settings > GAME toggle "Hide tower panel while placing" (off by default). Everything returns after a purchase or a right-click cancel ([#222](https://github.com/vectorviolet/chokepoint/pull/222), [devlog](docs/devlog/2026-12-05-placement-hud-and-spend-feedback.md)).
 - Spending coins (buying a tower, upgrading a tower or the planes) shows a red floating "-$N" beside the coin counter and tints the counter red for a moment ([#222](https://github.com/vectorviolet/chokepoint/pull/222), [devlog](docs/devlog/2026-12-05-placement-hud-and-spend-feedback.md)).
-- Two debug tools for development: F1 shows more (FPS, frame time, frame cap, window, current panel, the object under the mouse and versions) and F2 outlines the buttons and panels of the current screen and names the one under the mouse.
+- Two debug tools for development: F1 shows more (FPS, frame time, frame cap, window, current panel, the object under the mouse and versions) and F2 outlines the buttons and panels of the current screen and names the one under the mouse ([#228](https://github.com/vectorviolet/chokepoint/pull/228)).
 
 ### Changed
 
@@ -36,7 +36,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 
 - The installer only clears `_internal` in a folder that already holds Chokepoint, so a shared folder like `C:\Games` is never wiped.
 - "Pause on focus loss" works in the web build: switching to another browser tab or window opens the pause menu, and edge scrolling stops while the page is unfocused ([#204](https://github.com/vectorviolet/chokepoint/pull/204)).
-- Starting the music no longer freezes the game for a moment: it is streamed instead of loaded whole first.
+- Starting the music no longer freezes the game for a moment: it is streamed instead of loaded whole first ([#228](https://github.com/vectorviolet/chokepoint/pull/228)).
 
 ### Development
 
@@ -51,7 +51,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - Docs: the store pricing is $0 or donate, suggested $2.00, like every VectorViolet game ([#209](https://github.com/vectorviolet/chokepoint/pull/209)).
 - Bump pygamine to 78c9e0e and use its `pygamine.web`, F11 fullscreen, notice and version label instead of the game's own `util/web.py` and `cycle_window_mode` override; the build bundles `pyproject.toml` for the version ([#214](https://github.com/vectorviolet/chokepoint/pull/214)).
 - Performance: a frame-time benchmark (`scripts/benchmark_frame.py`), a non-required frame-time workflow (`perf.yml`), per-frame work budgets in the tests, and a faster battle loop: the late-wave frame (300 enemies, 150 towers) takes about half the time; the tank turret is drawn in 2 degree steps, nothing else changes in play ([#223](https://github.com/vectorviolet/chokepoint/pull/223), [devlog](docs/devlog/2026-12-05-frame-time.md)).
-- Bump pygamine to v1.1.0 (exact frame cap, streamed music, F1/F2 debug tools); `tests/test_master_volume.py` reads the music volume from `mixer.music`. A new `web-smoke.yml` workflow starts the web build in headless Chrome on pushes to `main` and on demand (not a required check); the debug panel reuses the engine's cached font.
+- Bump pygamine to v1.1.0 (exact frame cap, streamed music, F1/F2 debug tools); `tests/test_master_volume.py` reads the music volume from `mixer.music`. A new `web-smoke.yml` workflow starts the web build in headless Chrome on pushes to `main` and on demand (not a required check); the debug panel reuses the engine's cached font ([#228](https://github.com/vectorviolet/chokepoint/pull/228)).
 
 
 ## [1.1.0] – 2026-11-13
