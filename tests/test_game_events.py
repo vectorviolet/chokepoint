@@ -87,8 +87,8 @@ class FakeSettingsTabs:
     def __init__(self):
         self.events = []
 
-    def note_input(self, event) -> None:
-        self.events.append(event)
+    def note_press(self, event, mouse_position) -> None:
+        self.events.append((event, mouse_position))
 
 
 class FakeCamera:
@@ -790,14 +790,14 @@ def test_the_game_panel_has_no_music_toggle():
     assert "music_toggle_icon" not in game.panel_manager["game"]
 
 
-def test_settings_events_tell_the_page_which_device_moved():
+def test_settings_events_tell_the_page_about_held_slider_presses():
     game = FakeGame()
     game.panel_manager["settings"]["back"].clicked = True
     event = click_up()
 
     game._handle_settings_event(event)
 
-    assert game.settings_tabs.events == [event]
+    assert game.settings_tabs.events == [(event, game.mouse.position)]
 
 
 def test_settings_tab_click_opens_that_tab():

@@ -103,7 +103,7 @@ def make_game(**overrides):
     # a bare namespace stands in for it so tests can set those attributes.
     game.display = SimpleNamespace()
     game.mouse = SimpleNamespace(position=(0, 0))
-    game.settings_tabs = SimpleNamespace(refresh=Spy())
+    game.settings_tabs = SimpleNamespace(refresh=Spy(), note_input=Spy())
     game.game_state = GameState(start_money=500, start_lives=10)
     game.panel_manager = FakePanelManager({"game": make_game_panel()})
     game._bind_popup_objects()

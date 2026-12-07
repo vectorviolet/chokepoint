@@ -519,7 +519,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             controller.buttons[0].focused = False
             focus.focused = True
         self.menu_controllers["settings"] = controller
-        self.settings_tabs.refresh()  # the lit row and tab follow the focus
+        self.settings_tabs.refresh(self.mouse.position)  # the lit row and tab follow
 
     def _focused_settings_button(self) -> str | None:
         """Name of the Settings button the keyboard focus is on, if any."""
@@ -1079,6 +1079,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             return
         if self._swallow_input(event):
             return
+        self.settings_tabs.note_input(event)  # on every page: which device moved last
         self.panel_manager.handle_event(event, self.mouse.position)
         if controller := self.menu_controllers.get(self.panel_manager.current_panel):
             controller.handle_event(event, self.mouse.position)

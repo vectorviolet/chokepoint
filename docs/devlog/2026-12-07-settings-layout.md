@@ -68,7 +68,11 @@ The numbers (1920x1080 layout, scaled with the UI scale like the other chrome):
   Fira Sans Bold 34, a `>` button; or the slider and its percentage on AUDIO. Thin lines between
   rows (never for a row the browser hides). The row under the mouse, or the one holding the
   keyboard focus, gets a lighter rounded background. Only one row is lit: the one the mouse or
-  the keyboard moved to last.
+  the keyboard moved to last (so opening Settings with the keyboard lights the focus, never a
+  row the mouse happens to rest on). A held press on a slider keeps that slider's row lit while
+  the pointer wanders. When the mouse moves from one row's arrow to another row's name, the
+  keyboard focus leaves the old arrow for the open tab's button, so only one row looks selected
+  and Enter can't change a row that isn't lit (the lead's rule, from the PR review).
 - "SETTINGS" is the only title (centered, y 60) and the logo is not shown on this page. Back,
   Reset and the music button are unchanged. No scrolling.
 
@@ -92,6 +96,10 @@ the browser (only DISPLAY closed its gaps); `close_hidden_rows` now closes them 
 - One scrolling list (option 3): see above.
 
 ## Result
+
+The lit row (the mouse on Frame rate):
+
+<img src="img/149-after-highlight.png" width="640">
 
 DISPLAY, AUDIO and GAME before and after, in English:
 

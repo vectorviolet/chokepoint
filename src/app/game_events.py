@@ -91,7 +91,7 @@ class GameEventsMixin:
 
     def _handle_settings_event(self, event) -> None:
         panel = self.panel_manager["settings"]
-        self.settings_tabs.note_input(event)
+        self.settings_tabs.note_press(event, self.mouse.position)
         if self._activate(panel["back"], event):
             self._leave_settings()
         elif self._activate(panel["reset"], event):

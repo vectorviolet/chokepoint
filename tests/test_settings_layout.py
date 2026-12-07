@@ -375,13 +375,11 @@ def test_only_one_row_is_lit_whichever_moved_last(game):
     move_mouse(game, (last.left + 40, last.centery))  # the mouse moves to the last
     assert backdrop.hot_row == len(names) - 1
     key_up(game, pygame.K_DOWN)  # the keyboard takes over, mouse resting
-    focused = game.menu_controllers["settings"].focused
-    assert focused is not None
-    focused_row = {r.button: r.name for r in row_buttons("display")}[
-        game.settings_tabs.name_of(focused)
-    ]
-    assert backdrop.hot_row == names.index(focused_row)
-    assert backdrop.hot_row != len(names) - 1  # not the row the mouse rests on
+    # The mouse lit another row than the focused one, so the focus moved to the
+    # open tab; Down walks on from there (to AUDIO), and the keyboard lights
+    # what has the focus: a tab, not the row the mouse rests on.
+    assert focused_name(game) == "tab_audio_button"
+    assert backdrop.hot_row is None
 
 
 def test_a_hidden_row_is_never_lit_or_drawn(game):
@@ -582,3 +580,145 @@ def test_the_hand_shows_over_every_control_and_tab_and_nowhere_else(game):
         p["settings_backdrop"].rect.bottom - 5,
     )
     assert game.game_cursor.update(p, blank, None) == POINTER
+
+
+# -- review findings of PR #230 ---------------------------------------------------
+
+
+def press(game, key):
+    for kind in (pygame.KEYDOWN, pygame.KEYUP):
+        game.handle_event(pygame.event.Event(kind, key=key, mod=0, unicode=""))
+    game.update()
+
+
+def focused_name(game):
+    return game._focused_settings_button()
+
+
+def open_with_keyboard(game, origin):
+    """Opens Settings the way a keyboard player does: Enter on the focused
+    Settings button of the main menu, or of the pause menu."""
+    if origin == "game":
+        game._start_new_game()
+        game._open_pause_menu()
+        game.update()
+        button = game.panel_manager["game"]["pause_settings"]
+        button.focused = True
+        press(game, pygame.K_RETURN)
+    else:
+        game.panel_manager.current_panel = "main_menu"
+        controller = game.menu_controllers["main_menu"]
+        for _ in range(6):
+            if controller.focused is game.panel_manager["main_menu"]["settings"]:
+                break
+            press(game, pygame.K_DOWN)
+        press(game, pygame.K_RETURN)
+    assert game.panel_manager.current_panel == "settings"
+
+
+@pytest.mark.parametrize("origin", ["main_menu", "game"])
+def test_opening_settings_with_the_keyboard_lights_what_has_the_focus(game, origin):
+    """The mouse was used on a previous visit and now rests where a row is: the
+    keyboard that opened the page lights the focus (a tab), not that row."""
+    p = panel(game)
+    game._open_settings("main_menu")
+    row = p["show_fps_row"].rect
+    move_mouse(game, (row.left + 200, row.centery))  # the mouse lit a row
+    assert p["settings_backdrop"].hot_row is not None
+    game._leave_settings()
+    open_with_keyboard(game, origin)
+    assert p["settings_backdrop"].hot_row is None
+    assert focused_name(game) == "tab_display_button"
+
+
+def test_opening_settings_with_a_click_lights_the_row_under_the_mouse(game):
+    p = panel(game)
+    row = p["show_fps_row"].rect
+    button = game.panel_manager["main_menu"]["settings"]
+    game.mouse.position = button.rect.center
+    click(game, button.rect.center)
+    assert game.panel_manager.current_panel == "settings"
+    game.mouse.position = (row.left + 200, row.centery)
+    game.handle_event(
+        pygame.event.Event(
+            pygame.MOUSEMOTION, pos=game.mouse.position, rel=(0, 0), buttons=(0, 0, 0)
+        )
+    )
+    game.update()
+    names = visible_rows("display")
+    assert p["settings_backdrop"].hot_row == names.index("show_fps")
+
+
+def test_returning_to_a_tab_after_using_the_mouse_follows_the_keyboard(game):
+    p = panel(game)
+    open_tab(game, "display")
+    row = p["show_fps_row"].rect
+    move_mouse(game, (row.left + 200, row.centery))
+    assert p["settings_backdrop"].hot_row is not None
+    press(game, pygame.K_DOWN)  # the keyboard takes over, the mouse rests
+    game._show_settings_tab("audio")
+    game._show_settings_tab("display")
+    game.update()
+    focused = game.menu_controllers["settings"].focused
+    assert focused is not None
+    assert p["settings_backdrop"].hot_row != visible_rows("display").index("show_fps")
+
+
+def test_only_one_row_looks_selected_and_enter_never_changes_another(game, monkeypatch):
+    """The mouse leaves a row's arrow for another row's name: the focus leaves
+    the arrow (to the open tab), so the old arrow loses its hover look and Enter
+    changes nothing. (Slider rows have no arrows to come from; the focus rule is
+    the same for them.)"""
+    p = panel(game)
+    open_tab(game, "display")
+    calls = []
+    for handler in {r.handler for t in SETTINGS_TABS for r in t.rows}:
+        monkeypatch.setattr(
+            game, handler, lambda arg, handler=handler: calls.append((handler, arg))
+        )
+    arrow = p["window_mode_next_button"]
+    move_mouse(game, arrow.rect.center)
+    assert arrow.focused
+    own = p["window_mode_row"].rect
+    move_mouse(game, (own.left + 60, own.centery))  # its own row's name: stays
+    assert arrow.focused
+    target = p["version_label_row"].rect
+    move_mouse(game, (target.left + 60, target.centery))
+    assert not arrow.focused
+    assert arrow._active_surface is arrow.images[None]  # no hover picture
+    assert focused_name(game) == "tab_display_button"
+    assert p["settings_backdrop"].hot_row == visible_rows("display").index(
+        "version_label"
+    )
+    press(game, pygame.K_RETURN)
+    assert calls == []
+    assert sum(b.focused for b in game.menu_controllers["settings"].buttons) == 1
+
+
+def test_a_held_press_on_a_slider_keeps_its_row_lit_wherever_the_pointer_goes(game):
+    p = panel(game)
+    open_tab(game, "audio")
+    backdrop = p["settings_backdrop"]
+    names = visible_rows("audio")
+    slider = p["master_volume_slider"].rect
+    move_mouse(game, slider.center)
+    game.handle_event(
+        pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=slider.center)
+    )
+    for target in (
+        (slider.centerx + 20, p["music_volume_row"].rect.centery),  # another row
+        (5, 5),  # outside the panel
+        p["tab_game_button"].rect.center,  # over a tab
+    ):
+        game.mouse.position = target
+        game.handle_event(
+            pygame.event.Event(
+                pygame.MOUSEMOTION, pos=target, rel=(1, 0), buttons=(1, 0, 0)
+            )
+        )
+        game.update()
+        assert backdrop.hot_row == names.index("master_volume"), target
+    game.handle_event(pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=(5, 5)))
+    row = p["music_volume_row"].rect
+    move_mouse(game, (row.left + 60, row.centery))
+    assert backdrop.hot_row == names.index("music_volume")  # the normal rule again

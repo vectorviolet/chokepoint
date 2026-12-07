@@ -223,6 +223,9 @@ class SettingsTabs:
         # the row and tab (never both, so one row is lit at a time).
         self.mouse_mode = False
         self._mouse_position: tuple[float, float] | None = None
+        # The row whose slider a held mouse press began on: it stays the lit
+        # row until the button is released, wherever the pointer goes.
+        self._dragged_row: str | None = None
         self.select(active)
 
     def tab(self, key: str) -> SettingsTab:
@@ -233,6 +236,7 @@ class SettingsTabs:
         button and hides the buttons of tabs that aren't shown yet."""
         assert self.tab(key).shown, f"settings tab {key!r} is hidden"
         self.active = key
+        self._dragged_row = None
         for tab in SETTINGS_TABS:
             is_open = tab.key == key
             self.panel[tab.group].active = is_open
@@ -252,8 +256,26 @@ class SettingsTabs:
             pygame.event.Event(pygame.MOUSEMOTION, pos=_OFFSCREEN), _OFFSCREEN
         )
 
+    def note_press(self, event, mouse_position: tuple[float, float]) -> None:
+        """Tracks a held press on a slider (`mouse_position` is where the mouse
+        is): while it lasts that slider's row stays the lit one."""
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            self._dragged_row = None
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            self._dragged_row = next(
+                (
+                    name
+                    for name in self.tab(self.active).visible_row_names
+                    if f"{name}_slider" in self.panel
+                    and self.panel[f"{name}_slider"].is_mouse_over(mouse_position)
+                ),
+                None,
+            )
+
     def note_input(self, event) -> None:
-        """Tells which device moved last (any mouse event or any key)."""
+        """Tells which device moved last (any mouse event or any key), on any
+        page: opening Settings with the keyboard must not light a row because
+        the mouse was last used on an earlier visit."""
         if event.type in (
             pygame.MOUSEMOTION,
             pygame.MOUSEBUTTONDOWN,
@@ -278,7 +300,9 @@ class SettingsTabs:
         hot_tab: str | None = None
         hot_row: int | None = None
         mouse = self._mouse_position
-        if self.mouse_mode and mouse is not None:
+        if self._dragged_row in row_names:
+            hot_row = row_names.index(self._dragged_row)
+        elif self.mouse_mode and mouse is not None:
             hot_tab = next(
                 (t.key for t in shown if self.panel[t.button].is_mouse_over(mouse)),
                 None,
@@ -286,6 +310,7 @@ class SettingsTabs:
             hot_row = next(
                 (i for i, rect in enumerate(rows) if rect.collidepoint(mouse)), None
             )
+            self._release_focus_from_other_rows(tab, row_names, hot_row)
         if hot_tab is None and hot_row is None:
             focused = next((b for b in self.focus_order() if b.focused), None)
             if focused is not None:
@@ -300,6 +325,28 @@ class SettingsTabs:
             self.panel[f"{t.button}_text"].set_color(TAB_TEXT_COLORS[look])
             looks.append((self.panel[t.button].rect, look))
         self.backdrop.show(looks, rows, hot_row)
+
+    def _release_focus_from_other_rows(
+        self, tab: SettingsTab, row_names: tuple[str, ...], hot_row: int | None
+    ) -> None:
+        """Only one row ever looks selected, and Enter never changes a row other
+        than the lit one: when the mouse is over a row but not over one of its
+        buttons (its name, its value, a slider) and the keyboard focus is on a
+        button of a different row, the focus moves to the open tab's button
+        (which looks as it did, and Enter there only reopens the tab)."""
+        mouse = self._mouse_position
+        if hot_row is None or mouse is None:
+            return
+        lit = row_names[hot_row]
+        row_buttons = {r.button for r in tab.visible_rows}
+        own = {r.button for r in tab.visible_rows if r.name == lit}
+        if any(self.panel[name].is_mouse_over(mouse) for name in own):
+            return  # the focus follows the mouse onto its own buttons
+        focused = next((b for b in self.focus_order() if b.focused), None)
+        if focused is None or self.name_of(focused) not in row_buttons - own:
+            return
+        focused.focused = False
+        self.panel[tab.button].focused = True
 
     def focus_order(self) -> list:
         """Buttons the keyboard cycles: the shown tab buttons, the open tab's
