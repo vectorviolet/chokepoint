@@ -215,6 +215,26 @@ Shots in flight outlive their shooter: when a plane leaves the map, a tower is s
 
 Targeting goes through per-tick spatial grids (`src/gameplay/combat/targeting.py`): `BattleSimulation` builds an `EnemyGrid` for ground towers in `_update_towers` and a `TowerGrid` (as `tower_grid`) for tanks in `_update_enemies`. They must pick exactly what a full scan would (nearest, first in list on a tie, inclusive range; a tower's optional blind spot, `min_ranges` in `config/towers.yaml` -- only the heavy cannon has one -- is exclusive at its edge: targetable when `min_range < distance <= range`); `tests/test_targeting.py` checks that against the old algorithms.
 
+### Debug keys
+
+F1 and F2 are pygamine's (its ADR 0014); the game adds the battle's part in `src/ui/debug_borders.py`.
+**F1** shows the engine's panel (frame times, window, panel, version) with three more lines during a
+battle, from `Game.debug_lines()`: enemies, towers (ground and planes) and shots in flight (orphans
+included, muzzle flashes not), counted by `count_lines()`; `Game.draw_debug()` keeps the mouse and
+camera info block at the top left. **F2** outlines the HUD's objects (the engine) and, in a battle with
+no popup open, the world's sprites: `Game._draw_world_borders()` calls `draw_world_borders()` at the
+end of `_draw_game()`, so the HUD and popups cover the outlines like they cover the sprites (not in the
+engine's `draw_debug_borders()` hook, which runs after them; the menu demo has none). Colors: green =
+the sprite as drawn (`Camera.draw()`'s box; a turret's platform, a tank's turret and a plane's shadow
+get their own), red = the area a shot uses (a missile's or shell's `EXPLODE_DISTANCE`, a bomb's
+`radius`), cyan = the click area (`click_rect()` and `tile_rect()` in `tower_placement.py`, which the
+clicks use; a ground tower's tile coincides with its platform's green box, so there the shared edge
+alternates cyan and green dashes), white cross = the `position` that distances use, magenta = the range (a plane's is its
+splash radius) and a cannon's blind spot, only for the hovered and the selected tower, yellow = the
+object under the mouse (`TowerPlacementController.object_at()`, the click order; none over the HUD or the selected tower's sell/upgrade buttons) with a label. The
+numbers must come from the game's own constants and methods, not copies; `tests/test_debug_borders.py`
+draws each part (sprite, platform, turret, shadow) alone and compares its box with its own pixels. Nothing runs with both keys off.
+
 ### Projectiles / IGameContext
 
 `Projectile` and `MuzzleFlash` (in `src/gameplay/combat/projectile.py`) receive an `IGameContext` on `update()`. `Game` satisfies this protocol via `.enemies`, `.towers`, `.speed`, `.time_ms`, `.map_width`, `.map_height`, `.increase_money()`, `.bomb_landed()`, `.target_hit()` and `.tower_destroyed()`. This avoids circular imports — projectiles never import `Game`.

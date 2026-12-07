@@ -6,6 +6,7 @@ from pygamine import PanelManager
 from pygamine import Camera
 from util.constants import TILE_SIZE, HALF_TILE
 from domain.game_state import GameState, TowerConfig
+from gameplay.combat.enemy import Enemy
 from gameplay.towers import BaseTower, PlaneTower, TowerFactory
 from ui.game_cursor import BUY_BUTTON, PLACE, SELECT
 from ui.range_ring import draw_range_ring
@@ -30,6 +31,19 @@ SHORTCUT_TEXT_COLOR = (255, 255, 255)
 # World px added around an enemy's sprite rect when testing a click on it,
 # so a moving enemy is easy to hit.
 ENEMY_CLICK_PADDING = 8
+
+
+def click_rect(sprite_rect: pygame.Rect) -> pygame.Rect:
+    """The world area that picks an enemy or a plane: its sprite rect grown by
+    ENEMY_CLICK_PADDING on every side."""
+    pad = ENEMY_CLICK_PADDING * 2
+    return sprite_rect.inflate(pad, pad)
+
+
+def tile_rect(row: int, col: int) -> pygame.Rect:
+    """The world area of a map tile: a click anywhere on it picks the ground
+    tower that stands there."""
+    return pygame.Rect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
 
 
 # Multiplied into the tower preview while the hovered tile can't be built on.
@@ -135,7 +149,7 @@ class TowerPlacementController:
             btn = self._panel_manager["game"][f"buy_tower_{i + 1}"]
             if btn.active and btn.is_mouse_over(mouse_pos):
                 return BUY_BUTTON
-        if not self._game_area.collidepoint(mouse_pos) or self._is_over_ui(mouse_pos):
+        if not self._game_area.collidepoint(mouse_pos) or self.is_over_ui(mouse_pos):
             return None
         if self.is_construct_mode():
             return PLACE
@@ -155,12 +169,42 @@ class TowerPlacementController:
         return SELECT if self.get_clicked_tower() else None
 
     def get_clicked_tower(self) -> BaseTower | None:
+        return self._tower_on_tile(self.cursor_row, self.cursor_col)
+
+    def _tower_on_tile(self, row: int | None, col: int | None) -> BaseTower | None:
         for tower in self._towers:
             if tower.get_blocking_position() is None:
                 continue  # a plane: it has flown off its tile and can't be selected or sold
-            if self.cursor_col == tower.col and self.cursor_row == tower.row:
+            if col == tower.col and row == tower.row:
                 return tower
         return None
+
+    def object_at(self, mouse_pos: tuple) -> BaseTower | Enemy | None:
+        """What a click on the map at `mouse_pos` (screen) would pick, in
+        _handle_selection()'s order: a plane, else an enemy, else a ground
+        tower; None over the HUD, over the selected tower's sell or upgrade
+        button (a click there acts on that tower), outside the map and while a
+        tower is being placed (the click places it instead). Changes nothing."""
+        if (
+            self.is_construct_mode()
+            or not self._game_area.collidepoint(mouse_pos)
+            or self.is_over_ui(mouse_pos)
+        ):
+            return None
+        selected = self._game_state.selected_tower
+        if (
+            selected is not None
+            and selected in self._towers
+            and selected.hits_action_button(mouse_pos, self._camera)
+        ):
+            return None  # a click sells or upgrades the selected tower instead
+        plane = self.get_clicked_plane(mouse_pos)
+        if plane is not None:
+            return plane
+        enemy = self.get_clicked_enemy(mouse_pos)
+        if enemy is not None:
+            return enemy
+        return self._tower_on_tile(*self._tile_at(mouse_pos))
 
     def get_clicked_enemy(self, mouse_pos: tuple):
         """The enemy under `mouse_pos` (screen), or None. An enemy is hit
@@ -171,9 +215,8 @@ class TowerPlacementController:
             return None
         world = self._camera.screen_to_world(mouse_pos)
         point = (int(world.x), int(world.y))
-        pad = ENEMY_CLICK_PADDING * 2
         for enemy in reversed(self._enemies):
-            if enemy.rect.inflate(pad, pad).collidepoint(point):
+            if click_rect(enemy.rect).collidepoint(point):
                 return enemy
         return None
 
@@ -186,18 +229,17 @@ class TowerPlacementController:
             return None
         world = self._camera.screen_to_world(mouse_pos)
         point = (int(world.x), int(world.y))
-        pad = ENEMY_CLICK_PADDING * 2
         for tower in reversed(self._towers):
             if not isinstance(tower, PlaneTower):
                 continue
-            if tower.sprite_rect().inflate(pad, pad).collidepoint(point):
+            if click_rect(tower.sprite_rect()).collidepoint(point):
                 return tower
         return None
 
     def handle_event(self, event, mouse_pos: tuple) -> None:
         self._handle_buy_tower_buttons(event, mouse_pos)
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
-            if self._is_over_ui(mouse_pos):
+            if self.is_over_ui(mouse_pos):
                 return
             # A click on the selected tower's own upgrade/sell button keeps
             # it selected (and its info panel open) rather than counting as
@@ -219,7 +261,8 @@ class TowerPlacementController:
         self._game_state.selected_tower = None
         self._game_state.selected_enemy = None
 
-    def _is_over_ui(self, mouse_pos: tuple) -> bool:
+    def is_over_ui(self, mouse_pos: tuple) -> bool:
+        """Whether `mouse_pos` is on an active, visible HUD object."""
         for obj in self._panel_manager["game"].values():
             if hasattr(obj, "active") and not obj.active:
                 continue

@@ -41,6 +41,20 @@ uv run --group build python scripts/capture_readme.py
 This captures screenshots and a six-second GIF headlessly, using temporary saves and checking
 that the real save directories remain unchanged.
 
+## Debug keys
+
+Two keys help while developing (pygamine's; they cost nothing while off):
+
+- **F1** shows an info panel at the top right: frame times, window size, current panel, the object
+  under the mouse and versions, and in a battle the number of enemies, towers (ground and planes)
+  and shots in flight.
+- **F2** outlines things. On every screen it outlines the buttons and panels; in a battle it also
+  outlines each tower, enemy and shot (green), what a shot hits (red), what a click picks (cyan),
+  the position distances are measured to (white cross), and, for the tower under the mouse and the
+  selected one, its range (magenta). The object under the mouse is yellow with a label.
+
+The colors and the reasons are in [the devlog entry](docs/devlog/2026-12-07-debug-borders.md).
+
 ## Stats reference
 
 Every tower level, enemy and wave with its numbers (price, range, DPS, HP and kill money per

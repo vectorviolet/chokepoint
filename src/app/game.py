@@ -71,6 +71,7 @@ from ui.hud_slide import PLACEMENT_HIDDEN, HudSlide
 from ui.bomb_impact_feedback import BombImpactFeedback, ExplosionFrames
 from ui.death_feedback import DeathFeedback
 from ui.hit_feedback import HitFeedback
+from ui.debug_borders import count_lines, draw_world_borders
 from ui.range_area import RangeArea
 from ui.kill_feedback import KillFeedback
 from ui.spend_feedback import SpendFeedback
@@ -1240,6 +1241,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.tower_controller.draw(canvas, self.mouse.position)
         self._draw_selected_tower_ui()
         self.enemy_hp_label.draw(canvas, self.camera, self._selected_enemy())
+        if self._show_debug_borders and not self._any_popup_open():
+            self._draw_world_borders(canvas)
         self.life_lost_feedback.draw(canvas)  # under the HUD
         canvas.set_clip(old_clip)
 
@@ -1285,17 +1288,32 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     # ── debug ─────────────────────────────────────────────────────────────────
 
+    def _draw_world_borders(self, canvas: pygame.Surface) -> None:
+        """F2's borders for the battle's sprites, drawn with the battle so the
+        HUD and the popups cover them, as they cover the sprites. The engine
+        outlines the HUD's own objects afterward."""
+        draw_world_borders(
+            canvas,
+            self.camera,
+            self,
+            self.game_area,
+            self.tower_controller.object_at(self.mouse.position),
+            self._selected_tower(),
+        )
+
     @override
     def draw_debug(self):
         if not self._is_in_debug_mode:
             return
 
-        debug_info = [
-            self.mouse.info(),
-            self.camera.info(),
-            self.panel_manager["main_menu"]["play"].info(),
-        ]
+        debug_info = [self.mouse.info(), self.camera.info()]
         Debug.draw(self.window, Debug.get_font("Consolas", 20, system=True), debug_info)
+
+    @override
+    def debug_lines(self) -> list[str]:
+        if self.panel_manager.current_panel != "game":
+            return []  # the menus' demo battle is not the player's
+        return count_lines(self)
 
     # ── exit ──────────────────────────────────────────────────────────────────
 
