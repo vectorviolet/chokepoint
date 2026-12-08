@@ -27,6 +27,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - Settings > DISPLAY has a "Frame rate" row (30 to 240, No limit; the entry matching your screen's refresh rate is marked "(SCREEN)" and is the default, a plain frame cap, saved as "screen" so it follows your monitor; hidden in the browser, which paces the frames itself) and a "Show FPS" toggle (a small frame counter in the top-right, off by default). The game speed does not depend on either ([#229](https://github.com/vectorviolet/chokepoint/pull/229), [devlog](docs/devlog/2026-12-07-frame-rate-and-show-fps.md)).
 - In a battle F2 also outlines every tower, enemy and shot with the sprite's box, what a shot hits and what a click picks (and the range of the tower under the mouse or selected), and F1's panel counts enemies, towers and shots in flight; the old "StateObject Info" block no longer shows the Play button ([#231](https://github.com/vectorviolet/chokepoint/pull/231), [devlog](docs/devlog/2026-12-07-debug-borders.md)).
 - Settings > DISPLAY > UI scale (80 / 90 / 100 / 110 / 125%), applied a moment after the last click ([#232](https://github.com/vectorviolet/chokepoint/pull/232)). The default UI is now 80% of its old size (that is the new 100%; 125% is the old size, and the browser version starts there); the music button, counters and tower info panel keep to the corner, and the buy bar's last price no longer sticks out at 1280x720. The Credits Back button is the size of Settings' Back ([devlog](docs/devlog/2026-12-07-ui-scale.md)).
+- Camera controls: W A S D and the arrow keys scroll the map in a battle (also while the run is paused or a tower is being placed), and holding the right button and dragging pans it (the map follows the mouse; a drag no longer cancels placing or the selection, a plain right click still does). Settings > CONTROLS has Edge scroll and Right-drag pan checkboxes (both on by default) and Scroll speed and Drag speed sliders (25 to 200%, default 100%) ([#236](https://github.com/vectorviolet/chokepoint/pull/236), [devlog](docs/devlog/2026-12-08-camera-controls.md)).
 
 ### Changed
 
@@ -48,6 +49,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - The installer only clears `_internal` in a folder that already holds Chokepoint, so a shared folder like `C:\Games` is never wiped.
 - "Pause on focus loss" works in the web build: switching to another browser tab or window opens the pause menu, and edge scrolling stops while the page is unfocused ([#204](https://github.com/vectorviolet/chokepoint/pull/204)).
 - Starting the music no longer freezes the game for a moment: it is streamed instead of loaded whole first ([#228](https://github.com/vectorviolet/chokepoint/pull/228)).
+- The map no longer edge-scrolls behind the victory and game-over popups when the mouse is near a screen edge (it already stopped behind the pause menu) ([#236](https://github.com/vectorviolet/chokepoint/pull/236)).
 
 ### Development
 

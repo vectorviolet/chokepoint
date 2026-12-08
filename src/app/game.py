@@ -19,6 +19,14 @@ from app.settings_tabs import (
     SettingsTabs,
 )
 from app.volume_settings import VOLUME_SETTINGS, VolumeSetting, saved_volume
+from app import keyboard_camera
+from app.camera_settings import (
+    SPEED_SETTINGS,
+    SpeedSetting,
+    clamp_percent,
+    saved_speed,
+    slider_from_percent,
+)
 from pygamine import ALPHA_BLIT
 from pygamine import Application
 from pygamine import AssetManager
@@ -218,6 +226,19 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
                 saved_settings, volume.key, audio[volume.key]
             )
 
+        # The camera speeds (percent): missing or broken values load the shipped
+        # default; out-of-range ones are clamped and rounded to a step.
+        self._default_camera_speeds = {
+            setting.key: clamp_percent(camera[setting.key])
+            for setting in SPEED_SETTINGS
+        }
+        self.camera_speeds: dict[str, int] = {
+            key: saved_speed(saved_settings, key, default)
+            for key, default in self._default_camera_speeds.items()
+        }
+        # 100% of the Scroll speed: camera.speed in config/settings.yaml.
+        self._camera_base_speed = camera["speed"]
+
         # Pause the run as each wave is cleared (the HUD's hourglass toggle).
         # A global setting: old settings files without it load as off.
         self.auto_pause: bool = bool(
@@ -287,6 +308,11 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._applied_ui_step = self.ui_scale_step
         self._ui_scale_wait_ms: float | None = None  # None: nothing pending
         self._held_buttons: set[int] = set()  # mouse buttons currently down
+        # The right button press being held has panned the map (a drag): its
+        # release is then no right-click. Set when a camera event leaves the
+        # camera dragging, cleared by the next right press and by every right
+        # release (handle_event), wherever that release went.
+        self._right_dragged = False
         if ui_steps.is_valid(saved_step):
             self.ui_scale_step = saved_step
 
@@ -322,6 +348,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             zoom_min=camera["zoom_min"],
             zoom_max=camera["zoom_max"],
         )
+        self._apply_camera_settings()
         self.panel_manager = PanelManager(starting_tab="main_menu")
 
         self.load_panels(window_transform)
@@ -505,6 +532,14 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             slider.set_value(getattr(self.audio, volume.getter)())
             slider.on_change = partial(self._on_volume_changed, volume)
             self._refresh_volume_label(volume)
+        for speed in SPEED_SETTINGS:
+            settings_panel[speed.slider].set_value(
+                slider_from_percent(self.camera_speeds[speed.key])
+            )
+            settings_panel[speed.slider].on_change = partial(
+                self._on_speed_changed, speed
+            )
+            self._refresh_speed_label(speed)
         self._refresh_music_toggles()
         self._refresh_toggle_boxes()
 
@@ -797,6 +832,32 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             f"{round(getattr(self.audio, volume.getter)() * 100)}%"
         )
 
+    def _refresh_speed_label(self, speed: SpeedSetting) -> None:
+        self.panel_manager["settings"][speed.label].set_text(
+            f"{self.camera_speeds[speed.key]}%"
+        )
+
+    def set_camera_speed(self, key: str, percent: int) -> None:
+        """Sets the Scroll speed or Drag speed (`key`: one of SPEED_SETTINGS) to
+        `percent` (25-200 in steps of 5), applied at once. Raises ValueError,
+        changing nothing, for any other value."""
+        if key not in self.camera_speeds or clamp_percent(percent) != percent:
+            raise ValueError(f"invalid camera speed {key!r}: {percent!r}")
+        self.camera_speeds[key] = percent
+        self._apply_camera_settings()
+
+    def _apply_camera_settings(self) -> None:
+        """Hands the CONTROLS settings to the camera: edge scroll and right-drag
+        pan on or off, the scroll speed (a share of `camera.speed`, which the
+        edge scroll and the keyboard both use) and the drag factor (1.0 = the
+        map follows the mouse 1:1). Turning drag pan off ends a drag in progress."""
+        self.camera.edge_scroll_enabled = self.toggles["edge_scroll"]
+        self.camera.drag_pan_enabled = self.toggles["drag_pan"]
+        self.camera.speed = (
+            self._camera_base_speed * self.camera_speeds["scroll_speed"] / 100
+        )
+        self.camera.drag_pan_sensitivity = self.camera_speeds["drag_speed"] / 100
+
     # ── settings persistence ─────────────────────────────────────────────────
     #
     # Window mode/resolution persistence itself lives in Application now
@@ -825,6 +886,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self.menu_demo.set_reduce_flashing(on)
         elif key == "version_label":
             self.version_label.enabled = on
+        elif key in ("edge_scroll", "drag_pan"):
+            self._apply_camera_settings()
         self._refresh_toggle_boxes()
 
     def _save_settings(self) -> None:
@@ -842,6 +905,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
                 "frame_rate": self.frame_rate,
                 "ui_scale": self.ui_scale_step,
                 **self.toggles,
+                **self.camera_speeds,
             }
         )
 
@@ -853,7 +917,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._web_windowed_wanted = self.window_mode != "windowed"
 
     def _reset_settings(self) -> None:
-        """Restores window mode/size, the UI scale, the frame rate, the three volumes and the language (English)
+        """Restores window mode/size, the UI scale, the frame rate, the three volumes, the
+        camera checkboxes and speeds and the language (English)
         to the shipped defaults (not merely the values from the last save), then
         persists immediately -- Reset is a deliberate action, not a live drag,
         so it shouldn't wait for the player to also press Back."""
@@ -872,6 +937,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.keep_placing = self._default_keep_placing
         for key, default in self._default_toggles.items():
             self.set_toggle(key, default)
+        for speed_key, percent in self._default_camera_speeds.items():
+            self.set_camera_speed(speed_key, percent)
         localization.set_language(DEFAULT_LANGUAGE)
         self.frame_rate = DEFAULT_FRAME_RATE
         self._apply_frame_rate()
@@ -1071,6 +1138,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         if self._web_windowed_wanted:
             self._request_web_windowed()
         self._sync_focus()
+        self._end_drag_without_release()
         frame_ms = self._elapsed_frame_ms()
         self._tick_ui_scale(frame_ms)
         self.panel_manager.update()
@@ -1091,6 +1159,24 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self._fullscreen_poll = (self._fullscreen_poll + 1) % FULLSCREEN_POLL_FRAMES
             if not web.is_web() or self._fullscreen_poll == 0:
                 self._refresh_window_mode_label()
+
+    def _end_drag_without_release(self) -> None:
+        """While the right button is held and the camera is blocked (a popup or
+        another page is open, or the window lost focus), the camera forgets that
+        press: a drag in progress ends, and a press that hasn't moved far enough
+        to be a drag yet is dropped, so the map can't jump by the whole distance
+        when the block ends. (Whether a drag's release is a right-click is
+        `_right_dragged`'s.) Turning drag pan off and on again ends both (the
+        camera's public way); the setting itself is unchanged."""
+        if 3 not in self._held_buttons:
+            return
+        if (
+            self.panel_manager.current_panel != "game"
+            or self._any_popup_open()
+            or not self._window_focused
+        ):
+            self.camera.drag_pan_enabled = False
+            self.camera.drag_pan_enabled = self.toggles["drag_pan"]
 
     def _update_cursor(self) -> None:
         """The one place the mouse cursor's state is chosen, once per frame (after
@@ -1129,13 +1215,31 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             return 0.0
         return float(min(MAX_FRAME_MS, max(0, now - last)))
 
+    def _scroll_camera(self, frames: float) -> None:
+        """Edge scroll and the keyboard camera, `frames` ticks' worth of real time.
+        Neither runs behind a popup (pause menu, victory, game over) or with the
+        window unfocused, so the map can't drift. The keyboard (W/A/S/D, the
+        arrows) also works while the run is paused and while placing a tower, but
+        not during a right-drag. Together with the edge scroll it never goes
+        past `camera.speed` on an axis."""
+        if self._any_popup_open() or not self._window_focused:
+            return
+        before = keyboard_camera.center_of(self.camera)
+        self.camera.update_with_mouse(self.mouse.position, frames)
+        if not self.camera.is_dragging:
+            keyboard_camera.scroll(
+                self.camera,
+                keyboard_camera.direction(),
+                self.camera.speed * frames,
+                keyboard_camera.moved_since(self.camera, before),
+            )
+
     def _update_game(self, frame_ms: float) -> None:
         # Input-driven motion follows real time; the simulation runs in fixed
         # ticks so the same game plays out at any frame rate.
         # No scrolling behind the menu, nor while the window is unfocused
         # (whatever "Pause on focus loss" says), so the map can't drift.
-        if not self.pause_panel.is_open and self._window_focused:
-            self.camera.update_with_mouse(self.mouse.position, frame_ms / TICK_MS)
+        self._scroll_camera(frame_ms / TICK_MS)
         self.hud_slide.set_placement_hidden(self._placement_hidden_groups())
         self.hud_slide.update(frame_ms)
         self.kill_feedback.update(frame_ms)
@@ -1169,8 +1273,15 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     @override
     def handle_event(self, event):
+        self._route_event(event)
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 3:
+            self._right_dragged = False  # whoever got this release: the press is over
+
+    def _route_event(self, event) -> None:
         if event.type == pygame.MOUSEBUTTONDOWN:
             self._held_buttons.add(event.button)
+            if event.button == 3:
+                self._right_dragged = False  # a new press, not yet a drag
         elif event.type == pygame.MOUSEBUTTONUP:
             self._held_buttons.discard(event.button)
         if web.is_web():

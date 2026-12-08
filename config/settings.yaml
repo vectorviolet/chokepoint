@@ -18,6 +18,8 @@ gameplay:
   show_fps: false  # Settings > DISPLAY: a small frame rate counter in the top-right; saved in settings
   reduce_flashing: false  # Settings > DISPLAY: no white hit flash, dimmer explosions; saved in settings
   version_label: true  # Settings > DISPLAY: the version in the menus' bottom-right corner; saved in settings
+  edge_scroll: true  # Settings > CONTROLS: the mouse at the screen's edge scrolls the map; saved in settings
+  drag_pan: true  # Settings > CONTROLS: holding the right button and dragging pans the map; saved in settings
 
 hud:
   # How the money number follows the kill coins (it lags the real balance until each coin
@@ -28,7 +30,9 @@ hud:
 
 camera:
   edge_scroll_zone: 30
-  speed: 10
+  speed: 10  # px per tick: Settings > CONTROLS' Scroll speed 100% (edge scroll and the keyboard)
+  scroll_speed: 100  # Settings > CONTROLS: Scroll speed in percent of `speed` (25-200, steps of 5); saved in settings
+  drag_speed: 100  # Settings > CONTROLS: Drag speed in percent (25-200, steps of 5), 100 = the map follows the mouse 1:1; saved in settings
   zoom_step: 0.10
   zoom_min: 0.5
   zoom_max: 2.0

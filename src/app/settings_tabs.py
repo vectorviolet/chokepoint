@@ -8,17 +8,17 @@ rows (a hidden object takes no events and isn't drawn). Layout lives in
 panels.yaml; this module only says which rows each tab has, in order, which the
 browser build hides, and lights the tab and row the mouse or keyboard is on.
 
-To fill a tab that has no rows yet (CONTROLS): copy a row in
-panels.yaml into the tab's group (`parent: <key>_tab`, its own y), list its
-name in that tab's `row_names` and its `<` / `>` buttons in `rows` below (each
-with the Game method that handles it), and set `shown=True`. Its tab button
-then appears and the tab opens like the others.
+To fill a tab that has no rows yet: copy a row in panels.yaml into the tab's
+group (`parent: <key>_tab`, its own y), list its name in that tab's `row_names`
+and its buttons in `rows` below (each with the Game method that handles it), and
+set `shown=True`. Its tab button then appears and the tab opens like the others.
 """
 
 from dataclasses import dataclass
 
 import pygame
 
+from app.camera_settings import DRAG_SPEED, SCROLL_SPEED
 from app.volume_settings import VOLUME_SETTINGS
 from pygamine import web
 from ui.settings_backdrop import HOT, IDLE, OPEN, TAB_TEXT_COLORS
@@ -43,6 +43,8 @@ TOGGLE_SETTINGS = (
     "show_fps",
     "reduce_flashing",
     "version_label",
+    "edge_scroll",
+    "drag_pan",
 )
 
 
@@ -207,6 +209,8 @@ _LANGUAGE_ROW = (
     SettingsRow("language_next_button", "_cycle_language", 1),
 )
 
+_CONTROLS_TOGGLES = toggle_rows("edge_scroll", "drag_pan")
+
 SETTINGS_TABS = (
     SettingsTab(
         "display",
@@ -246,7 +250,17 @@ SETTINGS_TABS = (
         ),
         rows=(*_GAME_TOGGLES, *_LANGUAGE_ROW),
     ),
-    SettingsTab("controls", shown=False),
+    SettingsTab(
+        "controls",
+        shown=True,
+        row_names=(
+            "edge_scroll",
+            SCROLL_SPEED.key,
+            "drag_pan",
+            DRAG_SPEED.key,
+        ),
+        rows=_CONTROLS_TOGGLES,
+    ),
 )
 
 # Not part of a tab: always there, last in the keyboard order.

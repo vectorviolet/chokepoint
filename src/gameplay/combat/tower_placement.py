@@ -260,7 +260,11 @@ class TowerPlacementController:
                 return tower
         return None
 
-    def handle_event(self, event, mouse_pos: tuple) -> None:
+    def handle_event(
+        self, event, mouse_pos: tuple, *, ended_drag: bool = False
+    ) -> None:
+        """`ended_drag`: `event` is the release that ended a right-drag pan,
+        which is no right-click (it cancels nothing)."""
         self._handle_buy_tower_buttons(event, mouse_pos)
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             if self.is_over_ui(mouse_pos):
@@ -274,7 +278,7 @@ class TowerPlacementController:
             if self.is_construct_mode() or not self._handle_tower_actions(mouse_pos):
                 self._handle_selection(mouse_pos)
             self._handle_tower_purchase(mouse_pos)
-        if event.type == pygame.MOUSEBUTTONUP and event.button == 3:
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 3 and not ended_drag:
             self.cancel()
         if event.type == pygame.KEYDOWN:
             self._handle_tower_hotkey(event)

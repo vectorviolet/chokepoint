@@ -127,6 +127,7 @@ def make_game(**overrides):
     game._swallow_release = False
     game._web_windowed_wanted = False
     game._update_cursor = Spy()  # the cursor has its own tests (test_game_cursor.py)
+    game.camera = SimpleNamespace(is_dragging=False)  # update() asks, for a drag to end
     game.toggles = {
         "pause_on_focus_loss": True,
         "hide_tower_panel_while_placing": False,
@@ -378,7 +379,8 @@ def test_elapsed_frame_ms_is_capped_so_a_stall_is_not_replayed(fake_ticks):
 
 def make_updating_game():
     game = make_game()
-    game.camera = SimpleNamespace(update_with_mouse=Spy())
+    game.camera = Camera(Rect(0, 0, 800, 600), 2000, 2000)
+    game.camera.update_with_mouse = Spy()
     game.mouse = SimpleNamespace(position=(1, 2), update=Spy())
     game.tower_controller = SimpleNamespace(
         update_cursor=Spy(), is_construct_mode=lambda: False

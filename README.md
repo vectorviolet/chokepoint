@@ -96,7 +96,8 @@ enemy HP and rewards, each wave's contents) is on the wiki:
 | Start / pause the rounds | Space, or the play button |
 | Upgrade the planes | U, or the plane-with-arrow button |
 | Game speed (x1 / x2 / x4) | Speed button |
-| Scroll / zoom the map | Mouse at a screen edge / mouse wheel |
+| Scroll the map | W A S D or the arrow keys; or the mouse at a screen edge; or hold the right button and drag |
+| Zoom the map | Mouse wheel |
 | Hide the HUD / fullscreen | Tab / F11 |
 | Pause menu | Esc |
 

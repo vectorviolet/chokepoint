@@ -585,6 +585,23 @@ panels:
       music_volume_slider: { extends: settings_slider, parent: music_volume_row }
       music_volume_value_text: { extends: settings_percent_text, parent: music_volume_row, text: "100%" }
 
+      edge_scroll_row: { extends: settings_row, parent: controls_tab, position: [0, 0] }
+      edge_scroll_row_button: { extends: settings_row_button, parent: edge_scroll_row }
+      edge_scroll_label_text: { extends: settings_row_label, parent: edge_scroll_row, text_key: "settings.edge_scroll" }
+      edge_scroll_check_button: { extends: settings_check_button, parent: edge_scroll_row }
+      scroll_speed_row: { extends: settings_row, parent: controls_tab, position: [0, 80] }
+      scroll_speed_label_text: { extends: settings_row_label, parent: scroll_speed_row, text_key: "settings.scroll_speed" }
+      scroll_speed_slider: { extends: settings_slider, parent: scroll_speed_row }
+      scroll_speed_value_text: { extends: settings_percent_text, parent: scroll_speed_row, text: "100%" }
+      drag_pan_row: { extends: settings_row, parent: controls_tab, position: [0, 160] }
+      drag_pan_row_button: { extends: settings_row_button, parent: drag_pan_row }
+      drag_pan_label_text: { extends: settings_row_label, parent: drag_pan_row, text_key: "settings.drag_pan" }
+      drag_pan_check_button: { extends: settings_check_button, parent: drag_pan_row }
+      drag_speed_row: { extends: settings_row, parent: controls_tab, position: [0, 240] }
+      drag_speed_label_text: { extends: settings_row_label, parent: drag_speed_row, text_key: "settings.drag_speed" }
+      drag_speed_slider: { extends: settings_slider, parent: drag_speed_row }
+      drag_speed_value_text: { extends: settings_percent_text, parent: drag_speed_row, text: "100%" }
+
       # Back lines up with the tab strip (same left edge and width as the panel's
       # strip), Reset with the panel's right edge, 24 px below the panel.
       back:

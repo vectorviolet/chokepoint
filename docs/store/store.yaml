@@ -173,7 +173,8 @@ description:
           - "**Keep placing:** Shift."
           - "**Start or pause the rounds:** Space."
           - "**Upgrade the planes:** U."
-          - "**Scroll and zoom:** move the mouse to a screen edge; mouse wheel."
+          - "**Scroll the map:** W A S D or the arrow keys, the mouse at a screen edge, or hold the right button and drag. Edge scroll, right-drag pan and both speeds are in Settings > CONTROLS."
+          - "**Zoom:** mouse wheel."
           - "**Hide the HUD:** Tab. **Fullscreen:** F11. **Pause menu:** Esc."
   - heading: Installing
     blocks:

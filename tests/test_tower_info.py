@@ -215,7 +215,7 @@ def frame(game):
 def click(game, pos, button=1):
     game.test_mouse["pos"] = pos
     frame(game)  # the cursor tile follows the mouse
-    game.handle_event(pygame.event.Event(pygame.MOUSEBUTTONUP, button=button))
+    game.handle_event(pygame.event.Event(pygame.MOUSEBUTTONUP, button=button, pos=pos))
     frame(game)
 
 
