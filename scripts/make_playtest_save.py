@@ -373,7 +373,7 @@ def make_playtest_save(
             escaped = build_run(game, money, level)
             settings_for_playtest(game)
             game._save_game()
-            game._save_settings()
+            game.save_settings()
             game.settings_store.save(windowed(game.settings_store.load()))
             out.mkdir(parents=True, exist_ok=True)
             written = []

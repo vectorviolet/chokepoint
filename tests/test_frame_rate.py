@@ -61,16 +61,16 @@ def click(game, name):
 
 
 def saved(game) -> dict:
-    game._save_settings()
+    game.save_settings()
     return game.settings_store.load()
 
 
 def labels(game) -> list[str]:
     """The row's text at each entry, from the first one, by stepping `>`."""
-    game._open_settings("main_menu")
-    game._set_frame_rate(game._frame_rate_options.entries[0].choice)
+    game.settings_screen.open("main_menu")
+    game.set_frame_rate(game.frame_rate_options.entries[0].choice)
     out = [value(game)]
-    for _ in game._frame_rate_options.entries[1:]:
+    for _ in game.frame_rate_options.entries[1:]:
         click(game, "frame_rate_next_button")
         out.append(value(game))
     return out
@@ -138,7 +138,7 @@ def test_the_fallback_is_one_of_the_fixed_rates():
 
 def test_the_row_cycles_every_entry_and_wraps(game, screen):
     screen["hz"] = 75
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     assert labels(game) == [
         "30",
         "60",
@@ -162,7 +162,7 @@ def test_the_row_cycles_every_entry_and_wraps(game, screen):
 def test_the_default_is_the_screens_rate_and_is_saved_as_screen(game):
     assert game.frame_rate == SCREEN
     assert game.fps_limit == 60
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     assert value(game) == "60 (SCREEN)"
     assert saved(game)["frame_rate"] == SCREEN
 
@@ -182,11 +182,11 @@ def test_an_unknown_refresh_rate_defaults_to_a_plain_165(make_game, screen):
 
 
 def test_picking_an_entry_applies_the_cap_at_once_and_saves_it(game):
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     click(game, "frame_rate_back_button")  # 60 -> 30
     assert (value(game), game.fps_limit, game.frame_rate) == ("30", 30, 30)
     assert saved(game)["frame_rate"] == 30
-    game._set_frame_rate(NO_LIMIT)
+    game.set_frame_rate(NO_LIMIT)
     assert game.fps_limit is None
     assert value(game) == "NO LIMIT"
     assert saved(game)["frame_rate"] == NO_LIMIT
@@ -194,12 +194,12 @@ def test_picking_an_entry_applies_the_cap_at_once_and_saves_it(game):
 
 def test_the_choice_survives_a_restart(make_game):
     first = make_game()
-    first._set_frame_rate(120)
-    first._save_settings()
+    first.set_frame_rate(120)
+    first.save_settings()
     second = make_game()
     assert (second.frame_rate, second.fps_limit) == (120, 120)
-    first._set_frame_rate(SCREEN)
-    first._save_settings()
+    first.set_frame_rate(SCREEN)
+    first.save_settings()
     assert make_game().frame_rate == SCREEN
 
 
@@ -240,16 +240,16 @@ def test_a_number_the_player_picked_survives_a_visit_to_another_monitor(game, sc
     """Picked 60 on a 144 Hz screen, opened Settings on a 60 Hz one (where 60 is
     the screen entry), came back: still a plain 60, not the 144 Hz default."""
     screen["hz"] = 144
-    game._open_settings("main_menu")
-    game._set_frame_rate(60)
+    game.settings_screen.open("main_menu")
+    game.set_frame_rate(60)
     assert (game.fps_limit, value(game)) == (60, "60")
     screen["hz"] = 60
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     assert (game.fps_limit, value(game)) == (60, "60 (SCREEN)")
     game.on_canvas_resized(game.size)
     assert game.frame_rate == 60
     screen["hz"] = 144
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     assert (game.frame_rate, game.fps_limit, value(game)) == (60, 60, "60")
     assert saved(game)["frame_rate"] == 60
 
@@ -260,18 +260,18 @@ def test_a_number_with_no_entry_here_uses_the_default_and_stays_stored(
 ):
     game = make_game({"frame_rate": stored})
     assert (game.fps_limit, value(game)) == (60, "60 (SCREEN)")
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     assert game.frame_rate == stored
     assert saved(game)["frame_rate"] == stored
     screen["hz"] = stored  # the monitor it was picked on
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     assert (game.fps_limit, value(game)) == (stored, f"{stored} (SCREEN)")
     click(game, "frame_rate_next_button")  # the player changes it: now stored
     assert saved(game)["frame_rate"] != stored
 
 
 def test_the_screen_entry_is_saved_as_screen_only_when_picked(game):
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     click(game, "frame_rate_next_button")  # 60 (SCREEN) -> 90
     assert saved(game)["frame_rate"] == 90
     click(game, "frame_rate_back_button")  # back onto the screen entry
@@ -279,8 +279,8 @@ def test_the_screen_entry_is_saved_as_screen_only_when_picked(game):
 
 
 def test_reset_to_default_restores_the_screen_entry(game):
-    game._open_settings("main_menu")
-    game._set_frame_rate(NO_LIMIT)
+    game.settings_screen.open("main_menu")
+    game.set_frame_rate(NO_LIMIT)
     click(game, "reset")
     assert (game.frame_rate, game.fps_limit) == (SCREEN, 60)
     assert value(game) == "60 (SCREEN)"
@@ -301,14 +301,14 @@ def test_the_refresh_rate_is_read_again_after_f11(game, screen, same_canvas):
     game.cycle_window_mode()  # what F11 calls
     assert game.window_mode == "borderless"
     assert game.fps_limit == 144
-    game._open_settings("main_menu")  # the label followed too
+    game.settings_screen.open("main_menu")  # the label followed too
     assert value(game) == "144 (SCREEN)"
 
 
 def test_the_refresh_rate_is_read_again_after_the_window_mode_row(
     game, screen, same_canvas
 ):
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     screen["hz"] = 120
     click(game, "window_mode_next_button")
     assert game.window_mode == "borderless"
@@ -318,7 +318,7 @@ def test_the_refresh_rate_is_read_again_after_the_window_mode_row(
 def test_the_refresh_rate_is_read_again_after_a_reset(game, screen, same_canvas):
     game.set_borderless_fullscreen()
     screen["hz"] = 144
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     screen["hz"] = 75  # reset puts the window back on the other monitor
     click(game, "reset")
     assert game.window_mode == "fullscreen"
@@ -333,24 +333,24 @@ def test_the_refresh_rate_is_read_again_when_the_canvas_changes(game, screen):
 
 def test_the_refresh_rate_is_read_again_when_settings_opens(game, screen):
     screen["hz"] = 120
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     assert game.fps_limit == 120
     assert value(game) == "120 (SCREEN)"
 
 
 def test_a_plain_cap_stays_when_the_screen_changes(game, screen):
-    game._set_frame_rate(90)
+    game.set_frame_rate(90)
     screen["hz"] = 144
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     assert (game.frame_rate, game.fps_limit) == (90, 90)
     assert value(game) == "90"
 
 
 def test_the_marked_entry_follows_a_language_switch(game):
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     game.set_language("tr")
     assert value(game) == "60 (EKRAN)"
-    game._set_frame_rate(NO_LIMIT)
+    game.set_frame_rate(NO_LIMIT)
     game.set_language("tr")
     assert value(game) == "SINIRSIZ"
     game.set_language("en")
@@ -368,7 +368,7 @@ def test_the_game_never_asks_for_vsync(game, monkeypatch):
     monkeypatch.setattr(
         Game, "set_vsync", lambda self, enabled: pytest.fail("set_vsync() called")
     )
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     for _ in range(3):
         click(game, "frame_rate_next_button")
     game.on_canvas_resized(game.size)
@@ -379,8 +379,11 @@ def test_the_game_never_asks_for_vsync(game, monkeypatch):
 
 
 def test_the_keyboard_visits_the_display_rows_top_to_bottom(game):
-    game._open_settings("main_menu")
-    names = [game.settings_tabs.name_of(b) for b in game.settings_tabs.focus_order()]
+    game.settings_screen.open("main_menu")
+    names = [
+        game.settings_screen.tabs.name_of(b)
+        for b in game.settings_screen.tabs.focus_order()
+    ]
     # One stop per checkbox row (its box), two per `< value >` row (`<` then `>`).
     stops = [
         f"{row}_{kind}_button"
@@ -434,7 +437,7 @@ def test_the_game_speed_is_the_same_at_30_60_and_no_limit(make_game, fake_ticks)
     results = []
     for choice in (30, 60, NO_LIMIT):
         game = make_game()
-        game._set_frame_rate(choice)
+        game.set_frame_rate(choice)
         results.append(_run_battle(game, fake_ticks, game.fps_limit))
     assert results[0][4], "no enemies on the path to compare"
     ticks = [r[3] for r in results]
@@ -450,7 +453,7 @@ def test_the_game_speed_is_the_same_at_30_60_and_no_limit(make_game, fake_ticks)
 
 def test_show_fps_defaults_off_toggles_saves_and_resets(make_game):
     game = make_game()
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     assert game.toggles["show_fps"] is False
     box = settings_panel(game)["show_fps_check_button"]
     assert box.state is None

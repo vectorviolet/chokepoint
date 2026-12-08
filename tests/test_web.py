@@ -149,12 +149,12 @@ def test_the_thanks_screen_uses_the_pause_menus_green_panel(web_game):
 
 
 def test_desktop_display_tab_is_unchanged(desktop_game):
-    desktop_game._open_settings("main_menu")
+    desktop_game.settings_screen.open("main_menu")
     p = settings(desktop_game)
     assert all(p[n].active for n in row_objects("window_size"))
     assert all(p[n].active for n in row_objects("frame_rate"))
     assert p["window_mode_label_text"].text == "WINDOW MODE"
-    names = {desktop_game.settings_tabs.name_of(b) for b in _focus(desktop_game)}
+    names = {desktop_game.settings_screen.tabs.name_of(b) for b in _focus(desktop_game)}
     assert "window_size_back_button" in names
     assert "window_mode_back_button" in names
     assert "window_mode_check_button" not in names  # the browser's box
@@ -164,11 +164,11 @@ def test_desktop_display_tab_is_unchanged(desktop_game):
 
 
 def _focus(game):
-    return game.settings_tabs.focus_order()
+    return game.settings_screen.tabs.focus_order()
 
 
 def test_web_display_tab_hides_the_size_row_and_shows_a_fullscreen_toggle(web_game):
-    web_game._open_settings("main_menu")
+    web_game.settings_screen.open("main_menu")
     p = settings(web_game)
     assert not any(p[n].active for n in row_objects("window_size"))
     # The browser paces the frames: no Frame rate row; Show FPS stays.
@@ -182,7 +182,7 @@ def test_web_display_tab_hides_the_size_row_and_shows_a_fullscreen_toggle(web_ga
         for n in ("back_button", "next_button", "value_text")
     )
     assert p["reduce_flashing_check_button"].active  # the rest is unchanged
-    names = [web_game.settings_tabs.name_of(b) for b in _focus(web_game)]
+    names = [web_game.settings_screen.tabs.name_of(b) for b in _focus(web_game)]
     assert "window_size_back_button" not in names
     assert "frame_rate_back_button" not in names
     assert names.count("show_fps_check_button") == 1
@@ -193,7 +193,7 @@ def test_web_display_tab_hides_the_size_row_and_shows_a_fullscreen_toggle(web_ga
 def test_clicking_the_fullscreen_toggle_asks_the_browser_and_follows_it(
     web_game, browser
 ):
-    web_game._open_settings("main_menu")
+    web_game.settings_screen.open("main_menu")
     p = settings(web_game)
     click(web_game, p["window_mode_check_button"])
     assert browser.fullscreen_requests == [True]
@@ -217,9 +217,9 @@ def test_space_after_hovering_the_fullscreen_row_asks_for_fullscreen_not_reset(
 ):
     """The row-wide click area gives the keyboard focus to the box on a mouse
     move, so Space acts on the lit row even if the focus was on Reset."""
-    web_game._open_settings("main_menu")
+    web_game.settings_screen.open("main_menu")
     p = settings(web_game)
-    monkeypatch.setattr(web_game, "_reset_settings", lambda: pytest.fail("Reset"))
+    monkeypatch.setattr(web_game, "reset_settings", lambda: pytest.fail("Reset"))
     reset = p["reset"].rect.center
     pygame.mouse.get_pos = lambda: reset
     for pos in (
@@ -233,7 +233,7 @@ def test_space_after_hovering_the_fullscreen_row_asks_for_fullscreen_not_reset(
             )
         )
         web_game.update()
-    assert web_game._focused_settings_button() == "window_mode_check_button"
+    assert web_game.settings_screen.focused_button() == "window_mode_check_button"
     for kind in (pygame.KEYDOWN, pygame.KEYUP):
         web_game.handle_event(
             pygame.event.Event(kind, key=pygame.K_SPACE, mod=0, unicode="")
@@ -243,7 +243,7 @@ def test_space_after_hovering_the_fullscreen_row_asks_for_fullscreen_not_reset(
 
 
 def test_a_refused_fullscreen_request_ends_with_the_box_empty(web_game, browser):
-    web_game._open_settings("main_menu")
+    web_game.settings_screen.open("main_menu")
     p = settings(web_game)
     click(web_game, p["window_mode_check_button"])
     assert fullscreen_checked(web_game)  # the request, at once
@@ -258,7 +258,7 @@ def test_a_refused_fullscreen_request_ends_with_the_box_empty(web_game, browser)
 
 
 def test_the_box_follows_a_fullscreen_left_with_the_browsers_own_key(web_game, browser):
-    web_game._open_settings("main_menu")
+    web_game.settings_screen.open("main_menu")
     web_game.set_fullscreen()
     settle(web_game, browser)
     for _ in range(FULLSCREEN_POLL_FRAMES):
@@ -292,28 +292,28 @@ def test_f11_on_desktop_still_cycles_the_window_mode(desktop_game, monkeypatch):
 
 
 def test_the_fullscreen_caption_follows_the_language(web_game):
-    web_game._open_settings("main_menu")
+    web_game.settings_screen.open("main_menu")
     web_game.set_language("tr")
     assert settings(web_game)["window_mode_label_text"].text == "TAM EKRAN"
     assert not fullscreen_checked(web_game)  # a box has no text to translate
 
 
 def test_reset_leaves_the_browsers_fullscreen(web_game, browser):
-    web_game._open_settings("main_menu")
+    web_game.settings_screen.open("main_menu")
     web_game.set_fullscreen()
     settle(web_game, browser)
-    web_game._refresh_window_mode_label()
+    web_game.settings_screen._refresh_window_mode_label()
     assert fullscreen_checked(web_game)
-    web_game._reset_settings()
+    web_game.reset_settings()
     assert not fullscreen_checked(web_game)
     settle(web_game, browser)
     assert not web.is_fullscreen()
 
 
 def test_reset_wins_over_a_fullscreen_request_that_is_still_pending(web_game, browser):
-    web_game._open_settings("main_menu")
+    web_game.settings_screen.open("main_menu")
     web_game.set_fullscreen()  # the browser has not answered yet
-    web_game._reset_settings()  # the engine drops this one: a request is pending
+    web_game.reset_settings()  # the engine drops this one: a request is pending
     assert browser.fullscreen_requests == [True]
 
     settle(web_game, browser)  # the browser enters fullscreen
@@ -332,7 +332,7 @@ def test_reset_wins_over_a_fullscreen_request_that_is_still_pending(web_game, br
 
 def test_reset_after_a_refused_request_stays_windowed(web_game, browser):
     web_game.set_fullscreen()
-    web_game._reset_settings()
+    web_game.reset_settings()
     browser.reject()
     web_game._poll_web_fullscreen()
     web_game.update()
@@ -349,13 +349,13 @@ def test_blocked_storage_loads_the_defaults(monkeypatch, tmp_path, fake_ticks, b
     assert game.toggles == game._default_toggles
     assert game.audio.master_volume() == game._default_audio_settings["master_volume"]
     assert not game._has_saved_game()
-    game._save_settings()  # a refused write must not crash either
+    game.save_settings()  # a refused write must not crash either
 
 
 def test_settings_persist_in_local_storage(monkeypatch, tmp_path, fake_ticks, browser):
     game = make_game(monkeypatch, tmp_path)
     game.set_toggle("reduce_flashing", True)
-    game._save_settings()
+    game.save_settings()
     assert any(browser.localStorage.items), "nothing reached localStorage"
     again = make_game(monkeypatch, tmp_path)
     assert again.toggles["reduce_flashing"]
@@ -389,7 +389,7 @@ def test_the_web_build_has_no_window_settings_to_restore_or_save(
     )
     game = make_game(monkeypatch, tmp_path)
     assert restored == []
-    game._save_settings()
+    game.save_settings()
     saved = game.settings_store.load()
     assert "window_mode" not in saved and "window_size" not in saved
 
@@ -403,7 +403,7 @@ def test_desktop_restores_and_saves_the_window_settings(
     )
     game = make_game(monkeypatch, tmp_path)
     assert restored == [1]
-    game._save_settings()
+    game.save_settings()
     saved = game.settings_store.load()
     assert "window_mode" in saved and "window_size" in saved
 
@@ -411,7 +411,7 @@ def test_desktop_restores_and_saves_the_window_settings(
 def test_the_web_fullscreen_label_polls_the_browser_every_few_frames(
     web_game, browser, monkeypatch
 ):
-    web_game._open_settings("main_menu")
+    web_game.settings_screen.open("main_menu")
     asked = []
     real = web.is_fullscreen
     monkeypatch.setattr(web, "is_fullscreen", lambda: asked.append(1) or real())
@@ -422,17 +422,19 @@ def test_the_web_fullscreen_label_polls_the_browser_every_few_frames(
 
 
 def test_clicking_the_toggle_refreshes_the_label_at_once(web_game, browser):
-    web_game._open_settings("main_menu")
+    web_game.settings_screen.open("main_menu")
     p = settings(web_game)
     click(web_game, p["window_mode_check_button"])
     assert fullscreen_checked(web_game)  # no update() in between
 
 
 def test_desktop_refreshes_the_window_mode_label_every_frame(desktop_game, monkeypatch):
-    desktop_game._open_settings("main_menu")
+    desktop_game.settings_screen.open("main_menu")
     calls = []
     monkeypatch.setattr(
-        desktop_game, "_refresh_window_mode_label", lambda: calls.append(1)
+        desktop_game.settings_screen,
+        "_refresh_window_mode_label",
+        lambda: calls.append(1),
     )
     for _ in range(5):
         desktop_game.update()
@@ -440,22 +442,22 @@ def test_desktop_refreshes_the_window_mode_label_every_frame(desktop_game, monke
 
 
 def test_desktop_leaves_every_row_as_authored(desktop_game):
-    desktop_game._open_settings("main_menu")
+    desktop_game.settings_screen.open("main_menu")
     p = settings(desktop_game)
     assert all(p[n].active for n in row_objects("window_size"))
-    desktop_game._show_settings_tab("game")
+    desktop_game.settings_screen.show_tab("game")
     assert all(p[n].active for n in checkbox_row_objects("skip_intro"))
-    names = {desktop_game.settings_tabs.name_of(b) for b in _focus(desktop_game)}
+    names = {desktop_game.settings_screen.tabs.name_of(b) for b in _focus(desktop_game)}
     assert "skip_intro_check_button" in names
 
 
 def test_the_web_game_tab_hides_skip_intro(web_game):
-    web_game._open_settings("main_menu")
-    web_game._show_settings_tab("game")
+    web_game.settings_screen.open("main_menu")
+    web_game.settings_screen.show_tab("game")
     p = settings(web_game)
     assert not any(p[n].active for n in checkbox_row_objects("skip_intro"))
     assert p["pause_on_focus_loss_check_button"].active
-    names = {web_game.settings_tabs.name_of(b) for b in _focus(web_game)}
+    names = {web_game.settings_screen.tabs.name_of(b) for b in _focus(web_game)}
     assert "skip_intro_check_button" not in names
     assert "pause_on_focus_loss_check_button" in names
     before = web_game.toggles["skip_intro"]
@@ -465,9 +467,9 @@ def test_the_web_game_tab_hides_skip_intro(web_game):
 
 
 def test_keyboard_focus_and_click_dispatch_share_the_visible_rows(web_game):
-    web_game._open_settings("main_menu")
-    tab = web_game.settings_tabs.tab("display")
-    focus = {web_game.settings_tabs.name_of(b) for b in _focus(web_game)}
+    web_game.settings_screen.open("main_menu")
+    tab = web_game.settings_screen.tabs.tab("display")
+    focus = {web_game.settings_screen.tabs.name_of(b) for b in _focus(web_game)}
     assert {row.button for row in tab.visible_rows} <= focus
     assert "window_size_next_button" not in {row.button for row in tab.visible_rows}
 
@@ -676,7 +678,7 @@ def _row_tops(game, rows, tab="display") -> list[int]:
 def test_the_web_display_rows_close_up_over_the_hidden_ones(web_game):
     """Window size and Frame rate are hidden: the rows left start at the top of
     the tab and keep the desktop's pitch, with no gap where a hidden one was."""
-    web_game._open_settings("main_menu")
+    web_game.settings_screen.open("main_menu")
     visible = (
         "window_mode",
         "ui_scale",
@@ -702,8 +704,8 @@ def test_the_web_display_rows_close_up_over_the_hidden_ones(web_game):
 def test_the_web_game_rows_close_up_over_skip_intro(web_game):
     """Skip intro is hidden (the web has no splash): the GAME rows left start at
     the top of the tab, with no empty slot where it was."""
-    web_game._open_settings("main_menu")
-    web_game._show_settings_tab("game")
+    web_game.settings_screen.open("main_menu")
+    web_game.settings_screen.show_tab("game")
     visible = (
         "pause_on_focus_loss",
         "show_tower_ranges_while_placing",
@@ -716,8 +718,8 @@ def test_the_web_game_rows_close_up_over_skip_intro(web_game):
 
 
 def test_the_desktop_game_rows_keep_their_places(desktop_game):
-    desktop_game._open_settings("main_menu")
-    desktop_game._show_settings_tab("game")
+    desktop_game.settings_screen.open("main_menu")
+    desktop_game.settings_screen.show_tab("game")
     rows = (
         "skip_intro",
         "pause_on_focus_loss",
@@ -730,7 +732,7 @@ def test_the_desktop_game_rows_keep_their_places(desktop_game):
 
 
 def test_the_desktop_display_rows_keep_their_places(desktop_game):
-    desktop_game._open_settings("main_menu")
+    desktop_game.settings_screen.open("main_menu")
     rows = (
         "window_size",
         "window_mode",

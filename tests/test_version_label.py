@@ -164,7 +164,7 @@ def test_the_label_covers_no_menu_button(game, panel, size):
     resize(game, size)
     game.panel_manager.current_panel = panel
     if panel == "settings":
-        game._open_settings("main_menu")
+        game.settings_screen.open("main_menu")
     label = game.version_label.rect(game.window)
     buttons = [
         obj
@@ -187,14 +187,14 @@ def test_the_label_follows_the_ui_scale(game):
 def test_settings_opened_from_the_pause_menu_do_not_draw_the_label(game):
     start_battle(game)
     game._open_pause_menu()
-    game._open_settings("game")
+    game.settings_screen.open("game")
     assert game.panel_manager.current_panel == "settings"
     shown, hidden = drawn_with_and_without(game)
     assert shown == hidden
 
 
 def test_settings_opened_from_the_main_menu_draw_the_label(game):
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     shown, hidden = drawn_with_and_without(game)
     assert shown != hidden
 
@@ -202,8 +202,8 @@ def test_settings_opened_from_the_main_menu_draw_the_label(game):
 def test_leaving_the_pause_menus_settings_and_opening_them_from_the_menu_shows_it(game):
     start_battle(game)
     game._open_pause_menu()
-    game._open_settings("game")
-    game._leave_settings()
+    game.settings_screen.open("game")
+    game.settings_screen.leave()
     game.panel_manager.current_panel = "main_menu"
     shown, hidden = drawn_with_and_without(game)
     assert shown != hidden
@@ -243,14 +243,14 @@ def test_the_victory_popup_over_a_battle_never_draws_the_label(game):
 
 
 def test_the_label_is_on_by_default_and_the_box_is_checked(game):
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     assert game.version_label.enabled
     assert game.toggles["version_label"] is True
     assert game.panel_manager["settings"]["version_label_check_button"].state == CHECKED
 
 
 def test_clicking_the_row_toggles_the_label_at_once(game):
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     box = game.panel_manager["settings"]["version_label_check_button"]
     click(game, "version_label_check_button")
     assert not game.version_label.enabled
@@ -263,7 +263,7 @@ def test_clicking_the_row_toggles_the_label_at_once(game):
 def test_the_toggle_is_saved_and_loaded(make_game):
     first = make_game()
     first.set_toggle("version_label", False)
-    first._save_settings()
+    first.save_settings()
 
     second = make_game()
 
@@ -273,14 +273,17 @@ def test_the_toggle_is_saved_and_loaded(make_game):
 
 def test_reset_turns_the_label_back_on(game):
     game.set_toggle("version_label", False)
-    game._reset_settings()
+    game.reset_settings()
     assert game.toggles["version_label"] is True
     assert game.version_label.enabled
 
 
 def test_the_row_is_in_the_keyboard_order_and_follows_the_language(game):
-    game._open_settings("main_menu")
-    names = [game.settings_tabs.name_of(b) for b in game.settings_tabs.focus_order()]
+    game.settings_screen.open("main_menu")
+    names = [
+        game.settings_screen.tabs.name_of(b)
+        for b in game.settings_screen.tabs.focus_order()
+    ]
     assert names.count("version_label_check_button") == 1  # one stop per row
     game.set_language("tr")
     assert game.panel_manager["settings"]["version_label_label_text"].text == (

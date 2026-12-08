@@ -32,7 +32,7 @@ def game(monkeypatch, tmp_path, fake_ticks):
     monkeypatch.setattr(app.game, "SaveStore", partial(SaveStore, directory=tmp_path))
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (400, 300))
     g = Game()
-    g._open_settings("main_menu")
+    g.settings_screen.open("main_menu")
     return g
 
 
@@ -53,7 +53,7 @@ def key_up(game, key):
 def test_opens_on_display_with_only_its_rows(game):
     p = panel(game)
     assert game.panel_manager.current_panel == "settings"
-    assert game.settings_tabs.active == "display"
+    assert game.settings_screen.tabs.active == "display"
     assert all(p[n].active for n in DISPLAY_ROWS)
     assert not any(p[n].active for n in AUDIO_ROWS)
 
@@ -61,7 +61,7 @@ def test_opens_on_display_with_only_its_rows(game):
 def test_clicking_a_tab_shows_only_its_rows(game):
     p = panel(game)
     click(game, p["tab_audio_button"])
-    assert game.settings_tabs.active == "audio"
+    assert game.settings_screen.tabs.active == "audio"
     assert all(p[n].active for n in AUDIO_ROWS)
     assert not any(p[n].active for n in DISPLAY_ROWS)
 
@@ -71,7 +71,7 @@ def test_a_tab_button_is_visible_exactly_when_the_tab_is_shown(game):
     for tab in SETTINGS_TABS:
         assert p[tab.button].active == tab.shown
     click(game, p["tab_controls_button"])
-    assert game.settings_tabs.active == "controls"
+    assert game.settings_screen.tabs.active == "controls"
 
 
 def test_active_tab_button_is_highlighted(game):
@@ -102,7 +102,7 @@ def test_visible_rows_still_work(game):
 
 def test_focus_order_covers_tabs_and_open_tab_rows_only(game):
     p = panel(game)
-    buttons = game.menu_controllers["settings"].buttons
+    buttons = game.settings_screen.controller.buttons
     assert buttons[:4] == [
         p["tab_display_button"],
         p["tab_audio_button"],
@@ -114,7 +114,7 @@ def test_focus_order_covers_tabs_and_open_tab_rows_only(game):
     assert p["edge_scroll_check_button"] not in buttons  # the CONTROLS tab's row
     assert p["back"] in buttons and p["reset"] in buttons
     click(game, p["tab_audio_button"])
-    buttons = game.menu_controllers["settings"].buttons
+    buttons = game.settings_screen.controller.buttons
     assert p["window_size_next_button"] not in buttons
     assert buttons[:4] == [
         p["tab_display_button"],
@@ -130,16 +130,16 @@ def test_keyboard_moves_focus_and_selects_a_tab(game):
     key_up(game, pygame.K_DOWN)
     assert p["tab_audio_button"].focused
     key_up(game, pygame.K_RETURN)
-    assert game.settings_tabs.active == "audio"
+    assert game.settings_screen.tabs.active == "audio"
     assert p["tab_audio_button"].focused
-    assert sum(b.focused for b in game.menu_controllers["settings"].buttons) == 1
+    assert sum(b.focused for b in game.settings_screen.controller.buttons) == 1
 
 
 def test_reopening_settings_starts_on_display(game):
     click(game, panel(game)["tab_audio_button"])
-    game._open_settings("game")
-    assert game.settings_tabs.active == "display"
-    assert game._settings_return_panel == "game"
+    game.settings_screen.open("game")
+    assert game.settings_screen.tabs.active == "display"
+    assert game.settings_screen.return_panel == "game"
 
 
 def test_reset_to_default_resets_every_tab(game):
@@ -155,7 +155,7 @@ def test_reset_to_default_resets_every_tab(game):
 
 def test_volumes_save_and_load(game):
     game.audio.set_sfx_volume(0.3)
-    game._leave_settings()
+    game.settings_screen.leave()
     again = Game()
     assert again.audio.sfx_volume() == pytest.approx(0.3)
 
@@ -174,9 +174,9 @@ def test_a_press_on_a_button_that_gets_hidden_does_not_complete_later(game):
     game.cycle_resolution = steps.append
     down, up = press_and_release(game, p["window_size_next_button"])
     game.handle_event(down)  # pressed while DISPLAY is shown
-    game._show_settings_tab("audio")
+    game.settings_screen.show_tab("audio")
     game.handle_event(up)  # released while it's hidden: forgotten
-    game._show_settings_tab("display")
+    game.settings_screen.show_tab("display")
     game.handle_event(up)  # a lone release over it must do nothing
     assert steps == []
 
@@ -189,31 +189,31 @@ def test_hover_of_a_hidden_tabs_buttons_is_cleared(game):
         button.rect.center,
     )
     assert button._hovered
-    game._show_settings_tab("audio")
+    game.settings_screen.show_tab("audio")
     assert not button._hovered
 
 
 @pytest.mark.parametrize("tab", ["display", "audio"])
 def test_a_canvas_rebuild_keeps_the_keyboard_focus(game, tab):
-    game._show_settings_tab(tab)
-    controller = game.menu_controllers["settings"]
+    game.settings_screen.show_tab(tab)
+    controller = game.settings_screen.controller
     target = controller.buttons[-1]  # Reset, on both tabs
     controller.buttons[0].focused = False
     target.focused = True
-    name = game.settings_tabs.name_of(target)
+    name = game.settings_screen.tabs.name_of(target)
     game._reflow_panels(game.window.get_size())
     rebuilt = game.panel_manager["settings"][name]
     assert rebuilt is not target
-    assert game.menu_controllers["settings"].focused is rebuilt
-    assert sum(b.focused for b in game.menu_controllers["settings"].buttons) == 1
-    assert game.settings_tabs.active == tab
+    assert game.settings_screen.controller.focused is rebuilt
+    assert sum(b.focused for b in game.settings_screen.controller.buttons) == 1
+    assert game.settings_screen.tabs.active == tab
 
 
 def test_focus_on_a_row_button_survives_a_rebuild(game):
     p = panel(game)
-    controller = game.menu_controllers["settings"]
+    controller = game.settings_screen.controller
     controller.buttons[0].focused = False
     p["window_size_next_button"].focused = True
     game._reflow_panels(game.window.get_size())
     new = game.panel_manager["settings"]["window_size_next_button"]
-    assert game.menu_controllers["settings"].focused is new
+    assert game.settings_screen.controller.focused is new

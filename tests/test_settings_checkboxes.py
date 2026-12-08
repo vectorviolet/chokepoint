@@ -34,8 +34,8 @@ def panel(game):
 
 
 def open_tab(game, tab):
-    game._open_settings("main_menu")
-    game._show_settings_tab(tab)
+    game.settings_screen.open("main_menu")
+    game.settings_screen.show_tab(tab)
 
 
 def mouse(game, kind, pos, **extra):
@@ -58,7 +58,7 @@ def box(game, key):
 
 
 def focus(game, name):
-    for b in game.menu_controllers["settings"].buttons:
+    for b in game.settings_screen.controller.buttons:
         b.focused = False
     panel(game)[name].focused = True
 
@@ -122,7 +122,10 @@ def test_the_right_mouse_button_does_nothing(game):
 
 def test_a_checkbox_has_one_keyboard_stop_and_enter_and_space_switch_it(game):
     open_tab(game, "display")
-    names = [game.settings_tabs.name_of(b) for b in game.settings_tabs.focus_order()]
+    names = [
+        game.settings_screen.tabs.name_of(b)
+        for b in game.settings_screen.tabs.focus_order()
+    ]
     for key in KEYS["display"]:
         assert names.count(f"{key}_check_button") == 1
         assert f"{key}_row_button" not in names  # the click area takes no focus
@@ -166,8 +169,8 @@ def test_after_hovering_and_clicking_a_checkbox_rows_name_space_and_enter_switch
 ):
     open_tab(game, "display")
     resets = []
-    monkeypatch.setattr(game, "_reset_settings", lambda: resets.append(1))
-    monkeypatch.setattr(game, "_leave_settings", lambda: resets.append("back"))
+    monkeypatch.setattr(game, "reset_settings", lambda: resets.append(1))
+    monkeypatch.setattr(game.settings_screen, "leave", lambda: resets.append("back"))
     game.set_toggle("reduce_flashing", False)
     game.set_toggle("show_fps", True)
     before = dict(game.toggles)
@@ -176,7 +179,7 @@ def test_after_hovering_and_clicking_a_checkbox_rows_name_space_and_enter_switch
     row = p["reduce_flashing_row"].rect
     name = (row.left + 60, row.centery)
     move(game, name)
-    assert game._focused_settings_button() == "reduce_flashing_check_button"
+    assert game.settings_screen.focused_button() == "reduce_flashing_check_button"
     click(game, name)
     assert game.toggles["reduce_flashing"] is True
     press(game, code)
@@ -187,7 +190,7 @@ def test_after_hovering_and_clicking_a_checkbox_rows_name_space_and_enter_switch
     }  # nothing else changed
     assert resets == []  # neither Reset nor Back ran
     assert game.panel_manager.current_panel == "settings"
-    assert game.settings_tabs.active == "display"
+    assert game.settings_screen.tabs.active == "display"
 
 
 @pytest.mark.parametrize("start", ["reset", "back", "tab_audio_button"])
@@ -200,8 +203,8 @@ def test_enter_and_space_never_reset_or_leave_while_a_value_or_slider_row_is_lit
     `< value >` or slider row while the focus is on Reset, Back or a tab."""
     open_tab(game, "audio" if target == "master_volume" else "display")
     resets = []
-    monkeypatch.setattr(game, "_reset_settings", lambda: resets.append("reset"))
-    monkeypatch.setattr(game, "_leave_settings", lambda: resets.append("back"))
+    monkeypatch.setattr(game, "reset_settings", lambda: resets.append("reset"))
+    monkeypatch.setattr(game.settings_screen, "leave", lambda: resets.append("back"))
     p = panel(game)
     move(game, p[start].rect.center)
     row = p[f"{target}_row"].rect
@@ -212,7 +215,7 @@ def test_enter_and_space_never_reset_or_leave_while_a_value_or_slider_row_is_lit
     assert resets == []
     assert (dict(game.toggles), game.frame_rate) == before
     assert game.panel_manager.current_panel == "settings"
-    assert game.settings_tabs.active == (
+    assert game.settings_screen.tabs.active == (
         "audio" if target == "master_volume" else "display"
     )
 
@@ -221,12 +224,12 @@ def test_the_keyboard_is_not_pulled_back_to_the_row_under_a_resting_mouse(game):
     open_tab(game, "display")
     row = panel(game)["show_fps_row"].rect
     move(game, (row.left + 60, row.centery))
-    assert game._focused_settings_button() == "show_fps_check_button"
+    assert game.settings_screen.focused_button() == "show_fps_check_button"
     press(game, pygame.K_DOWN)
-    assert game._focused_settings_button() == "reduce_flashing_check_button"
+    assert game.settings_screen.focused_button() == "reduce_flashing_check_button"
     for _ in range(5):  # frames with the mouse resting on the first row
         game.update()
-    assert game._focused_settings_button() == "reduce_flashing_check_button"
+    assert game.settings_screen.focused_button() == "reduce_flashing_check_button"
     press(game, pygame.K_RETURN)  # acts on the focused row, as the lit one
     assert game.toggles["reduce_flashing"] is True
     assert game.toggles["show_fps"] is False
@@ -236,9 +239,9 @@ def test_down_walks_from_one_box_to_the_next_in_one_step(game):
     open_tab(game, "display")
     focus(game, "show_fps_check_button")
     key_up(game, pygame.K_DOWN)
-    assert game._focused_settings_button() == "reduce_flashing_check_button"
+    assert game.settings_screen.focused_button() == "reduce_flashing_check_button"
     key_up(game, pygame.K_UP)
-    assert game._focused_settings_button() == "show_fps_check_button"
+    assert game.settings_screen.focused_button() == "show_fps_check_button"
 
 
 def test_enter_never_switches_a_row_other_than_the_lit_one(game):
@@ -269,7 +272,7 @@ def test_the_focused_box_and_its_state_survive_a_rebuild(game, how):
         game.on_canvas_resized(size)
     new = box(game, "show_tower_ranges_while_placing")
     assert new is not old
-    assert game.menu_controllers["settings"].focused is new
+    assert game.settings_screen.controller.focused is new
     assert new.state == CHECKED
     key_up(game, pygame.K_RETURN)  # still works after the rebuild
     assert game.toggles["show_tower_ranges_while_placing"] is False
@@ -283,14 +286,14 @@ def test_reset_puts_every_box_back_to_its_default(game):
     click(game, panel(game)["reset"].rect.center)
     assert game.toggles == game._default_toggles
     for tab in ("display", "game"):
-        game._show_settings_tab(tab)
+        game.settings_screen.show_tab(tab)
         for key in KEYS[tab]:
             assert (box(game, key).state == CHECKED) is game._default_toggles[key], key
 
 
 def test_the_toggles_keep_their_saved_keys(game):
     game.set_toggle("show_fps", True)
-    game._save_settings()
+    game.save_settings()
     saved = game.settings_store.load()
     assert saved["show_fps"] is True
     assert set(TOGGLE_SETTINGS) <= set(saved)

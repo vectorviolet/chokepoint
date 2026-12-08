@@ -219,7 +219,7 @@ def test_reset_to_defaults_brings_the_bell_back_up(game, channels):
     game.audio.set_master_volume(0.2)
     escape(game, damage=1)
 
-    game._reset_settings()
+    game.reset_settings()
 
     assert FakeChannel.volumes[-1] == (ALERT_CHANNEL, pytest.approx(1.0))
 

@@ -1,4 +1,4 @@
-"""The exact content of settings.json (`Game._save_settings()`): its keys and
+"""The exact content of settings.json (`Game.save_settings()`): its keys and
 values are a player's file on disk, so a refactor of the settings code must not
 change them. On a real Game() (saves in a temporary directory)."""
 
@@ -22,7 +22,7 @@ def game(monkeypatch, tmp_path, fake_ticks):
 
 
 def saved(game) -> dict:
-    game._save_settings()
+    game.save_settings()
     return game.settings_store.load()
 
 

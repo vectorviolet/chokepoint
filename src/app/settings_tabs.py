@@ -53,7 +53,7 @@ class SettingsRow:
     """A keyboard-focusable, clickable button of a tab's row and what it does."""
 
     button: str  # its object in the settings panel
-    handler: str  # name of the Game method called as handler(arg)
+    handler: str  # name of the SettingsScreen method called as handler(arg)
     arg: int | str  # the step of a `<` (-1) or `>` (1) button, or a toggle's key
     # A checkbox row's click area (an invisible object over the whole row): the
     # mouse clicks it, the keyboard focuses `button` (the box), so a click
@@ -127,7 +127,7 @@ WEB_HIDDEN_ROWS = ("window_size", "frame_rate", "skip_intro")
 
 # DISPLAY on desktop: window size, window mode, UI scale, frame rate, then the toggles. In the
 # browser the canvas has a fixed size and there are no window modes: the size
-# row is hidden (Game._refresh_window_size_label) and the window mode row
+# row is hidden (SettingsScreen._refresh_window_size_label) and the window mode row
 # becomes a Fullscreen checkbox (its own objects, the same handler).
 _WINDOW_MODE_ROW = (
     SettingsRow(

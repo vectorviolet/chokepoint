@@ -277,10 +277,10 @@ def test_lives_do_not_peek_back_during_a_placement(game):
 
 def test_the_setting_is_saved_and_reset(game):
     game.set_toggle(HIDE_BAR, True)
-    game._save_settings()
+    game.save_settings()
     assert game.settings_store.load()[HIDE_BAR] is True
 
-    game._reset_settings()
+    game.reset_settings()
 
     assert game.toggles[HIDE_BAR] is False
     assert game.settings_store.load()[HIDE_BAR] is False
