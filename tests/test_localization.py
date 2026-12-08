@@ -185,15 +185,15 @@ def test_the_default_language_is_english(game):
 
 
 def test_the_game_tab_has_a_language_row_showing_the_language_name(game):
-    game._open_settings("main_menu")
-    game._show_settings_tab("game")
+    game.settings_screen.open("main_menu")
+    game.settings_screen.show_tab("game")
     assert text(game, "settings", "language_label_text") == "LANGUAGE"
     assert text(game, "settings", "language_value_text") == "ENGLISH"
 
 
 def test_the_arrows_switch_every_visible_text_at_once(game):
-    game._open_settings("main_menu")
-    game._show_settings_tab("game")
+    game.settings_screen.open("main_menu")
+    game.settings_screen.show_tab("game")
 
     click(game, "language_next_button")
 
@@ -223,8 +223,8 @@ def test_the_arrows_switch_every_visible_text_at_once(game):
 
 
 def test_both_arrows_wrap_around_the_languages(game):
-    game._open_settings("main_menu")
-    game._show_settings_tab("game")
+    game.settings_screen.open("main_menu")
+    game.settings_screen.show_tab("game")
     click(game, "language_back_button")  # before English: the last language
     assert localization.language == "tr"
     click(game, "language_next_button")  # after the last: English
@@ -251,7 +251,7 @@ def test_an_open_buy_tooltip_follows_the_language(game):
 def test_the_language_is_saved_and_loaded(make_game):
     first = make_game()
     first.set_language("tr")
-    first._save_settings()
+    first.save_settings()
     localization.set_language("en")  # a launch starts from the saved file only
 
     second = make_game()
@@ -285,7 +285,7 @@ def test_a_saved_language_of_the_wrong_type_loads_as_english(make_game, bad):
 
 def test_reset_to_default_goes_back_to_english(game):
     game.set_language("tr")
-    game._reset_settings()
+    game.reset_settings()
     assert localization.language == "en"
     assert text(game, "main_menu", "play_text") == "PLAY"
     assert game.settings_store.load()["language"] == "en"

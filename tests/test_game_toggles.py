@@ -38,8 +38,8 @@ def is_checked(game, name) -> bool:
 
 
 def open_tab(game, key):
-    game._open_settings("main_menu")
-    game._show_settings_tab(key)
+    game.settings_screen.open("main_menu")
+    game.settings_screen.show_tab(key)
 
 
 def start_battle(game):
@@ -83,7 +83,7 @@ def test_the_toggles_are_saved_and_loaded(make_game):
     first.set_toggle("skip_intro", True)
     first.set_toggle("pause_on_focus_loss", False)
     first.set_toggle("reduce_flashing", True)
-    first._save_settings()
+    first.save_settings()
 
     second = make_game()
 
@@ -98,7 +98,7 @@ def test_reset_restores_the_shipped_defaults(game):
     game.set_toggle("pause_on_focus_loss", False)
     game.set_toggle("reduce_flashing", True)
 
-    game._reset_settings()
+    game.reset_settings()
 
     assert (
         game.toggles["skip_intro"],
@@ -123,7 +123,7 @@ def test_with_skip_intro_off_the_splash_is_set_up(game):
 def test_with_skip_intro_on_no_splash_runs_at_startup(make_game, monkeypatch):
     first = make_game()
     first.set_toggle("skip_intro", True)
-    first._save_settings()
+    first.save_settings()
     runs = []
     monkeypatch.setattr(SplashScreen, "run", lambda *a, **k: runs.append(a))
 

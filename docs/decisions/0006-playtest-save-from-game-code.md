@@ -17,7 +17,7 @@ once deleted the player's real save (see CLAUDE.md).
 
 `scripts/make_playtest_save.py` builds the save with the real game code: a `Game()` under
 `saves_redirected()` (from `scripts/smoke_test.py`), set up as specified, then written by the game's
-own `_save_game()` and `_save_settings()`. This was the owner's requirement in #63. Only
+own `_save_game()` and `save_settings()`. This was the owner's requirement in #63. Only
 `save.json` and `settings.json` are written, into a folder given with `--out`.
 
 Guards: `--out` is required; existing files are not overwritten without `--overwrite`; an `--out`

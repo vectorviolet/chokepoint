@@ -237,7 +237,7 @@ def test_old_settings_without_it_load_as_off(game, make_game):
 def test_reset_to_defaults_turns_it_off(game, mouse):
     toggle(game, mouse)
 
-    game._reset_settings()
+    game.reset_settings()
 
     assert game.keep_placing is False
     assert panel(game)["keep_placing_button"].state is None

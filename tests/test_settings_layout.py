@@ -64,8 +64,8 @@ def every_step(game):
 def open_tab(game, tab, origin="main_menu"):
     if origin == "game":
         game._start_new_game()
-    game._open_settings(origin)
-    game._show_settings_tab(tab)
+    game.settings_screen.open(origin)
+    game.settings_screen.show_tab(tab)
     assert game.panel_manager.current_panel == "settings"
 
 
@@ -437,8 +437,8 @@ def test_back_and_reset_overlap_nothing(game, language, size):
 
 def test_back_and_reset_work_where_they_are_drawn(game, monkeypatch):
     calls = []
-    monkeypatch.setattr(game, "_leave_settings", lambda: calls.append("back"))
-    monkeypatch.setattr(game, "_reset_settings", lambda: calls.append("reset"))
+    monkeypatch.setattr(game.settings_screen, "leave", lambda: calls.append("back"))
+    monkeypatch.setattr(game, "reset_settings", lambda: calls.append("reset"))
     open_tab(game, "display")
     p = panel(game)
     for name in ("back", "reset"):
@@ -502,7 +502,7 @@ def test_the_row_holding_the_keyboard_focus_is_lit(game):
     for _ in range(tabs):
         key_up(game, pygame.K_DOWN)
     first = row_buttons("display")[0]
-    assert game.menu_controllers["settings"].focused is p[first.button]
+    assert game.settings_screen.controller.focused is p[first.button]
     assert first.name == names[0]
     assert backdrop.hot_row == 0
     # Down walks the stops: a `< value >` row has two (still row 0 on the first
@@ -546,14 +546,14 @@ def test_only_one_row_is_lit_whichever_moved_last(game):
 def test_a_hidden_row_is_never_lit_or_drawn(game):
     p = panel(game)
     backdrop = p["settings_backdrop"]
-    game.settings_tabs.mouse_mode = True
+    game.settings_screen.tabs.mouse_mode = True
     for tab in TABS:
         open_tab(game, tab)
-        game.settings_tabs.mouse_mode = True
+        game.settings_screen.tabs.mouse_mode = True
         names = visible_rows(tab)
         group = p[f"{tab}_tab"].rect
         for y in range(group.top - 20, group.bottom + 20, 7):
-            game.settings_tabs.refresh((group.centerx, y))
+            game.settings_screen.tabs.refresh((group.centerx, y))
             if backdrop.hot_row is not None:
                 lit = backdrop.rows[backdrop.hot_row]
                 assert lit.top <= y < lit.bottom
@@ -659,7 +659,9 @@ def test_every_button_does_its_job_when_clicked_where_it_is_drawn(game, monkeypa
     calls = []
     for handler in {row.handler for tab in SETTINGS_TABS for row in tab.rows}:
         monkeypatch.setattr(
-            game, handler, lambda arg, handler=handler: calls.append((handler, arg))
+            game.settings_screen,
+            handler,
+            lambda arg, handler=handler: calls.append((handler, arg)),
         )
     checked = 0
     for tab in TABS:
@@ -701,7 +703,7 @@ def test_the_tab_buttons_open_their_tabs_where_they_are_drawn(game):
     for key in ("game", "audio", "display"):
         rect = p[f"tab_{key}_button"].rect
         click(game, (rect.left + 4, rect.bottom - 4))
-        assert game.settings_tabs.active == key
+        assert game.settings_screen.tabs.active == key
     click(game, p["back"].rect.center)
     assert game.panel_manager.current_panel == "main_menu"
 
@@ -777,7 +779,7 @@ def press(game, key):
 
 
 def focused_name(game):
-    return game._focused_settings_button()
+    return game.settings_screen.focused_button()
 
 
 def open_with_keyboard(game, origin):
@@ -806,11 +808,11 @@ def test_opening_settings_with_the_keyboard_lights_what_has_the_focus(game, orig
     """The mouse was used on a previous visit and now rests where a row is: the
     keyboard that opened the page lights the focus (a tab), not that row."""
     p = panel(game)
-    game._open_settings("main_menu")
+    game.settings_screen.open("main_menu")
     row = p["show_fps_row"].rect
     move_mouse(game, (row.left + 200, row.centery))  # the mouse lit a row
     assert p["settings_backdrop"].hot_row is not None
-    game._leave_settings()
+    game.settings_screen.leave()
     open_with_keyboard(game, origin)
     assert p["settings_backdrop"].hot_row is None
     assert focused_name(game) == "tab_display_button"
@@ -841,10 +843,10 @@ def test_returning_to_a_tab_after_using_the_mouse_follows_the_keyboard(game):
     move_mouse(game, (row.left + 200, row.centery))
     assert p["settings_backdrop"].hot_row is not None
     press(game, pygame.K_DOWN)  # the keyboard takes over, the mouse rests
-    game._show_settings_tab("audio")
-    game._show_settings_tab("display")
+    game.settings_screen.show_tab("audio")
+    game.settings_screen.show_tab("display")
     game.update()
-    focused = game.menu_controllers["settings"].focused
+    focused = game.settings_screen.controller.focused
     assert focused is not None
     assert p["settings_backdrop"].hot_row != visible_rows("display").index("show_fps")
 
@@ -860,7 +862,9 @@ def test_only_one_row_looks_selected_and_enter_never_changes_another(game, monke
     calls = []
     for handler in {r.handler for t in SETTINGS_TABS for r in t.rows}:
         monkeypatch.setattr(
-            game, handler, lambda arg, handler=handler: calls.append((handler, arg))
+            game.settings_screen,
+            handler,
+            lambda arg, handler=handler: calls.append((handler, arg)),
         )
     arrow = p[[r for r in row_buttons("display") if r.name == "window_mode"][-1].button]
     move_mouse(game, arrow.rect.center)
@@ -887,7 +891,7 @@ def test_only_one_row_looks_selected_and_enter_never_changes_another(game, monke
     assert p["settings_backdrop"].hot_row == visible_rows("display").index("ui_scale")
     press(game, pygame.K_RETURN)
     assert calls == []
-    assert sum(b.focused for b in game.menu_controllers["settings"].buttons) == 1
+    assert sum(b.focused for b in game.settings_screen.controller.buttons) == 1
 
 
 def test_a_held_press_on_a_slider_keeps_its_row_lit_wherever_the_pointer_goes(game):

@@ -519,9 +519,9 @@ def capture(
         game.panel_manager.current_panel = "settings"
         save_image(game, out, "05_settings_display.png")
         for i, key in enumerate(("audio", "game")):
-            game._show_settings_tab(key)
+            game.settings_screen.show_tab(key)
             save_image(game, out, f"0{6 + i}_settings_{key}.png")
-        game._show_settings_tab("display")
+        game.settings_screen.show_tab("display")
         game.panel_manager.current_panel = "game"
 
         # Placing a tower: the range ring on a free tile, the same pick on

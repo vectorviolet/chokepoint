@@ -1,5 +1,5 @@
 import random
-from functools import partial
+from collections.abc import Callable
 from typing import override
 
 import pygame
@@ -10,23 +10,11 @@ from app.frame_rate import DEFAULT as DEFAULT_FRAME_RATE
 from app import ui_steps
 from app.frame_rate import FrameRate, FrameRateOptions, is_valid
 from app.game_save import GameSaveMixin
-from app.settings_tabs import (
-    CHECKED,
-    close_hidden_rows,
-    DEFAULT_TAB,
-    TOGGLE_SETTINGS,
-    WEB_HIDDEN_ROWS,
-    SettingsTabs,
-)
-from app.volume_settings import VOLUME_SETTINGS, VolumeSetting, saved_volume
+from app.settings_screen import SettingsScreen
+from app.settings_tabs import close_hidden_rows, TOGGLE_SETTINGS
+from app.volume_settings import VOLUME_SETTINGS, saved_volume
 from app import keyboard_camera
-from app.camera_settings import (
-    SPEED_SETTINGS,
-    SpeedSetting,
-    clamp_percent,
-    saved_speed,
-    slider_from_percent,
-)
+from app.camera_settings import SPEED_SETTINGS, clamp_percent, saved_speed
 from pygamine import ALPHA_BLIT
 from pygamine import Application
 from pygamine import AssetManager
@@ -52,11 +40,10 @@ from util.config_loader import (
 from pygamine import Camera
 from pygamine import VersionLabelStyle
 from pygamine import packaged_data_dir
-from pygamine.util.localization import DEFAULT_LANGUAGE, localization, tr
+from pygamine.util.localization import DEFAULT_LANGUAGE, localization
 from pygamine import web
 from util.paths import resource_path
 from util.constants import (
-    FULLSCREEN_POLL_FRAMES,
     TILE_SIZE,
     TICK_MS,
     MAX_FRAME_MS,
@@ -141,6 +128,19 @@ _GAMEOVER_POPUP_OBJECTS = (
 )
 
 
+def _seeded_rng(seed: int | None) -> Callable[[], random.Random | None]:
+    """`seed` makes every random choice repeatable (the menu demo's runs, the
+    place/sell and kill effects): the README capture script uses it. Each call
+    of the result gives the next effect its own seeded generator, in call
+    order; None (the game) leaves them unseeded."""
+    seeds = random.Random(seed) if seed is not None else None
+
+    def rng() -> random.Random | None:
+        return random.Random(seeds.getrandbits(64)) if seeds else None
+
+    return rng
+
+
 class _PanelLoader(PanelLoaderExt):
     """The panel loader, with the text padding scaled like everything else
     (pygamine's loader scales only size, font size, speed and position) and the
@@ -183,13 +183,15 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         )
 
     def __init__(self, seed: int | None = None):
-        # `seed` makes every random choice repeatable (the menu demo's runs,
-        # the place/sell and kill effects): the README capture script uses it.
-        # None (the game) leaves them unseeded.
-        seeds = random.Random(seed) if seed is not None else None
-
-        def rng() -> random.Random | None:
-            return random.Random(seeds.getrandbits(64)) if seeds else None
+        # The order of these steps matters; each is a consecutive part of the
+        # construction. The resize guard is first; the settings are read before
+        # the engine starts (it needs the window's); the GameState's money and
+        # level listeners are registered by the HUD (`_build_hud`), then the
+        # HUD slide's, then the spend listener (`_build_feedback_and_demo`); and
+        # `rng()` is called in a fixed order (place/sell effects, hit effects,
+        # kill effects, menu demo) so a seeded run repeats exactly (the README
+        # capture script relies on it).
+        rng = _seeded_rng(seed)
 
         # Guards on_canvas_resized() firing while Application.__init__ (called
         # below) sets up the very first display mode -- game_area/camera/
@@ -197,8 +199,27 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         # rest of this constructor has finished building them.
         self._construction_complete = False
 
+        saved_settings = self._load_settings()
+        self._apply_saved_settings(saved_settings)
+        self._init_run_settings(saved_settings)
+        self._start_engine(saved_settings)
+        self._load_frame_rate(saved_settings)
+        self._load_ui_scale(saved_settings)
+        self._build_world()
+        self._build_panels()
+        self._build_audio(saved_settings)
+        self._build_hud()
+        self._build_feedback(rng)
+        self._build_tower_controller(saved_settings)
+        self._build_hud_extras()
+        self._build_feedback_and_demo(rng)
+        self._build_settings_and_handlers()
+        self._construction_complete = True
+
+    def _load_settings(self) -> dict:
+        """config/settings.yaml, the shipped defaults kept for "reset to
+        defaults", and the player's saved settings file (returned)."""
         self.settings = load_settings()
-        window = self.settings["window"]
         gameplay = gameplay_settings(self.settings)
         camera = self.settings["camera"]
         audio = self.settings["audio"]
@@ -206,9 +227,20 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._default_auto_pause = bool(gameplay.get("auto_pause_between_waves", False))
         self._default_keep_placing = bool(gameplay.get("keep_placing", False))
         self._default_toggles = {key: bool(gameplay[key]) for key in TOGGLE_SETTINGS}
+        # The camera speeds (percent): missing or broken values load the shipped
+        # default; out-of-range ones are clamped and rounded to a step.
+        self._default_camera_speeds = {
+            setting.key: clamp_percent(camera[setting.key])
+            for setting in SPEED_SETTINGS
+        }
 
         self.settings_store = self._make_store("settings")
-        saved_settings = self.settings_store.load()
+        return self.settings_store.load()
+
+    def _apply_saved_settings(self, saved_settings: dict) -> None:
+        """The saved language, volumes, camera speeds, auto-pause and toggles
+        (a missing or broken value loads the shipped default)."""
+        audio = self.settings["audio"]
         # The language tables, and the saved language (English if there is
         # none or it isn't available: a hand-edited file, a removed language).
         localization.load(LANG_DIR)
@@ -226,18 +258,12 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
                 saved_settings, volume.key, audio[volume.key]
             )
 
-        # The camera speeds (percent): missing or broken values load the shipped
-        # default; out-of-range ones are clamped and rounded to a step.
-        self._default_camera_speeds = {
-            setting.key: clamp_percent(camera[setting.key])
-            for setting in SPEED_SETTINGS
-        }
         self.camera_speeds: dict[str, int] = {
             key: saved_speed(saved_settings, key, default)
             for key, default in self._default_camera_speeds.items()
         }
         # 100% of the Scroll speed: camera.speed in config/settings.yaml.
-        self._camera_base_speed = camera["speed"]
+        self._camera_base_speed = self.settings["camera"]["speed"]
 
         # Pause the run as each wave is cleared (the HUD's hourglass toggle).
         # A global setting: old settings files without it load as off.
@@ -251,6 +277,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             key: bool(saved_settings.get(key, default))
             for key, default in self._default_toggles.items()
         }
+
+    def _init_run_settings(self, saved_settings: dict) -> None:
+        """Window focus state, the save file and the new-run values."""
         # Window focus (pause on focus loss, no edge scroll while unfocused):
         # `_window_focused` follows pygame.key.get_focused() every update();
         # a focus-lost event only marks `_focus_lost_pending`, acted on in
@@ -263,6 +292,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._swallow_press_until: int | None = None
         self._swallow_release = False
 
+        gameplay = gameplay_settings(self.settings)
         self.save_store = self._make_store("save")
         self._starting_money = gameplay["starting_money"]
         self._starting_lives = gameplay["starting_lives"]
@@ -270,8 +300,12 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         # resolution; _load_panel_layout() shrinks (never grows) UI chrome
         # by the same factor the canvas falls short of it, so buttons/panels
         # stay fully on-screen at smaller windows instead of overflowing.
-        self._authored_ui_size = tuple(window["size"])
+        self._authored_ui_size = tuple(self.settings["window"]["size"])
 
+    def _start_engine(self, saved_settings: dict) -> None:
+        """Application.__init__ (the first display mode), then the saved window
+        mode and size."""
+        window = self.settings["window"]
         # The engine sets the window icon (before the first set_mode, after the DPI call);
         # the browser has no window icon, so it skips it.
         super().__init__(
@@ -286,11 +320,13 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         if web.is_web():
             web.watch_focus()
         self._window_focused = self._read_window_focus()  # the display exists now
-        # The frame cap: the saved choice (a missing or invalid one loads the
-        # default, which follows the screen), applied at once; the screen's
-        # refresh rate is read again on a window mode change and when Settings opens.
-        self._fallback_fps = int(window["fps"])
-        self._frame_rate_options = FrameRateOptions(
+
+    def _load_frame_rate(self, saved_settings: dict) -> None:
+        """The frame cap: the saved choice (a missing or invalid one loads the
+        default, which follows the screen), applied at once; the screen's
+        refresh rate is read again on a window mode change and when Settings opens."""
+        self._fallback_fps = int(self.settings["window"]["fps"])
+        self.frame_rate_options = FrameRateOptions(
             self.refresh_rate(), self._fallback_fps
         )
         saved_frame_rate = saved_settings.get("frame_rate")
@@ -298,12 +334,14 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         if is_valid(saved_frame_rate):
             self.frame_rate = saved_frame_rate
         self._apply_frame_rate()
-        # The UI scale step (Settings > DISPLAY): a missing or invalid saved value
-        # loads the default. Read before the panels are built, which use it.
+
+    def _load_ui_scale(self, saved_settings: dict) -> None:
+        """The UI scale step (Settings > DISPLAY): a missing or invalid saved value
+        loads the default. Read before the panels are built, which use it."""
         saved_step = saved_settings.get("ui_scale")
         # `ui_scale_step` is the step the player *chose* (the row shows and saves it);
         # the panels are built at `_applied_ui_step`, which catches up after the
-        # last click on the row (see `_choose_ui_scale`).
+        # last click on the row (see `choose_ui_scale`).
         self.ui_scale_step: ui_steps.UiScaleStep = ui_steps.default_step()
         self._applied_ui_step = self.ui_scale_step
         self._ui_scale_wait_ms: float | None = None  # None: nothing pending
@@ -316,7 +354,10 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         if ui_steps.is_valid(saved_step):
             self.ui_scale_step = saved_step
 
-        window_transform = Transform((0, 0), self.size)
+    def _build_world(self) -> None:
+        """The run's state, the map and the camera."""
+        camera = self.settings["camera"]
+        gameplay = gameplay_settings(self.settings)
         self.towers: list[BaseTower] = []
         self.enemies: list[Enemy] = []
         self.wave_manager: WaveManager | None = None
@@ -349,17 +390,23 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             zoom_max=camera["zoom_max"],
         )
         self._apply_camera_settings()
+
+    def _build_panels(self) -> None:
+        window_transform = Transform((0, 0), self.size)
         self.panel_manager = PanelManager(starting_tab="main_menu")
 
         self.load_panels(window_transform)
         self.game_cursor = GameCursor(self.mouse, self.assets.image_path)
 
+    def _build_audio(self, saved_settings: dict) -> None:
+        audio = self.settings["audio"]
         self.audio = GameAudio(str(self.assets.sound_path("bg_music")), autoplay=False)
         for volume in VOLUME_SETTINGS:
             getattr(self.audio, volume.setter)(audio[volume.key])
         if not saved_settings.get("music_on", True):
             self.audio.pause_music()  # muted last session; kept by show_splash()
 
+    def _build_hud(self) -> None:
         hud = hud_settings(self.settings)
         self.hud = GameHUD(
             self.game_state,
@@ -368,6 +415,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             money_style=hud["money_style"],
             roll_ms=hud["money_roll_ms"],
         )
+
+    def _build_feedback(self, rng: Callable[[], random.Random | None]) -> None:
+        """The place/sell, bomb impact, hit and death effects."""
         self.place_sell_feedback = PlaceSellFeedback(
             [self.assets.get_image(f"black_smoke_{i}") for i in range(13)],
             self.assets.get_image("coin_sheet"),
@@ -397,6 +447,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             frames=explosion_frames,
             reduce_flashing=self.toggles["reduce_flashing"],
         )
+
+    def _build_tower_controller(self, saved_settings: dict) -> None:
         self.tower_controller = TowerPlacementController(
             self.towers,
             self.tower_config,
@@ -419,6 +471,10 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.keep_placing = bool(
             saved_settings.get("keep_placing", self._default_keep_placing)
         )
+
+    def _build_hud_extras(self) -> None:
+        """The enemy HP label, the version label's style, the HUD's slide and
+        the tower info and pause panels."""
         self.enemy_hp_label = EnemyHpLabel(self.assets.font_path("anton"))
         # The version in the menus' bottom-right corner (drawn in draw(), never
         # in a battle); the Settings toggle turns it on and off.
@@ -438,16 +494,14 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.tower_info = TowerInfoPanel(self.panel_manager)
         self.pause_panel = PausePanel(self.panel_manager)
         self._resume_on_unpause = False  # was the run going when the menu opened?
-        self._settings_return_panel = "main_menu"  # where Settings' Back leads
-        self._settings_tab = DEFAULT_TAB  # the open Settings tab (kept over resizes)
         self.itch_url = self.settings["links"]["itch_page"]
-        self._fullscreen_poll = (
-            0  # frames since the Fullscreen row last asked the browser
-        )
         # Web: Reset wants windowed but a fullscreen request was still pending
         # (the engine ignores calls meanwhile); update() asks again once it settles.
         self._web_windowed_wanted = False
         self.buy_tooltip = BuyTooltip(self.panel_manager, self.size, self.ui_scale)
+
+    def _build_feedback_and_demo(self, rng: Callable[[], random.Random | None]) -> None:
+        """The kill, spend and life-lost effects, the menu demo and the splash."""
         self.kill_feedback = KillFeedback(
             self.assets.get_image("coin_sheet"),
             self.assets.font_path("fira_sans_bold"),
@@ -487,22 +541,27 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             if self.toggles["skip_intro"] or web.is_web()
             else SplashScreen(standard_splash_media(self.audio), skip_completely=True)
         )
+
+    def _build_settings_and_handlers(self) -> None:
+        """The wave manager, the Settings page, the per-panel event handlers
+        and the keyboard controllers over the finished panels."""
         self._init_wave_manager()
 
         self.click_sound_path = self.assets.sound_path("click")
+        self.settings_screen = SettingsScreen(self)
         self.handlers = {
             "main_menu": self._handle_main_menu_event,
             "play_menu": self._handle_play_menu_event,
             "credits": self._handle_credits_event,
-            "settings": self._handle_settings_event,
+            "settings": self.settings_screen.handle_event,
             "thanks": self._handle_thanks_event,
             "game": self._handle_game_event,
         }
-        self._bind_settings_ui()
+        self.settings_screen.bind()
         self._refresh_auto_pause_button()
         self._build_menu_controllers()
+        self.settings_screen.build_controller()
         self._show_path_entrance()
-        self._construction_complete = True
 
     @override
     def show_splash(self) -> None:
@@ -513,37 +572,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.audio.play_music(str(self.assets.sound_path("bg_music")))
         if muted:  # the music toggle was off when the settings were saved
             self.audio.pause_music()
-        self._refresh_music_toggles()  # icons and labels follow the audio
+        self.refresh_music_toggles()  # icons and labels follow the audio
 
-    def _bind_settings_ui(self) -> None:
-        """(Re-)applies live audio/window state to the settings panel's
-        sliders and labels -- needed both at startup and after a canvas
-        resize rebuilds those objects from scratch."""
-        self._refresh_window_size_label()
-        self._refresh_window_mode_label()
-        self._refresh_frame_rate_label()
-        self._refresh_ui_scale_label()
-        self._apply_web_display_rows()
-        self._refresh_language_label()
-        settings_panel = self.panel_manager["settings"]
-        self.settings_tabs = SettingsTabs(settings_panel, self._settings_tab)
-        for volume in VOLUME_SETTINGS:
-            slider = settings_panel[volume.slider]
-            slider.set_value(getattr(self.audio, volume.getter)())
-            slider.on_change = partial(self._on_volume_changed, volume)
-            self._refresh_volume_label(volume)
-        for speed in SPEED_SETTINGS:
-            settings_panel[speed.slider].set_value(
-                slider_from_percent(self.camera_speeds[speed.key])
-            )
-            settings_panel[speed.slider].on_change = partial(
-                self._on_speed_changed, speed
-            )
-            self._refresh_speed_label(speed)
-        self._refresh_music_toggles()
-        self._refresh_toggle_boxes()
-
-    def _menu_controller(self, buttons: list) -> MenuController:
+    def menu_controller(self, buttons: list) -> MenuController:
         """Keyboard navigation over `buttons` with the menus' switch sounds."""
         return MenuController(
             buttons,
@@ -552,10 +583,11 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self.assets.sound_path("switch_down"),
         )
 
-    def _build_menu_controllers(self, settings_focus: str | None = None) -> None:
-        """(Re-)builds the keyboard-nav controllers from the current panel
+    def _build_menu_controllers(self) -> None:
+        """(Re-)builds the menus' keyboard-nav controllers from the current panel
         objects -- they hold direct button references, so a canvas resize
-        (which rebuilds those objects) must rebuild these too."""
+        (which rebuilds those objects) must rebuild these too. Settings' own
+        is `SettingsScreen.build_controller()`."""
         main_menu_buttons = [
             self.panel_manager["main_menu"][n]
             for n in ("play", "credits", "settings", "exit")
@@ -568,48 +600,10 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self.panel_manager["thanks"][n] for n in ("thanks_rate", "thanks_back")
         ]
         self.menu_controllers = {
-            "main_menu": self._menu_controller(main_menu_buttons),
-            "play_menu": self._menu_controller(play_menu_buttons),
-            "thanks": self._menu_controller(thanks_buttons),
+            "main_menu": self.menu_controller(main_menu_buttons),
+            "play_menu": self.menu_controller(play_menu_buttons),
+            "thanks": self.menu_controller(thanks_buttons),
         }
-        # `settings_focus`: the Settings button (by name) that had the focus
-        # before a rebuild of the panel objects.
-        focus = (
-            self.panel_manager["settings"][settings_focus] if settings_focus else None
-        )
-        self._build_settings_controller(focus)
-
-    def _build_settings_controller(self, focus=None) -> None:
-        """The Settings keyboard controller over the open tab's focus order
-        (tabs, that tab's row buttons, Back, Reset). Rebuilt on every tab
-        change; `focus` (a button) keeps the focus where it was."""
-        previous = self.menu_controllers.get("settings")
-        if previous is not None:
-            for button in previous.buttons:
-                button.focused = False
-        controller = self._menu_controller(self.settings_tabs.focus_order())
-        if focus is not None and focus in controller.buttons:
-            controller.buttons[0].focused = False
-            focus.focused = True
-        self.menu_controllers["settings"] = controller
-        self.settings_tabs.refresh(self.mouse.position)  # the lit row and tab follow
-
-    def _focused_settings_button(self) -> str | None:
-        """Name of the Settings button the keyboard focus is on, if any."""
-        focused = self.menu_controllers["settings"].focused
-        return None if focused is None else self.settings_tabs.name_of(focused)
-
-    def _show_settings_tab(self, key: str, *, focus_tab: bool = False) -> None:
-        """Opens Settings tab `key`; the keyboard focus stays on the button it
-        was on if that is still in the new order (or moves to the tab button)."""
-        self._apply_ui_scale()  # a rebuild still waiting happens now, before the tab
-        controller = self.menu_controllers["settings"]
-        focus = controller.focused
-        self.settings_tabs.select(key)
-        self._settings_tab = key
-        if focus_tab:
-            focus = self.panel_manager["settings"][self.settings_tabs.tab(key).button]
-        self._build_settings_controller(focus)
 
     def load_panels(self, window_transform) -> None:
         self.assets.load_manifest("config/assets.yaml")
@@ -671,64 +665,47 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         )
         self._popup_object_ids = {id(panel[name]) for name in names}
 
-    def _refresh_window_size_label(self) -> None:
-        w, h = self.resolution
-        self.panel_manager["settings"]["window_size_value_text"].set_text(f"{w}x{h}")
-
-    def _refresh_window_mode_label(self) -> None:
-        """The window mode row's value. In the browser that row is the
-        Fullscreen checkbox: checked when the mode the engine reports is
-        fullscreen, which is the requested one at once and the browser's real
-        state once it has answered (so a refusal ends up unchecked again)."""
-        settings = self.panel_manager["settings"]
-        if web.is_web():
-            on = self.window_mode == "fullscreen"
-            settings["window_mode_check_button"].set_state(CHECKED if on else None)
-        else:
-            text = tr(f"settings.window_mode_{self._window_mode}")
-            settings["window_mode_value_text"].set_text(text)
-
     def _apply_frame_rate(self) -> None:
         """Reads the screen's refresh rate again (it changes with the window
         mode and the monitor), then applies the cap the current choice means on
         this screen. The stored choice itself is never changed here (a number the
         player picked survives a visit to another monitor). The row's text is the
-        caller's job (`_update_frame_rate()`), as the panels may not exist yet."""
+        caller's job (`update_frame_rate()`), as the panels may not exist yet."""
         refresh = self.refresh_rate()
-        if refresh != self._frame_rate_options.refresh_rate:
-            self._frame_rate_options = FrameRateOptions(refresh, self._fallback_fps)
-        options = self._frame_rate_options
+        if refresh != self.frame_rate_options.refresh_rate:
+            self.frame_rate_options = FrameRateOptions(refresh, self._fallback_fps)
+        options = self.frame_rate_options
         self.set_fps_limit(options.entry(self.frame_rate).cap)
 
-    def _update_frame_rate(self) -> None:
+    def update_frame_rate(self) -> None:
         """`_apply_frame_rate()` and the row's text."""
         self._apply_frame_rate()
-        self._refresh_frame_rate_label()
+        self.settings_screen.refresh_frame_rate_label()
 
-    def _set_frame_rate(self, choice: FrameRate) -> None:
-        """Picks a Frame rate entry (one of `_frame_rate_options.entries`)."""
+    def set_frame_rate(self, choice: FrameRate) -> None:
+        """Picks a Frame rate entry (one of `frame_rate_options.entries`)."""
         assert is_valid(choice), choice
         self.frame_rate = choice
-        self._update_frame_rate()
+        self.update_frame_rate()
 
     def _set_ui_scale(self, step: ui_steps.UiScaleStep) -> None:
         """Picks a UI scale step (one of `ui_steps.STEPS`) and applies it at once:
         every panel is rebuilt at the new scale through the same path a canvas
         resize takes (`_reflow_panels`), which keeps the open Settings tab, the
         keyboard focus and the run. Nothing waits (Reset, tests); the row uses
-        `_choose_ui_scale`."""
+        `choose_ui_scale`."""
         assert ui_steps.is_valid(step), step
         self.ui_scale_step = step
         self._ui_scale_wait_ms = None
-        self._apply_ui_scale()
+        self.apply_ui_scale()
 
-    def _apply_ui_scale(self) -> None:
+    def apply_ui_scale(self) -> None:
         """Rebuilds the panels if they aren't at the chosen step yet."""
         self._ui_scale_wait_ms = None
         if self._applied_ui_step != self.ui_scale_step:
             self._reflow_panels(self.size)
 
-    def _choose_ui_scale(self, step: ui_steps.UiScaleStep) -> None:
+    def choose_ui_scale(self, step: ui_steps.UiScaleStep) -> None:
         """The UI scale row's click: the row shows (and Back saves) the chosen step
         at once, but the panels are rebuilt `ui_steps.APPLY_DELAY_MS` after the
         *last* choice (`_tick_ui_scale`), so the `>` under the mouse can be clicked
@@ -736,7 +713,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         panels already have leaves nothing to rebuild."""
         assert ui_steps.is_valid(step), step
         self.ui_scale_step = step
-        self._refresh_ui_scale_label()
+        self.settings_screen.refresh_ui_scale_label()
         self._ui_scale_wait_ms = (
             None if step == self._applied_ui_step else float(ui_steps.APPLY_DELAY_MS)
         )
@@ -749,59 +726,11 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         if self._ui_scale_wait_ms is None:
             return
         if self.panel_manager.current_panel != "settings":
-            self._apply_ui_scale()
+            self.apply_ui_scale()
             return
         self._ui_scale_wait_ms = max(0.0, self._ui_scale_wait_ms - frame_ms)
         if self._ui_scale_wait_ms == 0.0 and not self._held_buttons:
-            self._apply_ui_scale()
-
-    def _refresh_ui_scale_label(self) -> None:
-        self.panel_manager["settings"]["ui_scale_value_text"].set_text(
-            f"{self.ui_scale_step}%"
-        )
-
-    def _refresh_frame_rate_label(self) -> None:
-        entry = self._frame_rate_options.entry(self.frame_rate)
-        if entry.cap is None:
-            text = tr("settings.frame_rate_no_limit")
-        elif entry.is_screen:
-            text = tr("settings.frame_rate_screen", rate=entry.cap)
-        else:
-            text = str(entry.cap)
-        self.panel_manager["settings"]["frame_rate_value_text"].set_text(text)
-
-    def _apply_web_display_rows(self) -> None:
-        """Settings in the browser: the `WEB_HIDDEN_ROWS` (Window size, Frame rate
-        and Skip intro) are hidden (the canvas has a fixed size; the browser paces
-        the frames; there is no splash), and the
-        window mode row becomes the Fullscreen toggle (its caption is set here,
-        in code, so it follows the language through _refresh_language_texts).
-        Desktop keeps every row as authored, except that the window mode row's
-        checkbox (the browser's Fullscreen box) and click area are hidden."""
-        settings = self.panel_manager["settings"]
-        if not web.is_web():
-            settings["window_mode_check_button"].active = False
-            settings["window_mode_row_button"].active = False
-            return
-        for name in ("back_button", "next_button", "value_text"):
-            settings[f"window_mode_{name}"].active = False
-        for row in WEB_HIDDEN_ROWS:
-            settings[f"{row}_row"].active = False
-        settings["window_mode_label_text"].set_text(
-            tr("settings.window_mode_fullscreen")
-        )
-
-    def _refresh_toggle_boxes(self) -> None:
-        """Checks the box of every ON toggle and empties the rest."""
-        settings = self.panel_manager["settings"]
-        for key, on in self.toggles.items():
-            settings[f"{key}_check_button"].set_state(CHECKED if on else None)
-
-    def _refresh_language_label(self) -> None:
-        """The language row shows the current language's own name (its
-        `_meta.name`, written in capitals in the language file)."""
-        name = localization.languages()[localization.language]
-        self.panel_manager["settings"]["language_value_text"].set_text(name)
+            self.apply_ui_scale()
 
     def set_language(self, code: str) -> None:
         """Switches the language at once: every key-driven text re-renders
@@ -814,11 +743,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     def _refresh_language_texts(self) -> None:
         """Re-sets every text the game builds in code, in the current language."""
-        self._refresh_window_mode_label()
-        self._refresh_frame_rate_label()
-        self._apply_web_display_rows()
-        self._refresh_language_label()
-        self._refresh_music_toggles()
+        self.settings_screen.refresh_language()
+        self.refresh_music_toggles()
         self._refresh_game_language_texts()
 
     def _refresh_game_language_texts(self) -> None:
@@ -826,16 +752,6 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.hud.refresh_language()
         self.tower_info.show(self.tower_info.tower)
         self.buy_tooltip.refresh_language()
-
-    def _refresh_volume_label(self, volume: VolumeSetting) -> None:
-        self.panel_manager["settings"][volume.label].set_text(
-            f"{round(getattr(self.audio, volume.getter)() * 100)}%"
-        )
-
-    def _refresh_speed_label(self, speed: SpeedSetting) -> None:
-        self.panel_manager["settings"][speed.label].set_text(
-            f"{self.camera_speeds[speed.key]}%"
-        )
 
     def set_camera_speed(self, key: str, percent: int) -> None:
         """Sets the Scroll speed or Drag speed (`key`: one of SPEED_SETTINGS) to
@@ -888,9 +804,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self.version_label.enabled = on
         elif key in ("edge_scroll", "drag_pan"):
             self._apply_camera_settings()
-        self._refresh_toggle_boxes()
+        self.settings_screen.refresh_toggle_boxes()
 
-    def _save_settings(self) -> None:
+    def save_settings(self) -> None:
         self.settings_store.save(
             {
                 **({} if web.is_web() else self.window_settings()),
@@ -916,7 +832,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.set_windowed()
         self._web_windowed_wanted = self.window_mode != "windowed"
 
-    def _reset_settings(self) -> None:
+    def reset_settings(self) -> None:
         """Restores window mode/size, the UI scale, the frame rate, the three volumes, the
         camera checkboxes and speeds and the language (English)
         to the shipped defaults (not merely the values from the last save), then
@@ -943,9 +859,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.frame_rate = DEFAULT_FRAME_RATE
         self._apply_frame_rate()
 
-        self._bind_settings_ui()  # sliders, labels (language too) and window labels
+        self.settings_screen.bind()  # sliders, labels (language too) and window labels
         self._refresh_game_language_texts()
-        self._save_settings()
+        self.save_settings()
 
     # ── BattleSimulation hooks ───────────────────────────────────────────────
 
@@ -1084,7 +1000,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     def _after_window_mode_change(self) -> None:
         if self._construction_complete:  # the first modes are set in __init__
-            self._update_frame_rate()
+            self.update_frame_rate()
 
     # ── canvas resize ────────────────────────────────────────────────────────
 
@@ -1114,7 +1030,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         already-registered GameState listeners aren't duplicated (GameState
         has no listener-removal mechanism)."""
         # The rebuilt objects replace the focused one: keep it by name.
-        settings_focus = self._focused_settings_button()
+        settings_focus = self.settings_screen.focused_button()
         self._load_panel_layout(Transform((0, 0), new_size))
         self.hud.rebind_panel(self.panel_manager)
         self.tower_info.rebind(self.panel_manager)
@@ -1124,8 +1040,11 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.fps_counter.ui_scale = self.ui_scale
         self.spend_feedback.ui_scale = self.ui_scale
         self.tower_controller.set_ui_scale(self.ui_scale)
-        self._bind_settings_ui()
-        self._build_menu_controllers(settings_focus)
+        self.settings_screen.bind()
+        self._build_menu_controllers()
+        self.settings_screen.build_controller(
+            self.panel_manager["settings"][settings_focus] if settings_focus else None
+        )
         self._sync_game_ui()
         self.menu_demo.resize(new_size)
         self.menu_overlay = pygame.Surface(new_size, pygame.SRCALPHA)
@@ -1152,13 +1071,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self.fps_counter.reset()
         self._update_cursor()
         if self.panel_manager.current_panel == "settings":
-            self.settings_tabs.refresh(self.mouse.position)
-            # Picks up F11-triggered mode changes. In the browser this asks
-            # the page, so it polls (a click refreshes at once; Esc out of
-            # fullscreen shows within FULLSCREEN_POLL_FRAMES).
-            self._fullscreen_poll = (self._fullscreen_poll + 1) % FULLSCREEN_POLL_FRAMES
-            if not web.is_web() or self._fullscreen_poll == 0:
-                self._refresh_window_mode_label()
+            self.settings_screen.update()
 
     def _end_drag_without_release(self) -> None:
         """While the right button is held and the camera is blocked (a popup or
@@ -1305,41 +1218,20 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             return
         if self._swallow_input(event):
             return
-        self.settings_tabs.note_input(event)  # on every page: which device moved last
+        self.settings_screen.tabs.note_input(
+            event
+        )  # on every page: which device moved last
         self.panel_manager.handle_event(event, self.mouse.position)
         if controller := self.menu_controllers.get(self.panel_manager.current_panel):
             controller.handle_event(event, self.mouse.position)
-            if event.type == pygame.MOUSEMOTION:
-                self._focus_hovered_checkbox()
         if handler := self.handlers.get(self.panel_manager.current_panel):
             handler(event)
         # The menus' music toggle (the game's is on the pause menu instead).
         panel = self.panel_manager[self.panel_manager.current_panel]
-        if "music_toggle_button" in panel and self._activate(
+        if "music_toggle_button" in panel and self.activate(
             panel["music_toggle_button"], event
         ):
             self._toggle_music()
-
-    def _focus_hovered_checkbox(self) -> None:
-        """A mouse move over a checkbox row (anywhere on it, not only its box)
-        gives the keyboard focus to the row's box, as a move onto a button gives
-        it that button: Enter and Space then act on the lit row, never on
-        wherever the focus was left. Only a move does this, so the keyboard
-        isn't pulled back to a row under a resting mouse."""
-        if self.panel_manager.current_panel != "settings":
-            return
-        box = self.settings_tabs.checkbox_under(self.mouse.position)
-        controller = self.menu_controllers["settings"]
-        if box is None or box.focused:
-            return
-        buttons = list(controller.buttons)
-        current = controller.focused
-        later = current is not None and buttons.index(box) > buttons.index(current)
-        self.audio.play_sfx(
-            str(self.assets.sound_path("switch_down" if later else "switch_up"))
-        )
-        for button in buttons:
-            button.focused = button is box
 
     def _read_window_focus(self) -> bool:
         """The window's real focus: the browser's on the web (pygbag's SDL
@@ -1425,7 +1317,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self.panel_manager.draw(canvas)
             # Menus only, never over a battle: Settings opened from the pause
             # menu is still the battle's. The notice draws after the label.
-            if self._settings_return_panel != "game":
+            if self.settings_screen.return_panel != "game":
                 self.version_label.draw(canvas)
             self._draw_fps_counter(canvas)
 
@@ -1578,7 +1470,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             else:
                 self.exit()
         elif panel == "settings":
-            self._leave_settings()
+            self.settings_screen.leave()
         elif panel == "game":
             if self._victory_popup_open or self._gameover_popup_open:
                 # As before the pause menu: the popup's run ends here.
@@ -1595,5 +1487,5 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     @override
     def exit(self) -> None:
-        self._save_settings()
+        self.save_settings()
         super().exit()

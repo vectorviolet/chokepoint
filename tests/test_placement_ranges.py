@@ -308,7 +308,7 @@ def test_the_menu_demo_never_shows_the_area(game):
 def test_the_setting_is_saved_and_loaded(make_game):
     first = make_game()
     first.set_toggle(KEY, True)
-    first._save_settings()
+    first.save_settings()
 
     second = make_game()
 
@@ -318,7 +318,7 @@ def test_the_setting_is_saved_and_loaded(make_game):
 def test_reset_to_default_turns_it_off(game):
     game.set_toggle(KEY, True)
 
-    game._reset_settings()
+    game.reset_settings()
 
     assert game.toggles[KEY] is False
     assert game.settings_store.load()[KEY] is False
@@ -333,13 +333,13 @@ def test_an_old_settings_file_with_the_old_key_still_loads(make_game):
     assert second.toggles[KEY] is False  # the old value doesn't carry over
     assert OLD_KEY not in second.toggles
     assert second.keep_placing is True  # the rest of the file loaded
-    second._save_settings()
+    second.save_settings()
     assert OLD_KEY not in second.settings_store.load()
 
 
 def test_the_game_tab_row_flips_it(game):
-    game._open_settings("main_menu")
-    game._show_settings_tab("game")
+    game.settings_screen.open("main_menu")
+    game.settings_screen.show_tab("game")
     settings = game.panel_manager["settings"]
     assert settings[f"{KEY}_check_button"].state is None
 

@@ -43,11 +43,11 @@ def make_game(*, is_started=False):
         click_sound_path="assets/sfx/click.ogg",
         game_state=SimpleNamespace(is_started=is_started),
     )
-    # _handle_start_pause calls self._activate(...) and self._play_click(...),
+    # _handle_start_pause calls self.activate(...) and self._play_click(...),
     # other mixin methods -- a bare SimpleNamespace has no class relationship
     # to GameEventsMixin, so bind the real implementations directly rather
     # than reimplementing them.
-    game._activate = lambda button, event, **kw: GameEventsMixin._activate(
+    game.activate = lambda button, event, **kw: GameEventsMixin.activate(
         game, button, event, **kw
     )
     game._play_click = lambda button: GameEventsMixin._play_click(game, button)
@@ -110,7 +110,7 @@ def test_other_keys_do_not_trigger_the_shortcut():
 
 def test_space_key_up_does_not_trigger_the_shortcut():
     """Only KEYDOWN fires it -- matches _TOWER_HOTKEYS' convention
-    (tower_placement.py) rather than _activate()'s KEYUP-based
+    (tower_placement.py) rather than activate()'s KEYUP-based
     focused-button convention, which doesn't apply here (no keyboard-focus
     system drives "game"-panel buttons)."""
     game, _ = make_game(is_started=False)

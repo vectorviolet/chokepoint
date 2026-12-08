@@ -243,8 +243,8 @@ def settings(game):
 
 
 def open_controls(game) -> None:
-    game._open_settings("main_menu")
-    game._show_settings_tab("controls")
+    game.settings_screen.open("main_menu")
+    game.settings_screen.show_tab("controls")
 
 
 def drag_slider(game, speed, ratio) -> float:
@@ -303,7 +303,7 @@ def test_a_checkbox_is_applied_to_the_camera_at_once_and_saved(
         send(game, pygame.MOUSEBUTTONUP, button=1, pos=box.rect.center)
         assert getattr(game.camera, attribute) is on
     assert getattr(game.camera, attribute) is False
-    game._leave_settings()
+    game.settings_screen.leave()
     assert game.settings_store.load()[key] is False
     assert getattr(make_game().camera, attribute) is False
 
@@ -359,7 +359,7 @@ def test_the_drag_speed_is_the_drag_pan_factor(game):
 def test_the_speeds_are_saved_and_restored(game, make_game):
     game.set_camera_speed("scroll_speed", 150)
     game.set_camera_speed("drag_speed", 40)
-    game._save_settings()
+    game.save_settings()
     saved = game.settings_store.load()
     assert (saved["scroll_speed"], saved["drag_speed"]) == (150, 40)
     restarted = make_game()
@@ -414,9 +414,9 @@ def test_reset_restores_both_checkboxes_and_both_speeds_and_saves(game):
     game.set_toggle("drag_pan", False)
     game.set_camera_speed("scroll_speed", 200)
     game.set_camera_speed("drag_speed", 25)
-    game._bind_settings_ui()
+    game.settings_screen.bind()
 
-    game._reset_settings()
+    game.reset_settings()
 
     camera = game.camera
     assert camera.edge_scroll_enabled and camera.drag_pan_enabled

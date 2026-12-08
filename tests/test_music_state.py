@@ -84,7 +84,7 @@ def test_the_splash_does_not_flip_the_saved_state(make_game, splash):
     save_music_on(make_game, False)
 
     game = start(make_game, splash)
-    game._save_settings()  # what quitting does
+    game.save_settings()  # what quitting does
 
     assert game.settings_store.load()["music_on"] is False
 
@@ -97,7 +97,7 @@ def test_quitting_and_restarting_twice_keeps_the_state(make_game, splashes, musi
     for splash in splashes:
         game = start(make_game, splash)
         assert_music_shows(game, on=music_on)
-        game._save_settings()  # quit
+        game.save_settings()  # quit
 
     assert game.settings_store.load()["music_on"] is music_on
 

@@ -65,7 +65,7 @@ object_templates:
     position: [-24, 0]
   # A checkbox row (an ON/OFF setting): the box where a `< value >` row has its `>`, and
   # a click area over the whole row (a click anywhere on it switches the setting). The
-  # box is the keyboard stop; `checked` is its state (Game._refresh_toggle_boxes).
+  # box is the keyboard stop; `checked` is its state (SettingsScreen.refresh_toggle_boxes).
   settings_check_button:
     size: [56, 56]
     asset: check_off

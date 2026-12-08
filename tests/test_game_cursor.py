@@ -145,7 +145,7 @@ def test_update_chooses_the_state_every_frame(game):
 
 def test_a_settings_slider_shows_the_hand(game):
     game.panel_manager.current_panel = "settings"
-    game.settings_tabs.select("audio")
+    game.settings_screen.tabs.select("audio")
     slider = game.panel_manager["settings"]["master_volume_slider"]
     assert slider.active
     assert state_at(game, slider.rect.center) == HAND
@@ -153,7 +153,7 @@ def test_a_settings_slider_shows_the_hand(game):
 
 def test_a_button_of_a_closed_settings_tab_does_not_count(game):
     game.panel_manager.current_panel = "settings"
-    game.settings_tabs.select("audio")
+    game.settings_screen.tabs.select("audio")
     row_button = game.panel_manager["settings"]["window_size_next_button"]  # DISPLAY
     assert not row_button.active
     assert state_at(game, row_button.rect.center) == POINTER

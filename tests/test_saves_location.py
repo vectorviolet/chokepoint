@@ -28,7 +28,7 @@ def test_frozen_game_stores_in_the_user_data_folder(monkeypatch, tmp_path, quiet
     assert game.settings_store.directory == expected
     assert game.save_store.directory == expected
     assert tmp_path in expected.parents  # never the real user folder in tests
-    game._save_settings()
+    game.save_settings()
     assert (expected / "settings.json").exists()
 
 
@@ -48,5 +48,5 @@ def test_web_keeps_its_local_storage_keys(monkeypatch, tmp_path, quiet_game, bro
     monkeypatch.setattr(SaveStore.__init__, "__defaults__", ("saves",))
     game = Game()
     monkeypatch.chdir(tmp_path)
-    game._save_settings()
+    game.save_settings()
     assert "pygamine:saves/settings.json" in browser.localStorage.items

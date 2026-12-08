@@ -4,7 +4,7 @@ test_game_events_start_pause.py already established for its mixins).
 Instead these build a bare Game instance via object.__new__(Game), which
 skips __init__ entirely, then attach only the attributes the method under
 test actually touches. Because it's a real Game (not a re-implemented
-fake), every inherited method -- GameEventsMixin._activate, GameSaveMixin's
+fake), every inherited method -- GameEventsMixin.activate, GameSaveMixin's
 _sync_game_ui, Game's own _close_victory_popup, etc. -- resolves normally
 through the real MRO with no manual rebinding needed.
 """
@@ -17,6 +17,7 @@ import pytest
 from pygame import Rect
 
 from ui.pause_panel import PAUSE_PANEL_OBJECTS
+from app.settings_screen import SettingsScreen
 from app.game import (
     Game,
     WIN_WAVE,
@@ -103,7 +104,8 @@ def make_game(**overrides):
     # a bare namespace stands in for it so tests can set those attributes.
     game.display = SimpleNamespace()
     game.mouse = SimpleNamespace(position=(0, 0))
-    game.settings_tabs = SimpleNamespace(refresh=Spy(), note_input=Spy())
+    game.settings_screen = SettingsScreen(game)
+    game.settings_screen.tabs = SimpleNamespace(refresh=Spy(), note_input=Spy())
     game.game_state = GameState(start_money=500, start_lives=10)
     game.panel_manager = FakePanelManager({"game": make_game_panel()})
     game._bind_popup_objects()
@@ -111,7 +113,6 @@ def make_game(**overrides):
     game._gameover_popup_open = False
     game.pause_panel = FakePausePanel()
     game._resume_on_unpause = False
-    game._settings_return_panel = "main_menu"
     game.ui_scale_step = game._applied_ui_step = 100
     game._ui_scale_wait_ms = None
     game._held_buttons = set()
@@ -325,24 +326,22 @@ def test_update_on_settings_also_refreshes_the_window_mode_label():
     game = make_game()
     game.panel_manager.current_panel = "settings"
     game.menu_demo = SimpleNamespace(update=Spy())
-    game._fullscreen_poll = 0  # set by __init__, which make_game() skips
-    game._refresh_window_mode_label = Spy()
+    game.settings_screen._refresh_window_mode_label = Spy()
 
     game.update()
 
-    assert len(game._refresh_window_mode_label.calls) == 1
+    assert len(game.settings_screen._refresh_window_mode_label.calls) == 1
 
 
 def test_update_on_settings_lights_the_row_under_the_mouse():
     game = make_game(mouse=SimpleNamespace(position=(321, 123)))
     game.panel_manager.current_panel = "settings"
     game.menu_demo = SimpleNamespace(update=Spy())
-    game._fullscreen_poll = 0
-    game._refresh_window_mode_label = Spy()
+    game.settings_screen._refresh_window_mode_label = Spy()
 
     game.update()
 
-    assert game.settings_tabs.refresh.calls == [((321, 123),)]
+    assert game.settings_screen.tabs.refresh.calls == [((321, 123),)]
 
 
 def test_update_outside_settings_leaves_the_settings_page_alone():
@@ -352,7 +351,7 @@ def test_update_outside_settings_leaves_the_settings_page_alone():
 
     game.update()
 
-    assert game.settings_tabs.refresh.calls == []
+    assert game.settings_screen.tabs.refresh.calls == []
 
 
 def test_update_on_the_game_panel_calls_update_game_with_the_frame_time(fake_ticks):
@@ -706,11 +705,11 @@ def test_on_exit_request_from_main_menu_exits():
 def test_on_exit_request_from_settings_saves_and_returns_to_menu():
     game = make_game()
     game.panel_manager.current_panel = "settings"
-    game._save_settings = Spy()
+    game.save_settings = Spy()
 
     game.on_exit_request()
 
-    assert len(game._save_settings.calls) == 1
+    assert len(game.save_settings.calls) == 1
     assert game.panel_manager.current_panel == "main_menu"
 
 
@@ -743,14 +742,14 @@ def test_on_exit_request_with_the_pause_menu_open_closes_it_and_resumes():
 def test_on_exit_request_from_settings_opened_in_a_run_returns_to_it():
     game = make_game()
     game.panel_manager.current_panel = "settings"
-    game._settings_return_panel = "game"
-    game._save_settings = Spy()
+    game.settings_screen.return_panel = "game"
+    game.save_settings = Spy()
 
     game.on_exit_request()
 
-    assert len(game._save_settings.calls) == 1
+    assert len(game.save_settings.calls) == 1
     assert game.panel_manager.current_panel == "game"
-    assert game._settings_return_panel == "main_menu"
+    assert game.settings_screen.return_panel == "main_menu"
 
 
 def test_on_exit_request_with_the_victory_popup_open_saves_and_leaves():
@@ -780,13 +779,13 @@ def test_on_exit_request_from_game_skips_saving_after_a_lost_run():
 
 def test_exit_saves_settings_before_delegating_to_the_base_application(monkeypatch):
     game = make_game()
-    game._save_settings = Spy()
+    game.save_settings = Spy()
     base_exit = Spy()
     monkeypatch.setattr(Application, "exit", lambda self: base_exit())
 
     game.exit()
 
-    assert len(game._save_settings.calls) == 1
+    assert len(game.save_settings.calls) == 1
     assert len(base_exit.calls) == 1
 
 

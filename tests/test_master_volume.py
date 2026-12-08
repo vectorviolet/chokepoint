@@ -61,14 +61,14 @@ def test_moving_it_scales_music_and_sfx_live_but_not_their_own_sliders(game):
     assert mixer.get_init(), "the mixer should be initialized by Game()"
     assert mixer.music.get_volume() == pytest.approx(0.4, abs=0.01)
     assert mixer.Channel(1).get_volume() == pytest.approx(0.3, abs=0.01)
-    game._bind_settings_ui()
+    game.settings_screen.bind()
     assert settings(game)["music_volume_value_text"].text == "80%"
     assert settings(game)["sfx_volume_value_text"].text == "60%"
 
 
 def test_it_is_saved_and_restored(game, make_game):
     settings(game)["master_volume_slider"].on_change(0.3)
-    game._save_settings()
+    game.save_settings()
 
     assert game.settings_store.load()["master_volume"] == pytest.approx(0.3)
     restarted = make_game()
@@ -120,7 +120,7 @@ def test_broken_saved_volumes_fall_back_or_are_clamped(make_game, saved, expecte
 def test_reset_to_defaults_sets_it_back_to_100_percent(game):
     settings(game)["master_volume_slider"].on_change(0.25)
 
-    game._reset_settings()
+    game.reset_settings()
 
     assert game.audio.master_volume() == 1.0
     assert settings(game)["master_volume_slider"].value == 1.0

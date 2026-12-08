@@ -1,7 +1,7 @@
 """GameEventsMixin's remaining handlers (test_game_events_start_pause.py
 already covers _handle_start_pause specifically). Since most handlers here
 call sibling mixin methods directly (self._handle_upgrade_plane_button,
-self._cycle_window_size, ...), FakeGame subclasses GameEventsMixin itself
+self.settings_screen._cycle_window_size, ...), FakeGame subclasses GameEventsMixin itself
 rather than rebinding each cross-call by hand on a bare SimpleNamespace --
 every intra-mixin call then just resolves normally through the MRO. Methods
 GameEventsMixin expects from Game/GameSaveMixin/Application (_save_game,
@@ -13,6 +13,7 @@ import pygame
 import pytest
 
 from app.game_events import GameEventsMixin
+from app.settings_screen import SettingsScreen
 from app.volume_settings import VOLUME_SETTINGS
 from domain.game_state import GameState
 from util.config_loader import load_tower_config
@@ -186,7 +187,7 @@ PLANE_UPGRADE_PRICE = load_tower_config().plane_upgrade_price
 
 
 class FakeGame(GameEventsMixin):
-    def _update_frame_rate(self):  # the refresh rate is read again on opening Settings
+    def update_frame_rate(self):  # the refresh rate is read again on opening Settings
         pass
 
     def __init__(self, *, has_saved_game=False, money=10_000):
@@ -229,7 +230,19 @@ class FakeGame(GameEventsMixin):
         self.mouse = type(
             "M", (), {"position": (0, 0), "scale": (1.0, 1.0), "offset": (0.0, 0.0)}
         )()
-        self.settings_tabs = FakeSettingsTabs()
+        # The real Settings page over this fake game; what it would ask of the
+        # rest of Game and its own panel refreshes are stubbed below (they log
+        # to `self.calls`).
+        self.settings_screen = SettingsScreen(self)
+        self.settings_screen.tabs = FakeSettingsTabs()
+        self.settings_screen.show_tab = self._show_settings_tab
+        self.settings_screen._refresh_window_size_label = (
+            self._refresh_window_size_label
+        )
+        self.settings_screen._refresh_window_mode_label = (
+            self._refresh_window_mode_label
+        )
+        self.settings_screen._refresh_volume_label = self._refresh_volume_label
         self.audio = FakeAudio()
         self.click_sound_path = "assets/sfx/click.ogg"
         self.game_state = GameState(start_money=money, start_lives=10)
@@ -242,7 +255,6 @@ class FakeGame(GameEventsMixin):
         self.keep_placing = False
         self.pause_panel = FakePausePanel()
         self._resume_on_unpause = False
-        self._settings_return_panel = "main_menu"
         self._victory_popup_open = False
         self._gameover_popup_open = False
         self._has_saved_game_value = has_saved_game
@@ -253,7 +265,7 @@ class FakeGame(GameEventsMixin):
     def _has_saved_game(self) -> bool:
         return self._has_saved_game_value
 
-    def _apply_ui_scale(self) -> None:
+    def apply_ui_scale(self) -> None:
         pass  # no pending UI scale resize here (tests/test_ui_scale.py)
 
     def _start_new_game(self) -> None:
@@ -265,14 +277,14 @@ class FakeGame(GameEventsMixin):
     def _save_game(self) -> None:
         self.calls.append("_save_game")
 
-    def _save_settings(self) -> None:
-        self.calls.append("_save_settings")
+    def save_settings(self) -> None:
+        self.calls.append("save_settings")
 
     def _show_settings_tab(self, key, *, focus_tab=False) -> None:
         self.calls.append(("_show_settings_tab", key))
 
-    def _reset_settings(self) -> None:
-        self.calls.append("_reset_settings")
+    def reset_settings(self) -> None:
+        self.calls.append("reset_settings")
 
     def cycle_resolution(self, step) -> None:
         self.calls.append(("cycle_resolution", step))
@@ -305,14 +317,14 @@ def click_up():
     return pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=(0, 0))
 
 
-# ── _activate ────────────────────────────────────────────────────────────────
+# ── activate ────────────────────────────────────────────────────────────────
 
 
 def test_activate_true_on_click_and_plays_the_default_click_sound():
     game = FakeGame()
     button = FakeButton(clicked=True)
 
-    assert game._activate(button, click_up()) is True
+    assert game.activate(button, click_up()) is True
     assert game.audio.played == [game.click_sound_path]
 
 
@@ -321,7 +333,7 @@ def test_activate_true_on_focused_space_keyup():
     button = FakeButton(focused=True)
     event = pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE)
 
-    assert game._activate(button, event) is True
+    assert game.activate(button, event) is True
 
 
 def test_activate_false_on_space_keyup_when_not_focused():
@@ -329,7 +341,7 @@ def test_activate_false_on_space_keyup_when_not_focused():
     button = FakeButton(focused=False)
     event = pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE)
 
-    assert game._activate(button, event) is False
+    assert game.activate(button, event) is False
     assert game.audio.played == []
 
 
@@ -337,7 +349,7 @@ def test_activate_prefers_the_buttons_own_click_sound():
     game = FakeGame()
     button = FakeButton(clicked=True, on_click_sound="assets/sfx/special.ogg")
 
-    game._activate(button, click_up())
+    game.activate(button, click_up())
 
     assert game.audio.played == ["assets/sfx/special.ogg"]
 
@@ -442,9 +454,9 @@ def test_settings_back_saves_and_returns_to_main_menu():
     game = FakeGame()
     game.panel_manager["settings"]["back"].clicked = True
 
-    game._handle_settings_event(click_up())
+    game.settings_screen._handle_buttons(click_up())
 
-    assert "_save_settings" in game.calls
+    assert "save_settings" in game.calls
     assert game.panel_manager.current_panel == "main_menu"
 
 
@@ -452,35 +464,35 @@ def test_settings_reset():
     game = FakeGame()
     game.panel_manager["settings"]["reset"].clicked = True
 
-    game._handle_settings_event(click_up())
+    game.settings_screen._handle_buttons(click_up())
 
-    assert "_reset_settings" in game.calls
+    assert "reset_settings" in game.calls
 
 
 def test_settings_window_size_back_and_next():
     game = FakeGame()
     game.panel_manager["settings"]["window_size_back_button"].clicked = True
-    game._handle_settings_event(click_up())
+    game.settings_screen._handle_buttons(click_up())
     assert ("cycle_resolution", -1) in game.calls
     assert "_refresh_window_size_label" in game.calls
 
     game2 = FakeGame()
     game2.panel_manager["settings"]["window_size_next_button"].clicked = True
-    game2._handle_settings_event(click_up())
+    game2.settings_screen._handle_buttons(click_up())
     assert ("cycle_resolution", 1) in game2.calls
 
 
 def test_settings_window_mode_back_and_next():
     game = FakeGame()
     game.panel_manager["settings"]["window_mode_back_button"].clicked = True
-    game._handle_settings_event(click_up())
+    game.settings_screen._handle_buttons(click_up())
     assert ("cycle_window_mode", -1) in game.calls
     assert "_refresh_window_mode_label" in game.calls
     assert "_refresh_window_size_label" in game.calls
 
     game2 = FakeGame()
     game2.panel_manager["settings"]["window_mode_next_button"].clicked = True
-    game2._handle_settings_event(click_up())
+    game2.settings_screen._handle_buttons(click_up())
     assert ("cycle_window_mode", 1) in game2.calls
 
 
@@ -488,7 +500,7 @@ def test_settings_window_mode_back_and_next():
 def test_on_volume_changed(volume):
     game = FakeGame()
 
-    game._on_volume_changed(volume, 0.25)
+    game.settings_screen._on_volume_changed(volume, 0.25)
 
     assert getattr(game.audio, f"{volume.key}_value") == 0.25
     assert ("_refresh_volume_label", volume.key) in game.calls
@@ -550,9 +562,9 @@ def test_pause_menu_settings_back_returns_to_the_pause_menu():
     assert game.panel_manager.current_panel == "settings"
 
     game.panel_manager["settings"]["back"].clicked = True
-    game._handle_settings_event(click_up())
+    game.settings_screen._handle_buttons(click_up())
 
-    assert "_save_settings" in game.calls
+    assert "save_settings" in game.calls
     assert game.panel_manager.current_panel == "game"
     assert game.pause_panel.is_open
 
@@ -565,7 +577,7 @@ def test_pause_menu_music_toggles_saves_and_syncs_every_toggle():
     game._handle_game_event(click_up())
 
     assert game.audio.is_music_paused is True
-    assert "_save_settings" in game.calls
+    assert "save_settings" in game.calls
     assert game.panel_manager["game"]["pause_music_text"].text == "MUSIC: OFF"
     assert game.panel_manager["main_menu"]["music_toggle_icon"].state == "paused"
 
@@ -805,15 +817,15 @@ def test_settings_events_tell_the_page_about_held_slider_presses():
     game.panel_manager["settings"]["back"].clicked = True
     event = click_up()
 
-    game._handle_settings_event(event)
+    game.settings_screen._handle_buttons(event)
 
-    assert game.settings_tabs.events == [(event, game.mouse.position)]
+    assert game.settings_screen.tabs.events == [(event, game.mouse.position)]
 
 
 def test_settings_tab_click_opens_that_tab():
     game = FakeGame()
     game.panel_manager["settings"]["tab_audio_button"].clicked = True
 
-    game._handle_settings_event(click_up())
+    game.settings_screen._handle_buttons(click_up())
 
     assert ("_show_settings_tab", "audio") in game.calls
