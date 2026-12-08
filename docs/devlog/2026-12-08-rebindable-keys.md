@@ -1,5 +1,5 @@
 # Rebindable keys on a new KEYS settings tab
-<!-- index | refs: #129, PR #0 -->
+<!-- index | refs: #129, PR #244 -->
 
 **Date:** 2026-12-08 · **Area:** input, settings · **Issue:** [#129](https://github.com/vectorviolet/chokepoint/issues/129)
 
