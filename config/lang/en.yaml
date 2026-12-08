@@ -57,6 +57,10 @@ settings:
   master_volume: "MASTER VOLUME"
   sfx_volume: "SFX VOLUME"
   music_volume: "BGM VOLUME"
+  edge_scroll: "EDGE SCROLL"
+  scroll_speed: "SCROLL SPEED"
+  drag_pan: "RIGHT-DRAG PAN"
+  drag_speed: "DRAG SPEED"
   reset: "RESET TO DEFAULT"
 
 # Shown by pygamine itself (Application, F11 and the web notice).

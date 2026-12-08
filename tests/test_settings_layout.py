@@ -573,9 +573,10 @@ def test_the_tab_under_the_mouse_or_focused_looks_different_from_idle_and_open(g
     def color(key):
         return p[f"tab_{key}_button_text"].color
 
-    assert looks() == {"display": OPEN, "audio": IDLE, "game": IDLE}
+    idle = {"game": IDLE, "controls": IDLE}
+    assert looks() == {"display": OPEN, "audio": IDLE, **idle}
     move_mouse(game, p["tab_audio_button"].rect.center)
-    assert looks() == {"display": OPEN, "audio": HOT, "game": IDLE}
+    assert looks() == {"display": OPEN, "audio": HOT, **idle}
     assert {color("display"), color("audio"), color("game")} == {
         TAB_TEXT_COLORS[OPEN],
         TAB_TEXT_COLORS[HOT],
@@ -584,11 +585,11 @@ def test_the_tab_under_the_mouse_or_focused_looks_different_from_idle_and_open(g
     assert len({TAB_TEXT_COLORS[look] for look in (OPEN, HOT, IDLE)}) == 3
     # The focus followed the mouse onto AUDIO, so it stays lit when the mouse leaves.
     move_mouse(game, (5, 5))
-    assert looks() == {"display": OPEN, "audio": HOT, "game": IDLE}
+    assert looks() == {"display": OPEN, "audio": HOT, **idle}
     key_up(game, pygame.K_DOWN)  # the keyboard moves the focus on to GAME
-    assert looks() == {"display": OPEN, "audio": IDLE, "game": HOT}
+    assert looks() == {"display": OPEN, "audio": IDLE, "game": HOT, "controls": IDLE}
     key_up(game, pygame.K_UP)
-    assert looks() == {"display": OPEN, "audio": HOT, "game": IDLE}
+    assert looks() == {"display": OPEN, "audio": HOT, **idle}
     # The open tab keeps its own look while it is hovered.
     move_mouse(game, p["tab_display_button"].rect.center)
     assert looks()["display"] == OPEN
@@ -642,11 +643,12 @@ def test_four_tabs_fit_in_the_strip(game, monkeypatch, size):
         assert looks[-1] == OPEN and OPEN not in looks[:-1]
 
 
-def test_the_controls_tab_stays_hidden_until_it_is_shown(game):
+def test_every_tab_is_shown_with_its_button_and_a_backdrop_entry(game):
     open_tab(game, "display")
     p = panel(game)
-    assert not p["tab_controls_button"].active
-    assert len(p["settings_backdrop"].tabs) == 3
+    assert all(tab.shown for tab in SETTINGS_TABS)
+    assert all(p[tab.button].active for tab in SETTINGS_TABS)
+    assert len(p["settings_backdrop"].tabs) == len(SETTINGS_TABS) == 4
 
 
 # -- clicks land where things are drawn -----------------------------------------

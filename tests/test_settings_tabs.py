@@ -66,13 +66,12 @@ def test_clicking_a_tab_shows_only_its_rows(game):
     assert not any(p[n].active for n in DISPLAY_ROWS)
 
 
-def test_hidden_tabs_have_no_visible_button(game):
+def test_a_tab_button_is_visible_exactly_when_the_tab_is_shown(game):
     p = panel(game)
     for tab in SETTINGS_TABS:
         assert p[tab.button].active == tab.shown
-    assert not p["tab_controls_button"].active
-    click(game, p["tab_controls_button"])  # nothing there to click
-    assert game.settings_tabs.active == "display"
+    click(game, p["tab_controls_button"])
+    assert game.settings_tabs.active == "controls"
 
 
 def test_active_tab_button_is_highlighted(game):
@@ -104,22 +103,24 @@ def test_visible_rows_still_work(game):
 def test_focus_order_covers_tabs_and_open_tab_rows_only(game):
     p = panel(game)
     buttons = game.menu_controllers["settings"].buttons
-    assert buttons[:3] == [
+    assert buttons[:4] == [
         p["tab_display_button"],
         p["tab_audio_button"],
         p["tab_game_button"],
+        p["tab_controls_button"],
     ]
     assert p["window_size_next_button"] in buttons
     assert p["skip_intro_check_button"] not in buttons  # the GAME tab's row
-    assert p["tab_controls_button"] not in buttons
+    assert p["edge_scroll_check_button"] not in buttons  # the CONTROLS tab's row
     assert p["back"] in buttons and p["reset"] in buttons
     click(game, p["tab_audio_button"])
     buttons = game.menu_controllers["settings"].buttons
     assert p["window_size_next_button"] not in buttons
-    assert buttons[:3] == [
+    assert buttons[:4] == [
         p["tab_display_button"],
         p["tab_audio_button"],
         p["tab_game_button"],
+        p["tab_controls_button"],
     ]
 
 

@@ -92,6 +92,8 @@ class FakeSettingsTabs:
 
 
 class FakeCamera:
+    last_right_release_was_drag = False
+
     def __init__(self):
         self.events = []
 
@@ -103,7 +105,7 @@ class FakeTowerController:
     def __init__(self):
         self.events = []
 
-    def handle_event(self, event, mouse_pos) -> None:
+    def handle_event(self, event, mouse_pos, *, ended_drag=False) -> None:
         self.events.append(event)
 
 

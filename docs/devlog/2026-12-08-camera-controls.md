@@ -1,0 +1,64 @@
+# Camera controls: WASD and arrow keys, right-drag pan, speed settings
+<!-- index | refs: #119 -->
+
+**Date:** 2026-12-08 · **Area:** input, settings · **Issue:** [#119](https://github.com/vectorviolet/chokepoint/issues/119)
+
+## Context
+
+The map is about 1.6 x 2 screens at 1080p and could only be scrolled with the mouse at a screen
+edge. pygamine v1.1.0 (already used here) has right-button drag pan in its `Camera`, off by default.
+The card asked for Settings > CONTROLS to hold the camera settings, and the owner added a keyboard
+camera to it.
+
+## Decisions
+
+All by the owner, in the issue (2026-11-28 and 2026-12-08):
+
+- **Right-drag pan is grab-and-drag:** the map follows the mouse 1:1 (Drag speed 100%), on by
+  default here (pygamine keeps it off).
+- **No mode choice.** A hold-and-scroll mode (the right button held scrolls toward the cursor, with
+  direction arrows, [#211](https://github.com/vectorviolet/chokepoint/issues/211)) was considered and
+  moved to Someday: with a map this small, dragging is enough; it makes sense again with bigger maps.
+- **The keyboard camera is always on** (W A S D and the arrows), so the earlier "one camera mode must
+  stay on" rule and its hint are dropped: the player can't get stuck.
+- **Four rows**, each saved and restored by Reset: Edge scroll and Right-drag pan (checkboxes, on),
+  Scroll speed and Drag speed (sliders, 25 to 200% in steps of 5, default 100%). Scroll speed sets the
+  edge scroll and the keyboard (100% is the old edge-scroll speed, `camera.speed`); the speed rows stay
+  usable with their checkbox off.
+
+![CONTROLS in English](img/119-controls-en.png)
+![CONTROLS in Turkish](img/119-controls-tr.png)
+![Edge scroll off, 150% and 60%](img/119-controls-changed.png)
+![CONTROLS in the browser at 960x540](img/119-controls-web.png)
+
+## How it works
+
+- **Keyboard:** each frame the game reads `pygame.key.get_pressed()` instead of tracking key events, so
+  a key released while a popup was open, the page changed or the window lost focus can't stay "held".
+  Two directions go diagonally at the same total speed, opposite keys cancel, W and Up are not twice
+  as fast, and keys held with Ctrl, Alt or the Windows/Command key don't scroll. It works while the run
+  is paused or a tower is being placed; it does nothing behind a popup, on the menu pages, without
+  window focus or during a right-drag. It uses real time like the edge scroll, so the speed doesn't
+  depend on the frame rate. The engine has no public "move by", so a step is `center_on(center +
+  step / zoom)` from the exact viewport center; edge scroll plus keyboard together never exceed the
+  scroll speed on an axis.
+- **Right-click versus drag:** a right-button release that ended a drag no longer cancels the placement
+  or the selection; a plain right click still does. A drag whose release can't reach the camera (a
+  popup or another page opened, focus lost) is ended at once, so edge scroll and the keyboard work
+  again afterwards.
+- **Sliders:** the slider's 0..1 maps to the percent in one place (`app/camera_settings.py`); the
+  head snaps onto the stored step.
+
+## Rejected
+
+- Hold-and-scroll on the right button (above).
+- Tracking KEYDOWN/KEYUP for the held keys: releases get lost.
+- Cursor art for a drag (the hand/closed-hand idea in the issue): not added in this PR.
+
+## Result
+
+CONTROLS is visible with four rows; W A S D and the arrows scroll; a drag pans without canceling.
+Checked in both languages at 80, 100 and 125% UI scale, at 1920x1080 and 1280x720 and in the fake
+browser at 960x540 (`tests/test_settings_layout.py`, `tests/test_localization_fit.py`), and the
+behavior in `tests/test_camera_controls.py`. Not checked in a real browser: that held keys and the
+right-click work in pygbag.

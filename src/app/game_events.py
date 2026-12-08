@@ -3,6 +3,7 @@ import pygame
 from pygamine.util.localization import localization, tr
 
 from app import ui_steps
+from app.camera_settings import percent_from_slider, slider_from_percent
 from app.settings_tabs import DEFAULT_TAB, SETTINGS_TABS
 from pygamine import web
 from util.constants import GAME_SPEEDS
@@ -177,6 +178,16 @@ class GameEventsMixin:
         # the game's, so a bell already ringing follows master/SFX here.
         self.life_lost_feedback.apply_volume()
 
+    def _on_speed_changed(self, speed, value: float) -> None:
+        """A CONTROLS speed slider moved (`speed`: a SpeedSetting row): the
+        stored value is the nearest step, and the slider's head moves onto it."""
+        percent = percent_from_slider(value)
+        self.set_camera_speed(speed.key, percent)
+        self.panel_manager["settings"][speed.slider].set_value(
+            slider_from_percent(percent)
+        )
+        self._refresh_speed_label(speed)
+
     def _handle_game_event(self, event) -> None:
         if self._victory_popup_open:
             self._handle_victory_popup_event(event)
@@ -194,7 +205,17 @@ class GameEventsMixin:
         if event.type == pygame.KEYDOWN and event.key == pygame.K_TAB:
             self.hud_slide.toggle()
         self.camera.handle_event(event, self.mouse.position)
-        self.tower_controller.handle_event(event, self.mouse.position)
+        # A right-button release that ended a drag pan is not a right-click:
+        # it must not cancel the placement or the selection. (Read right after
+        # the camera saw this very event, so it is never an earlier release's.)
+        ended_drag = (
+            event.type == pygame.MOUSEBUTTONUP
+            and event.button == 3
+            and self.camera.last_right_release_was_drag
+        )
+        self.tower_controller.handle_event(
+            event, self.mouse.position, ended_drag=ended_drag
+        )
         self._handle_upgrade_plane_button(event)
         self._handle_start_pause(event)
         self._handle_auto_pause_toggle(event)
