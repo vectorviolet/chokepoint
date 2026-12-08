@@ -27,6 +27,7 @@ from ui.place_sell_feedback import (
     PlaceSellFeedback,
 )
 from util.constants import HALF_TILE, TILE_SIZE
+from app.key_bindings import KeyBindings
 
 PLACE_SOUND = "sfx/place.ogg"
 SELL_SOUND = "sfx/sell.ogg"
@@ -200,6 +201,7 @@ def controller(tower_config, assets):
         [[True] * 47 for _ in range(34)],
         3008,
         Rect(GAME_AREA),
+        KeyBindings(),
         feedback=spy,
     )
     return c, spy, gs, camera

@@ -4,30 +4,25 @@ from pygamine import AssetManager
 from pygamine import PanelManager
 
 from pygamine import Camera
+from app.key_bindings import TOWER_ACTIONS, KeyBindings
+from app.key_names import key_label
 from util.constants import TILE_SIZE, HALF_TILE
 from domain.game_state import GameState, TowerConfig
 from gameplay.combat.enemy import Enemy
 from gameplay.towers import BaseTower, PlaneTower, TowerFactory
 from ui.game_cursor import BUY_BUTTON, PLACE, SELECT
+from ui.keycaps import fit_text
 from ui.range_ring import draw_range_ring
 
-_TOWER_HOTKEYS = {
-    pygame.K_1: 1,
-    pygame.K_KP1: 1,
-    pygame.K_2: 2,
-    pygame.K_KP2: 2,
-    pygame.K_3: 3,
-    pygame.K_KP3: 3,
-    pygame.K_4: 4,
-    pygame.K_KP4: 4,
-}
-
-# The 1-4 number badges on the buy bar, at the authored layout's size (ui_scale 1);
-# they are HUD, so they follow the UI scale (`TowerPlacementController.set_ui_scale`).
+# The number badges on the buy bar (they name the player's keys, 1-4 by default), at
+# the authored layout's size (ui_scale 1); they are HUD, so they follow the UI scale
+# (`TowerPlacementController.set_ui_scale`). A long key name widens its badge up to
+# the buy button's width, then shrinks, then is cut.
 SHORTCUT_RADIUS = 18
 SHORTCUT_OFFSET = (-8, -8)
 SHORTCUT_BORDER = 2
 SHORTCUT_FONT_SIZE = 20
+SHORTCUT_MIN_FONT_SIZE = 11
 SHORTCUT_BG_COLOR = (30, 30, 30)
 SHORTCUT_BORDER_COLOR = (255, 255, 255)
 SHORTCUT_TEXT_COLOR = (255, 255, 255)
@@ -79,13 +74,16 @@ class TowerPlacementController:
         buildable_grid: list[list[bool]],
         map_width: int,
         game_area: pygame.Rect,
+        key_bindings: KeyBindings,
         feedback=None,
         enemies: list | None = None,
         on_tower_sold=None,
         on_denied=None,
         ui_scale: float = 1.0,
     ) -> None:
-        """feedback: told when a tower is placed or sold (a sound and an
+        """key_bindings: the number keys that pick a tower (and the keys the 1-4
+        badges show).
+        feedback: told when a tower is placed or sold (a sound and an
         effect on its tile; see ui.place_sell_feedback), or None.
         on_tower_sold(tower, index): told when a tower is sold, with the
         index it had in `towers` (the battle keeps its shots flying), or None.
@@ -107,6 +105,7 @@ class TowerPlacementController:
         self._buildable_grid = buildable_grid
         self._map_width = map_width
         self._game_area = game_area
+        self._key_bindings = key_bindings
         self._feedback = feedback
         self._on_tower_sold = on_tower_sold
         self._on_denied = on_denied
@@ -142,13 +141,10 @@ class TowerPlacementController:
             round(SHORTCUT_OFFSET[0] * ui_scale),
             -shortcut_overhang(ui_scale),
         )
-        font = pygame.font.Font(
-            self._assets.font_path("anton"),
-            max(1, round(SHORTCUT_FONT_SIZE * ui_scale)),
-        )
-        self._shortcut_labels = [
-            font.render(str(i + 1), True, SHORTCUT_TEXT_COLOR) for i in range(4)
-        ]
+        self._shortcut_font_size = max(1, round(SHORTCUT_FONT_SIZE * ui_scale))
+        self._shortcut_min_font_size = max(1, round(SHORTCUT_MIN_FONT_SIZE * ui_scale))
+        self._shortcut_fonts: dict[int, pygame.font.Font] = {}
+        self._shortcut_labels: dict[tuple[str, int], pygame.Surface] = {}
 
     def update_cursor(self, mouse_pos: tuple) -> None:
         if self._game_area.collidepoint(mouse_pos):
@@ -302,10 +298,10 @@ class TowerPlacementController:
         return False
 
     def _handle_tower_hotkey(self, event) -> None:
-        tower_type = _TOWER_HOTKEYS.get(event.key)
-        if tower_type is None:
-            return
-        self._pick(tower_type)
+        for tower_type, action in enumerate(TOWER_ACTIONS, start=1):
+            if self._key_bindings.is_action(event, action):
+                self._pick(tower_type)
+                return
 
     def _pick(self, tower_type: int) -> None:
         """A buy button or number key: picks that tower for placement, or
@@ -423,19 +419,63 @@ class TowerPlacementController:
         self._draw_grid_overlay(surface)
         self._draw_cursor_preview(surface, mouse_pos)
 
-    def draw_shortcuts(self, surface: pygame.Surface) -> None:
-        for i in range(4):
-            btn = self._panel_manager["game"][f"buy_tower_{i + 1}"]
-            left, top = btn.rect.topleft
-            radius = self._shortcut_radius
-            cx = int(left + self._shortcut_offset[0] + radius)
-            cy = int(top + self._shortcut_offset[1] + radius)
-            pygame.draw.circle(surface, SHORTCUT_BG_COLOR, (cx, cy), radius)
-            pygame.draw.circle(
-                surface, SHORTCUT_BORDER_COLOR, (cx, cy), radius, self._shortcut_border
+    def _shortcut_font(self, size: int) -> pygame.font.Font:
+        font = self._shortcut_fonts.get(size)
+        if font is None:
+            font = pygame.font.Font(self._assets.font_path("anton"), size)
+            self._shortcut_fonts[size] = font
+        return font
+
+    def _shortcut_label(self, text: str, max_width: int) -> pygame.Surface:
+        """`text` for a badge, shrunk or cut to fit `max_width` (kept per text, so
+        a language switch or a rebind just asks for another one)."""
+        label = self._shortcut_labels.get((text, max_width))
+        if label is None:
+            label = self._shortcut_labels[(text, max_width)] = fit_text(
+                self._shortcut_font,
+                text,
+                SHORTCUT_TEXT_COLOR,
+                max_width,
+                self._shortcut_font_size,
+                self._shortcut_min_font_size,
             )
-            label = self._shortcut_labels[i]
-            surface.blit(label, label.get_rect(center=(cx, cy)))
+        return label
+
+    def draw_shortcuts(self, surface: pygame.Surface) -> None:
+        """The badge over each buy button, naming the key that picks it now."""
+        radius = self._shortcut_radius
+        for i, action in enumerate(TOWER_ACTIONS):
+            btn = self._panel_manager["game"][f"buy_tower_{i + 1}"]
+            text = key_label(self._key_bindings.key_for(action))
+            label = self._shortcut_label(text, btn.rect.width - radius)
+            left, top = btn.rect.topleft
+            badge = pygame.Rect(
+                int(left + self._shortcut_offset[0]),
+                int(top + self._shortcut_offset[1]),
+                max(2 * radius, label.get_width() + radius),
+                2 * radius,
+            )
+            if badge.width == 2 * radius:  # a digit: the round badge
+                pygame.draw.circle(surface, SHORTCUT_BG_COLOR, badge.center, radius)
+                pygame.draw.circle(
+                    surface,
+                    SHORTCUT_BORDER_COLOR,
+                    badge.center,
+                    radius,
+                    self._shortcut_border,
+                )
+            else:  # a longer name: the same badge, stretched
+                pygame.draw.rect(
+                    surface, SHORTCUT_BG_COLOR, badge, border_radius=radius
+                )
+                pygame.draw.rect(
+                    surface,
+                    SHORTCUT_BORDER_COLOR,
+                    badge,
+                    self._shortcut_border,
+                    border_radius=radius,
+                )
+            surface.blit(label, label.get_rect(center=badge.center))
 
     def _is_placeable(self, row: int | None, col: int | None) -> bool:
         if self.buying_tower_type == 4:

@@ -8,6 +8,7 @@ from pygamine import Camera
 from gameplay.towers import TowerFactory
 from util.constants import TILE_SIZE
 from gameplay.towers import PLANE_TYPE
+from app.key_bindings import KeyBindings
 
 GAME_AREA = Rect(0, 0, 1536, 1080)
 MAP_WIDTH = 3008
@@ -69,6 +70,7 @@ def make_controller(
         grid,
         MAP_WIDTH,
         Rect(GAME_AREA),
+        KeyBindings(),
     )
     return controller, panel, gs
 

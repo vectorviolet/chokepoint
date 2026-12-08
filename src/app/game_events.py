@@ -125,7 +125,7 @@ class GameEventsMixin:
         if self.activate(panel["menu_button"], event):
             self._open_pause_menu()
             return
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_TAB:
+        if self.key_bindings.is_action(event, "hide_hud"):
             self.hud_slide.toggle()
         position = self._canvas_position(event)
         starts_on_hud = (
@@ -227,27 +227,26 @@ class GameEventsMixin:
             self._close_gameover_popup()
             self.panel_manager.current_panel = "main_menu"
 
-    @staticmethod
-    def _is_plain_press(event, *keys) -> bool:
-        """A fresh press of one of `keys`: not a key repeat, and not with Ctrl,
-        Alt or Meta held (Alt+Shift switches the keyboard layout on Windows).
-        What the hotkeys with a button of their own use."""
+    def _is_plain_press(self, event, action: str) -> bool:
+        """A fresh press of a key of `action` (Settings > KEYS): not a key
+        repeat, and not with Ctrl, Alt or Meta held (Alt+Shift switches the
+        keyboard layout on Windows). What the hotkeys with a button of their
+        own use."""
         chord = pygame.KMOD_CTRL | pygame.KMOD_ALT | pygame.KMOD_META
         return (
-            event.type == pygame.KEYDOWN
-            and event.key in keys
+            self.key_bindings.is_action(event, action)
             and not getattr(event, "repeat", False)
             and not getattr(event, "mod", 0) & chord
         )
 
     def _handle_upgrade_plane_button(self, event) -> None:
-        """The HUD's plane-upgrade button, or a U press: the same action
+        """The HUD's plane-upgrade button, or a press of its key (U): the same action
         either way (_upgrade_planes). Like the other hotkeys, U works while
         the HUD is hidden, ignores key repeat and Ctrl/Alt/Meta chords, and
         waits while a popup or the pause menu has the input (they return
         before this is reached)."""
         button = self.panel_manager["game"]["upgrade_plane_button"]
-        is_hotkey = self._is_plain_press(event, pygame.K_u)
+        is_hotkey = self._is_plain_press(event, "upgrade_planes")
         if self.activate(button, event, sound=False) or is_hotkey:
             self._upgrade_planes(button)
 
@@ -282,12 +281,12 @@ class GameEventsMixin:
     def _handle_start_pause(self, event) -> None:
         panel = self.panel_manager["game"]
         button = panel["start_pause_button"]
-        # Space is the keyboard shortcut for the same toggle the button does
+        # Its key (Space) is the keyboard shortcut for the same toggle the button does
         # -- there's no keyboard-focus system driving "game"-panel buttons
         # (unlike main_menu/play_menu's MenuController), so this is checked
         # directly rather than routed through activate()'s focused-Space
         # path, which only fires for a button that already has focus.
-        is_hotkey = event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE
+        is_hotkey = self.key_bindings.is_action(event, "start_pause")
         if not (self.activate(button, event) or is_hotkey):
             return
         if is_hotkey:
@@ -312,14 +311,14 @@ class GameEventsMixin:
         )
 
     def _handle_keep_placing_toggle(self, event) -> None:
-        """The HUD's keep-placing toggle (or a Shift press): while on,
+        """The HUD's keep-placing toggle (or a press of its key, Shift): while on,
         placement mode stays on after a placement while another tower of
         the same type is affordable. A global setting saved at once, like
-        auto-pause. Holding Shift does nothing more than the press, and only
-        a plain Shift press counts: not with Ctrl, Alt or Meta held (Alt+Shift
+        auto-pause. Holding its key does nothing more than the press, and only
+        a plain press counts: not with Ctrl, Alt or Meta held (Alt+Shift
         switches the keyboard layout on Windows)."""
         button = self.panel_manager["game"]["keep_placing_button"]
-        is_hotkey = self._is_plain_press(event, pygame.K_LSHIFT, pygame.K_RSHIFT)
+        is_hotkey = self._is_plain_press(event, "keep_placing")
         if not (self.activate(button, event) or is_hotkey):
             return
         if is_hotkey:

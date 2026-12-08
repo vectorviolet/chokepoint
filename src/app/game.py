@@ -10,6 +10,7 @@ from app.frame_rate import DEFAULT as DEFAULT_FRAME_RATE
 from app import ui_steps
 from app.frame_rate import FrameRate, FrameRateOptions, is_valid
 from app.game_save import GameSaveMixin
+from app.key_bindings import SAVE_KEY, KeyBindings
 from app.settings_screen import SettingsScreen
 from app.settings_tabs import close_hidden_rows, TOGGLE_SETTINGS
 from app.volume_settings import VOLUME_SETTINGS, saved_volume
@@ -78,6 +79,7 @@ from ui.buy_tooltip import BuyTooltip
 from ui.enemy_hp_label import EnemyHpLabel
 from ui.tower_info import TowerInfoPanel
 from ui.pause_panel import PAUSE_PANEL_OBJECTS, PausePanel
+from ui.keycaps import KeycapRenderer, make_key_caps_factory
 from ui.settings_backdrop import (
     make_settings_backdrop_factory,
     make_settings_tab_factory,
@@ -203,6 +205,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._apply_saved_settings(saved_settings)
         self._init_run_settings(saved_settings)
         self._start_engine(saved_settings)
+        self._load_key_bindings(saved_settings)
         self._load_frame_rate(saved_settings)
         self._load_ui_scale(saved_settings)
         self._build_world()
@@ -320,6 +323,13 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         if web.is_web():
             web.watch_focus()
         self._window_focused = self._read_window_focus()  # the display exists now
+
+    def _load_key_bindings(self, saved_settings: dict) -> None:
+        """The keyboard actions and their keys: the saved ones, or the defaults
+        for a missing, old or broken entry. After the engine has started
+        (pygame must be initialized for the key names)."""
+        self.key_bindings = KeyBindings()
+        self.key_bindings.load(saved_settings.get(SAVE_KEY))
 
     def _load_frame_rate(self, saved_settings: dict) -> None:
         """The frame cap: the saved choice (a missing or invalid one loads the
@@ -464,6 +474,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             enemies=self.enemies,
             on_tower_sold=self._tower_sold,
             on_denied=self._deny_purchase,
+            key_bindings=self.key_bindings,
             ui_scale=self.ui_scale,
         )
         # Keep placing after a placement (the HUD toggle / a Shift press). A
@@ -642,6 +653,15 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             "settings_backdrop", make_settings_backdrop_factory(loader.scale)
         )
         loader.register("settings_tab", make_settings_tab_factory())
+        loader.register(
+            "key_caps",
+            make_key_caps_factory(
+                KeycapRenderer(
+                    str(self.assets.font_path("fira_sans_bold")), loader.scale
+                ),
+                lambda action: self.settings_screen.key_caps(action),
+            ),
+        )
 
         loader.load("config/panels.yaml")
         for name in CORNER_PANELS:
@@ -820,6 +840,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
                 "language": localization.language,
                 "frame_rate": self.frame_rate,
                 "ui_scale": self.ui_scale_step,
+                SAVE_KEY: self.key_bindings.to_dict(),
                 **self.toggles,
                 **self.camera_speeds,
             }
@@ -834,7 +855,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     def reset_settings(self) -> None:
         """Restores window mode/size, the UI scale, the frame rate, the three volumes, the
-        camera checkboxes and speeds and the language (English)
+        camera checkboxes and speeds, the keys and the language (English)
         to the shipped defaults (not merely the values from the last save), then
         persists immediately -- Reset is a deliberate action, not a live drag,
         so it shouldn't wait for the player to also press Back."""
@@ -855,6 +876,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self.set_toggle(key, default)
         for speed_key, percent in self._default_camera_speeds.items():
             self.set_camera_speed(speed_key, percent)
+        self.key_bindings.reset()
         localization.set_language(DEFAULT_LANGUAGE)
         self.frame_rate = DEFAULT_FRAME_RATE
         self._apply_frame_rate()
@@ -1103,7 +1125,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         position = self.mouse.position
         only = None
         target = None
-        if panel_name == "game":
+        if panel_name == "settings" and self.settings_screen.rebinder.question:
+            only = self.settings_screen.question_object_ids()
+        elif panel_name == "game":
             if self._any_popup_open():
                 only = self._popup_object_ids
             else:
@@ -1142,7 +1166,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         if not self.camera.is_dragging:
             keyboard_camera.scroll(
                 self.camera,
-                keyboard_camera.direction(),
+                keyboard_camera.direction(self.key_bindings),
                 self.camera.speed * frames,
                 keyboard_camera.moved_since(self.camera, before),
             )
@@ -1270,6 +1294,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
                 self._on_focus_gained()  # no gained event reaches the game
         else:
             lost = pending and not self._window_focused
+        if lost:
+            self.settings_screen.cancel_binding(everything=True)
         if (
             lost
             and self.toggles["pause_on_focus_loss"]
@@ -1470,7 +1496,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             else:
                 self.exit()
         elif panel == "settings":
-            self.settings_screen.leave()
+            # Esc ends a waiting row or the swap question first, leaving nothing.
+            if not self.settings_screen.cancel_binding():
+                self.settings_screen.leave()
         elif panel == "game":
             if self._victory_popup_open or self._gameover_popup_open:
                 # As before the pause menu: the popup's run ends here.
@@ -1484,6 +1512,15 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
                 self._open_pause_menu()
         elif panel in ("play_menu", "credits", "thanks"):
             self.panel_manager.current_panel = "main_menu"
+
+    @override
+    def cycle_window_mode(self, step: int = 1) -> None:
+        """F11 and the Window mode row. F11 changes nothing while the KEYS tab
+        waits for a key or asks about a swap (it is a reserved key there; the
+        engine handles F11 before the page sees it)."""
+        if self.settings_screen.is_rebinding:
+            return
+        super().cycle_window_mode(step)
 
     @override
     def exit(self) -> None:

@@ -37,6 +37,7 @@ settings:
   tab_audio: "AUDIO"
   tab_game: "GAME"
   tab_controls: "CONTROLS"
+  tab_keys: "KEYS"
   window_size: "WINDOW SIZE"
   window_mode: "WINDOW MODE"
   window_mode_fullscreen: "FULLSCREEN"
@@ -61,6 +62,26 @@ settings:
   scroll_speed: "SCROLL SPEED"
   drag_pan: "RIGHT-DRAG PAN"
   drag_speed: "DRAG SPEED"
+  key_move_up: "MOVE UP"
+  key_move_down: "MOVE DOWN"
+  key_move_left: "MOVE LEFT"
+  key_move_right: "MOVE RIGHT"
+  key_start_pause: "START / PAUSE"
+  key_keep_placing: "KEEP PLACING"
+  key_hide_hud: "HIDE HUD"
+  key_tower_1: "TOWER 1"
+  key_tower_2: "TOWER 2"
+  key_tower_3: "TOWER 3"
+  key_tower_4: "TOWER 4"
+  key_upgrade_planes: "UPGRADE PLANES"
+  key_pause_menu: "PAUSE MENU"
+  key_fullscreen: "FULLSCREEN"
+  keys_waiting: "PRESS A KEY"
+  keys_reserved: "RESERVED KEY"
+  keys_swap_used: "{name} IS USED BY {action}."
+  keys_swap_ask: "SWAP?"
+  keys_swap_yes: "YES"
+  keys_swap_no: "NO"
   reset: "RESET TO DEFAULT"
 
 # Shown by pygamine itself (Application, F11 and the web notice).
@@ -72,8 +93,20 @@ window_mode:
   windowed: "WINDOWED"
   borderless: "BORDERLESS"
 
+# Key names on the KEYS tab and the tower bar's badges (src/app/key_names.py). Any
+# other key shows pygame's name in capitals; upper_from/upper_to are the letters
+# whose capital differs from Python's (Turkish i and ı), empty here.
+keys:
+  space: "SPACE"
+  shift: "SHIFT"
+  enter: "ENTER"
+  escape: "ESC"
+  num: "NUM {number}"
+
 format:
   decimal_separator: "."
+  upper_from: ""
+  upper_to: ""
   money: "{amount} $"
   reward: "+${amount}"
   spend: "-${amount}"

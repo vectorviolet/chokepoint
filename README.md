@@ -86,6 +86,8 @@ enemy HP and rewards, each wave's contents) is on the wiki:
 
 ## Controls
 
+The keys below are the defaults; change them in Settings > KEYS (Esc, F11, the arrows and the number pad stay as they are).
+
 | Action | Input |
 |---|---|
 | Pick a tower to buy | Click it in the bottom bar, or press 1–4 |

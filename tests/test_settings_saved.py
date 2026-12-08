@@ -39,6 +39,20 @@ def test_the_defaults_are_saved_under_these_keys_and_values(game):
         "language": "en",
         "frame_rate": "screen",
         "ui_scale": 100,
+        "key_bindings": {
+            "move_up": "w",
+            "move_down": "s",
+            "move_left": "a",
+            "move_right": "d",
+            "start_pause": "space",
+            "keep_placing": "left shift",
+            "hide_hud": "tab",
+            "tower_1": "1",
+            "tower_2": "2",
+            "tower_3": "3",
+            "tower_4": "4",
+            "upgrade_planes": "u",
+        },
         **{key: gameplay[key] for key in TOGGLE_SETTINGS},
         "scroll_speed": 100,
         "drag_speed": 100,
@@ -59,6 +73,8 @@ def test_every_setting_changed_is_saved_under_the_same_keys(game):
         game.set_toggle(key, not game.toggles[key])
     game.set_camera_speed("scroll_speed", 150)
     game.set_camera_speed("drag_speed", 50)
+    game.key_bindings.rebind("upgrade_planes", pygame.K_i)
+    game.key_bindings.swap("tower_1", "tower_2")
 
     gameplay = load_settings()["gameplay"]
     assert saved(game) == {
@@ -72,6 +88,20 @@ def test_every_setting_changed_is_saved_under_the_same_keys(game):
         "language": "tr",
         "frame_rate": 90,
         "ui_scale": 125,
+        "key_bindings": {
+            "move_up": "w",
+            "move_down": "s",
+            "move_left": "a",
+            "move_right": "d",
+            "start_pause": "space",
+            "keep_placing": "left shift",
+            "hide_hud": "tab",
+            "tower_1": "2",
+            "tower_2": "1",
+            "tower_3": "3",
+            "tower_4": "4",
+            "upgrade_planes": "i",
+        },
         **{key: not gameplay[key] for key in TOGGLE_SETTINGS},
         "scroll_speed": 150,
         "drag_speed": 50,

@@ -17,6 +17,7 @@ import pytest
 from pygame import Rect
 
 from ui.pause_panel import PAUSE_PANEL_OBJECTS
+from app.key_bindings import KeyBindings
 from app.settings_screen import SettingsScreen
 from app.game import (
     Game,
@@ -104,6 +105,7 @@ def make_game(**overrides):
     # a bare namespace stands in for it so tests can set those attributes.
     game.display = SimpleNamespace()
     game.mouse = SimpleNamespace(position=(0, 0))
+    game.key_bindings = KeyBindings()
     game.settings_screen = SettingsScreen(game)
     game.settings_screen.tabs = SimpleNamespace(refresh=Spy(), note_input=Spy())
     game.game_state = GameState(start_money=500, start_lives=10)

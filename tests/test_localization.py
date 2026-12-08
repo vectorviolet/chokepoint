@@ -62,7 +62,7 @@ def test_the_fonts_have_the_turkish_letters_and_the_info_panels_arrow(assets, fo
 
 def _keys_in_use() -> set[str]:
     """Literal language keys the game names: `text_key:` in panels.yaml and
-    `tr("...")` calls or unit keys in src/."""
+    `tr("...")` calls or unit and key-name keys in src/."""
     panels = (ROOT / "config/panels.yaml").read_text(encoding="utf-8")
     keys = set(re.findall(r'text_key: "([^"]+)"', panels))
     for file in (ROOT / "src").rglob("*.py"):
@@ -70,7 +70,7 @@ def _keys_in_use() -> set[str]:
             continue
         source = file.read_text(encoding="utf-8")
         keys |= set(re.findall(r'\btr\(\s*"([a-z_0-9]+\.[a-z_0-9]+)"', source))
-        keys |= set(re.findall(r'"((?:tower_info|hud|format)\.[a-z_]+)"', source))
+        keys |= set(re.findall(r'"((?:tower_info|hud|format|keys)\.[a-z_]+)"', source))
     return keys
 
 

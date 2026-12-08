@@ -27,6 +27,9 @@ from app.camera_settings import (
     percent_from_slider,
     slider_from_percent,
 )
+from app.key_caps import caps_for
+from app.key_names import key_label
+from app.key_rebinder import KeyRebinder
 from app.settings_tabs import (
     CHECKED,
     DEFAULT_TAB,
@@ -35,10 +38,23 @@ from app.settings_tabs import (
     SettingsTabs,
 )
 from app.volume_settings import VOLUME_SETTINGS, VolumeSetting
+from ui.keycaps import CapSpec
 from util.constants import FULLSCREEN_POLL_FRAMES
 
 if TYPE_CHECKING:
     from app.game import Game
+
+# The swap question's objects in panels.yaml: shown together, over the page.
+KEYS_DIALOG_OBJECTS = (
+    "keys_dialog_overlay",
+    "keys_dialog_box",
+    "keys_dialog_used_text",
+    "keys_dialog_ask_text",
+    "keys_dialog_yes",
+    "keys_dialog_yes_text",
+    "keys_dialog_no",
+    "keys_dialog_no_text",
+)
 
 
 class SettingsScreen:
@@ -50,7 +66,8 @@ class SettingsScreen:
     `window_mode`, `cycle_resolution`, `cycle_window_mode`), and the methods
     `activate`, `menu_controller`, `refresh_music_toggles`, `set_toggle`,
     `set_language`, `set_camera_speed`, `set_frame_rate`, `update_frame_rate`,
-    `choose_ui_scale`, `apply_ui_scale` and `save_settings`.
+    `choose_ui_scale`, `apply_ui_scale` and `save_settings`, and its
+    `key_bindings` (the KEYS tab's rows).
     """
 
     def __init__(self, game: "Game") -> None:
@@ -65,6 +82,10 @@ class SettingsScreen:
         # The keyboard navigation over the open tab; None until the first
         # `build_controller()`.
         self.controller: MenuController | None = None
+        # The KEYS tab's waiting row and swap question; the question has its own
+        # keyboard navigation (Yes, No) while it is open.
+        self.rebinder = KeyRebinder(game.key_bindings)
+        self._question_controller: MenuController | None = None
 
     # ── binding to the panel ──────────────────────────────────────────────────
 
@@ -96,6 +117,8 @@ class SettingsScreen:
             self._refresh_speed_label(speed)
         game.refresh_music_toggles()
         self.refresh_toggle_boxes()
+        self._question_controller = None  # its buttons are new objects
+        self._refresh_question()
 
     def build_controller(self, focus=None) -> None:
         """The Settings keyboard controller over the open tab's focus order
@@ -122,6 +145,7 @@ class SettingsScreen:
         """Opens Settings tab `key`; the keyboard focus stays on the button it
         was on if that is still in the new order (or moves to the tab button)."""
         self.game.apply_ui_scale()  # a rebuild still waiting happens now, before the tab
+        self.cancel_binding(everything=True)
         assert self.controller is not None
         focus = self.controller.focused
         self.tabs.select(key)
@@ -135,6 +159,7 @@ class SettingsScreen:
     def open(self, return_panel: str) -> None:
         """Opens Settings on its first tab; Back leads to `return_panel`."""
         self.return_panel = return_panel
+        self.cancel_binding(everything=True)
         self.game.panel_manager.current_panel = "settings"
         self.game.update_frame_rate()  # the window may have moved to another monitor
         self.show_tab(DEFAULT_TAB, focus_tab=True)
@@ -143,6 +168,7 @@ class SettingsScreen:
         """Settings' Back (and Esc there): save, then return to where the
         screen was opened from -- the main menu, or the pause menu."""
         self.game.apply_ui_scale()  # a rebuild still waiting happens now
+        self.cancel_binding(everything=True)
         self.game.save_settings()
         self.game.panel_manager.current_panel = self.return_panel
         self.return_panel = "main_menu"
@@ -249,13 +275,123 @@ class SettingsScreen:
 
     def handle_event(self, event) -> None:
         """Everything Settings does with an event once the panel's own widgets
-        have seen it: the keyboard controller, the checkbox under a moving
+        have seen it: the swap question when it is open, a key for the row that
+        waits for one, the keyboard controller, the checkbox under a moving
         mouse, then the buttons."""
         assert self.controller is not None
+        if self.rebinder.question is not None:
+            self._handle_question_event(event)
+            return
+        if self._capture_key(event) or self.rebinder.holds_back(event):
+            return
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            self._cancel_wait_unless_on_its_row()
         self.controller.handle_event(event, self.game.mouse.position)
         if event.type == pygame.MOUSEMOTION:
             self._focus_hovered_checkbox()
         self._handle_buttons(event)
+
+    # ── the KEYS tab: waiting for a key, the swap question ────────────────────
+
+    def _start_binding(self, action: str) -> None:
+        """A rebindable row's click or Enter/Space (`SettingsRow.handler`): the
+        row waits for the next key (a second click on it cancels)."""
+        self.rebinder.start(action)
+
+    def cancel_binding(self, *, everything: bool = False) -> bool:
+        """Ends a wait or the swap question with no change (Esc, a tab change,
+        leaving Settings, a lost window focus); `everything` also forgets the
+        key still held back. True if something was waiting or asked."""
+        was_busy = self.rebinder.busy
+        if everything:
+            self.rebinder.reset()
+        else:
+            self.rebinder.cancel()
+        if was_busy:
+            self._refresh_question()
+        return was_busy
+
+    @property
+    def is_rebinding(self) -> bool:
+        """A row waits for a key or the swap question is open."""
+        return self.rebinder.busy
+
+    def _capture_key(self, event) -> bool:
+        """The key press a waiting row takes (a key repeat is not a press).
+        True if `event` was one."""
+        if (
+            event.type != pygame.KEYDOWN
+            or self.rebinder.waiting is None
+            or getattr(event, "repeat", False)
+        ):
+            return False
+        self.rebinder.press(event.key)
+        self._refresh_question()
+        return True
+
+    def _cancel_wait_unless_on_its_row(self) -> None:
+        """A mouse press anywhere but the waiting row cancels the wait (a press
+        on it is a second click, which cancels it on release)."""
+        waiting = self.rebinder.waiting
+        if waiting is None:
+            return
+        row = self.game.panel_manager["settings"][f"{waiting}_key_button"]
+        if not row.is_mouse_over(self.game.mouse.position):
+            self.cancel_binding()
+
+    def _handle_question_event(self, event) -> None:
+        """Input while the swap question is open: Yes and No by mouse or keys
+        (W/S, the arrows, Enter, Space); a press anywhere else is No."""
+        if self.rebinder.holds_back(event):
+            return
+        settings = self.game.panel_manager["settings"]
+        yes, no = settings["keys_dialog_yes"], settings["keys_dialog_no"]
+        assert self._question_controller is not None
+        self._question_controller.handle_event(event, self.game.mouse.position)
+        if self.game.activate(yes, event):
+            self._answer_question(True)
+        elif self.game.activate(no, event):
+            self._answer_question(False)
+        elif event.type == pygame.MOUSEBUTTONDOWN and not (
+            yes.is_mouse_over(self.game.mouse.position)
+            or no.is_mouse_over(self.game.mouse.position)
+        ):
+            self._answer_question(False)
+
+    def _answer_question(self, swap: bool) -> None:
+        self.rebinder.answer(swap)
+        self._refresh_question()
+
+    def _refresh_question(self) -> None:
+        """Shows or hides the swap question's dialog to match the rebinder (also
+        after the panels are rebuilt), with the names it asks about."""
+        settings = self.game.panel_manager["settings"]
+        question = self.rebinder.question
+        for name in KEYS_DIALOG_OBJECTS:
+            settings[name].active = question is not None
+        if question is None:
+            self._question_controller = None
+            for name in ("keys_dialog_yes", "keys_dialog_no"):
+                settings[name].focused = False
+            return
+        settings["keys_dialog_used_text"].set_params(
+            name=key_label(question.key),
+            action=tr(f"settings.key_{question.other}"),
+        )
+        if self._question_controller is None:
+            self._question_controller = self.game.menu_controller(
+                [settings["keys_dialog_yes"], settings["keys_dialog_no"]]
+            )
+
+    def key_caps(self, action: str) -> list[CapSpec]:
+        """The keycaps a KEYS row shows now."""
+        return caps_for(self.game.key_bindings, self.rebinder, action)
+
+    def question_object_ids(self) -> set[int]:
+        """The swap question's objects: while it is open they alone take the
+        mouse (the hand cursor), nothing behind them."""
+        settings = self.game.panel_manager["settings"]
+        return {id(settings[name]) for name in KEYS_DIALOG_OBJECTS}
 
     def _handle_buttons(self, event) -> None:
         panel = self.game.panel_manager["settings"]

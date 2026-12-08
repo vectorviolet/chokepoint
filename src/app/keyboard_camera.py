@@ -1,4 +1,5 @@
-"""The keyboard camera: W/A/S/D or the arrow keys, held, scroll the map in a
+"""The keyboard camera: W/A/S/D or the arrow keys (the Move keys of Settings > KEYS,
+so W/A/S/D follow a rebind and the arrows always work), held, scroll the map in a
 battle. It reads the keys' state each frame (`pygame.key.get_pressed()`), not
 their KEYDOWN and KEYUP events, so a key released while the window had no focus,
 a popup was open or the page changed can't stay "held". Whether it may scroll
@@ -12,17 +13,14 @@ from pygame.math import Vector2
 
 from pygamine import Camera
 
-LEFT = (pygame.K_a, pygame.K_LEFT)
-RIGHT = (pygame.K_d, pygame.K_RIGHT)
-UP = (pygame.K_w, pygame.K_UP)
-DOWN = (pygame.K_s, pygame.K_DOWN)
+from app.key_bindings import KeyBindings
 
 # Held with one of these, a key is a shortcut (or Alt+Shift, a layout switch),
 # not a scroll.
 CHORD_MODS = pygame.KMOD_CTRL | pygame.KMOD_ALT | pygame.KMOD_META
 
 
-def direction() -> tuple[int, int]:
+def direction(bindings: KeyBindings) -> tuple[int, int]:
     """The way the held keys point, each axis -1, 0 or 1 (+x right, +y down):
     opposite keys cancel out, and two keys of one direction (W and Up) count
     once. (0, 0) while Ctrl, Alt or Meta is held."""
@@ -30,10 +28,10 @@ def direction() -> tuple[int, int]:
         return 0, 0
     pressed = pygame.key.get_pressed()
 
-    def held(keys: tuple[int, ...]) -> int:
-        return int(any(pressed[key] for key in keys))
+    def held(action: str) -> int:
+        return int(any(pressed[key] for key in bindings.keys_for(action)))
 
-    return held(RIGHT) - held(LEFT), held(DOWN) - held(UP)
+    return held("move_right") - held("move_left"), held("move_down") - held("move_up")
 
 
 def center_of(camera: Camera) -> Vector2:

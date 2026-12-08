@@ -16,6 +16,7 @@ from pygamine import Camera
 from ui import hp_bar
 from ui.enemy_hp_label import EnemyHpLabel, hp_text
 from util.constants import TILE_SIZE, HALF_TILE
+from app.key_bindings import KeyBindings
 
 GAME_AREA = Rect(0, 0, 1536, 1080)
 MAP_WIDTH = 3008
@@ -69,6 +70,7 @@ def make_controller(tower_config, assets, enemies, towers=None):
         [[True] * 47 for _ in range(34)],
         MAP_WIDTH,
         Rect(GAME_AREA),
+        KeyBindings(),
         enemies=enemies,
     )
     return controller, gs

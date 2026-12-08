@@ -26,6 +26,7 @@ from app.camera_settings import (
     saved_speed,
     slider_from_percent,
 )
+from app.key_bindings import KeyBindings
 from app.game import Game
 from app.settings_tabs import CHECKED, SETTINGS_TABS, TOGGLE_SETTINGS
 from gameplay.towers import TowerFactory
@@ -902,11 +903,11 @@ def test_scroll_with_no_keys_or_no_step_moves_nothing():
 
 def test_direction_reads_the_key_state(keys):
     keys.held = {W, D}
-    assert keyboard_camera.direction() == (1, -1)
+    assert keyboard_camera.direction(KeyBindings()) == (1, -1)
     keys.held = {LEFT, DOWN}
-    assert keyboard_camera.direction() == (-1, 1)
+    assert keyboard_camera.direction(KeyBindings()) == (-1, 1)
     keys.mods = pygame.KMOD_LALT
-    assert keyboard_camera.direction() == (0, 0)
+    assert keyboard_camera.direction(KeyBindings()) == (0, 0)
 
 
 # ── review round: events carry their own position ────────────────────────────

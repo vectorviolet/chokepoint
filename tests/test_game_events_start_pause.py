@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pygame
 
 from app.game_events import GameEventsMixin
+from app.key_bindings import KeyBindings
 
 
 class FakeButton:
@@ -42,6 +43,7 @@ def make_game(*, is_started=False):
         audio=FakeAudio(),
         click_sound_path="assets/sfx/click.ogg",
         game_state=SimpleNamespace(is_started=is_started),
+        key_bindings=KeyBindings(),
     )
     # _handle_start_pause calls self.activate(...) and self._play_click(...),
     # other mixin methods -- a bare SimpleNamespace has no class relationship
