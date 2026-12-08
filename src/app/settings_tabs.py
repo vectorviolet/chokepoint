@@ -1,4 +1,4 @@
-"""The Settings screen's tabs (DISPLAY, AUDIO, GAME, CONTROLS).
+"""The Settings screen's tabs (DISPLAY, AUDIO, GAME, CONTROLS, KEYS).
 
 Each tab is a button (`tab_<key>_button`) plus a group object (`<key>_tab`)
 in config/panels.yaml; a tab's rows are row objects (`<name>_row`, one line of
@@ -19,6 +19,7 @@ from dataclasses import dataclass
 import pygame
 
 from app.camera_settings import DRAG_SPEED, SCROLL_SPEED
+from app.key_bindings import ACTIONS, LEFT_COLUMN, RIGHT_COLUMN
 from app.volume_settings import VOLUME_SETTINGS
 from pygamine import web
 from ui.settings_backdrop import HOT, IDLE, OPEN, TAB_TEXT_COLORS
@@ -91,6 +92,8 @@ class SettingsTab:
     row_names: tuple[str, ...] = ()
     # The tab's buttons, top to bottom (the sliders are mouse-only).
     rows: tuple[SettingsRow, ...] = ()
+    # Rows with nothing to click or focus (locked keys): never lit.
+    static_rows: tuple[str, ...] = ()
 
     @property
     def visible_row_names(self) -> tuple[str, ...]:
@@ -185,17 +188,22 @@ def close_hidden_rows(objects: dict) -> None:
     """Moves the rows below a row the browser hides up, in every tab, so the
     visible rows close up (`objects`: the settings panel's object definitions
     from panels.yaml, before they are built). Each hidden row's own pitch (the
-    distance to the row below it) is taken out. A row's children move with it."""
+    distance to the row below it) is taken out. A row's children move with it.
+    A tab in columns (KEYS) closes up each column on its own."""
     for tab in SETTINGS_TABS:
-        rows = [objects[f"{name}_row"]["position"] for name in tab.row_names]
-        ys = [position[1] for position in rows]
-        taken_out = 0
-        for index, name in enumerate(tab.row_names):
-            if name in WEB_HIDDEN_ROWS:
-                if index + 1 < len(ys):
-                    taken_out += ys[index + 1] - ys[index]
-            else:
-                rows[index][1] = ys[index] - taken_out
+        positions = {name: objects[f"{name}_row"]["position"] for name in tab.row_names}
+        columns: dict[int, list[str]] = {}
+        for name, position in positions.items():
+            columns.setdefault(position[0], []).append(name)
+        for names in columns.values():
+            ys = [positions[name][1] for name in names]
+            taken_out = 0
+            for index, name in enumerate(names):
+                if name in WEB_HIDDEN_ROWS:
+                    if index + 1 < len(ys):
+                        taken_out += ys[index + 1] - ys[index]
+                else:
+                    positions[name][1] = ys[index] - taken_out
 
 
 _GAME_TOGGLES = toggle_rows(
@@ -210,6 +218,14 @@ _LANGUAGE_ROW = (
 )
 
 _CONTROLS_TOGGLES = toggle_rows("edge_scroll", "drag_pan")
+
+# KEYS: two columns of seven rows (the left one first, which is also the keyboard
+# order); a row you can rebind is one stop, a locked row (Esc, F11) has none.
+_KEYS_ROWS = tuple(
+    SettingsRow(f"{action.name}_key_button", "_start_binding", action.name)
+    for action in (*LEFT_COLUMN, *RIGHT_COLUMN)
+    if not action.locked
+)
 
 SETTINGS_TABS = (
     SettingsTab(
@@ -260,6 +276,13 @@ SETTINGS_TABS = (
             DRAG_SPEED.key,
         ),
         rows=_CONTROLS_TOGGLES,
+    ),
+    SettingsTab(
+        "keys",
+        shown=True,
+        row_names=tuple(action.name for action in (*LEFT_COLUMN, *RIGHT_COLUMN)),
+        rows=_KEYS_ROWS,
+        static_rows=tuple(action.name for action in ACTIONS if action.locked),
     ),
 )
 
@@ -369,6 +392,8 @@ class SettingsTabs:
             hot_row = next(
                 (i for i, rect in enumerate(rows) if rect.collidepoint(mouse)), None
             )
+            if hot_row is not None and row_names[hot_row] in tab.static_rows:
+                hot_row = None  # nothing to click there
             self._release_focus_from_other_rows(tab, row_names, hot_row)
         if hot_tab is None and hot_row is None:
             focused = next((b for b in self.focus_order() if b.focused), None)

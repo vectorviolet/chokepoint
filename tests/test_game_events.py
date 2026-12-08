@@ -13,6 +13,7 @@ import pygame
 import pytest
 
 from app.game_events import GameEventsMixin
+from app.key_bindings import KeyBindings
 from app.settings_screen import SettingsScreen
 from app.volume_settings import VOLUME_SETTINGS
 from domain.game_state import GameState
@@ -222,6 +223,7 @@ class FakeGame(GameEventsMixin):
                     "tab_audio_button": FakeButton(),
                     "tab_game_button": FakeButton(),
                     "tab_controls_button": FakeButton(),
+                    "tab_keys_button": FakeButton(),
                     "music_toggle_icon": FakeButton(),
                 },
                 "game": make_game_panel(),
@@ -233,6 +235,7 @@ class FakeGame(GameEventsMixin):
         # The real Settings page over this fake game; what it would ask of the
         # rest of Game and its own panel refreshes are stubbed below (they log
         # to `self.calls`).
+        self.key_bindings = KeyBindings()
         self.settings_screen = SettingsScreen(self)
         self.settings_screen.tabs = FakeSettingsTabs()
         self.settings_screen.show_tab = self._show_settings_tab

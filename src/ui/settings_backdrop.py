@@ -1,7 +1,8 @@
 """What the Settings page draws that is not an image or a text: one dark panel
 with a darker tab strip on its left, the look of the tabs (open, hovered or
-focused, idle), thin lines between the setting rows and the lighter highlight of
-the row under the mouse or holding the keyboard focus.
+focused, idle), thin lines between the setting rows (one column, or two side by
+side on the KEYS tab) and the lighter highlight of the row under the mouse or
+holding the keyboard focus.
 
 Both objects are built from `config/panels.yaml` (types `settings_backdrop` and
 `settings_tab`, registered by `Game`). The backdrop only draws: `SettingsTabs`
@@ -141,7 +142,9 @@ class SettingsBackdrop(GameObject):
                     box.size, ROW_HIGHLIGHT, _scaled(ROW_HIGHLIGHT_RADIUS, scale)
                 )
                 surface.blit(tint, box, special_flags=ALPHA_BLIT)
-            if index > 0:
+            # A line above a row, except the first of a column (a tab in two
+            # columns, KEYS, starts its second one at the top).
+            if index > 0 and self.rows[index - 1].left == row.left:
                 line = pygame.Rect(
                     row.left + line_inset, row.top, row.w - 2 * line_inset, thickness
                 )

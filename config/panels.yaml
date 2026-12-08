@@ -81,6 +81,22 @@ object_templates:
     size: [1210, 80]
     anchor: left
     position: [0, 0]
+  # The KEYS tab: two columns of rows 605 px wide (half a tab group), each row a
+  # name on the left and its drawn keycaps from `caps_x` in (ui/keycaps.py). A row
+  # you can rebind has a click target over the whole row, which is also its
+  # keyboard stop; a locked row (Esc, F11) has none.
+  settings_key_row:
+    size: [605, 80]
+  settings_key_button:
+    type: settings_tab  # a hoverable click target with no picture
+    size: [605, 80]
+    anchor: left
+    position: [0, 0]
+  settings_key_caps:
+    type: key_caps
+    size: [605, 80]
+    position: [0, 0]
+    caps_x: 372
   settings_back_text:
     extends: button_text
     font_size: 36
@@ -499,11 +515,14 @@ panels:
       tab_game_button_text: { extends: settings_tab_text, parent: tab_game_button, text_key: "settings.tab_game" }
       tab_controls_button: { extends: settings_tab_button, position: [190, 462] }
       tab_controls_button_text: { extends: settings_tab_text, parent: tab_controls_button, text_key: "settings.tab_controls" }
+      tab_keys_button: { extends: settings_tab_button, position: [190, 546] }
+      tab_keys_button_text: { extends: settings_tab_text, parent: tab_keys_button, text_key: "settings.tab_keys" }
 
       display_tab: { extends: settings_tab_group }
       audio_tab: { extends: settings_tab_group }
       game_tab: { extends: settings_tab_group }
       controls_tab: { extends: settings_tab_group }
+      keys_tab: { extends: settings_tab_group }
 
       window_size_row: { extends: settings_row, parent: display_tab, position: [0, 0] }
       window_size_label_text: { extends: settings_row_label, parent: window_size_row, text_key: "settings.window_size" }
@@ -602,6 +621,63 @@ panels:
       drag_speed_slider: { extends: settings_slider, parent: drag_speed_row }
       drag_speed_value_text: { extends: settings_percent_text, parent: drag_speed_row, text: "100%" }
 
+      # KEYS: two columns of seven rows (src/app/key_bindings.py), the left one first.
+      # A row's keycaps are drawn by its `_key_caps` object; no `_key_button` on a locked row.
+      move_up_row: { extends: settings_key_row, parent: keys_tab, position: [0, 0] }
+      move_up_key_button: { extends: settings_key_button, parent: move_up_row }
+      move_up_label_text: { extends: settings_row_label, parent: move_up_row, text_key: "settings.key_move_up" }
+      move_up_key_caps: { extends: settings_key_caps, parent: move_up_row, action: move_up }
+      move_down_row: { extends: settings_key_row, parent: keys_tab, position: [0, 80] }
+      move_down_key_button: { extends: settings_key_button, parent: move_down_row }
+      move_down_label_text: { extends: settings_row_label, parent: move_down_row, text_key: "settings.key_move_down" }
+      move_down_key_caps: { extends: settings_key_caps, parent: move_down_row, action: move_down }
+      move_left_row: { extends: settings_key_row, parent: keys_tab, position: [0, 160] }
+      move_left_key_button: { extends: settings_key_button, parent: move_left_row }
+      move_left_label_text: { extends: settings_row_label, parent: move_left_row, text_key: "settings.key_move_left" }
+      move_left_key_caps: { extends: settings_key_caps, parent: move_left_row, action: move_left }
+      move_right_row: { extends: settings_key_row, parent: keys_tab, position: [0, 240] }
+      move_right_key_button: { extends: settings_key_button, parent: move_right_row }
+      move_right_label_text: { extends: settings_row_label, parent: move_right_row, text_key: "settings.key_move_right" }
+      move_right_key_caps: { extends: settings_key_caps, parent: move_right_row, action: move_right }
+      start_pause_row: { extends: settings_key_row, parent: keys_tab, position: [0, 320] }
+      start_pause_key_button: { extends: settings_key_button, parent: start_pause_row }
+      start_pause_label_text: { extends: settings_row_label, parent: start_pause_row, text_key: "settings.key_start_pause" }
+      start_pause_key_caps: { extends: settings_key_caps, parent: start_pause_row, action: start_pause }
+      keep_placing_row: { extends: settings_key_row, parent: keys_tab, position: [0, 400] }
+      keep_placing_key_button: { extends: settings_key_button, parent: keep_placing_row }
+      keep_placing_label_text: { extends: settings_row_label, parent: keep_placing_row, text_key: "settings.key_keep_placing" }
+      keep_placing_key_caps: { extends: settings_key_caps, parent: keep_placing_row, action: keep_placing }
+      hide_hud_row: { extends: settings_key_row, parent: keys_tab, position: [0, 480] }
+      hide_hud_key_button: { extends: settings_key_button, parent: hide_hud_row }
+      hide_hud_label_text: { extends: settings_row_label, parent: hide_hud_row, text_key: "settings.key_hide_hud" }
+      hide_hud_key_caps: { extends: settings_key_caps, parent: hide_hud_row, action: hide_hud }
+      tower_1_row: { extends: settings_key_row, parent: keys_tab, position: [605, 0] }
+      tower_1_key_button: { extends: settings_key_button, parent: tower_1_row }
+      tower_1_label_text: { extends: settings_row_label, parent: tower_1_row, text_key: "settings.key_tower_1" }
+      tower_1_key_caps: { extends: settings_key_caps, parent: tower_1_row, action: tower_1 }
+      tower_2_row: { extends: settings_key_row, parent: keys_tab, position: [605, 80] }
+      tower_2_key_button: { extends: settings_key_button, parent: tower_2_row }
+      tower_2_label_text: { extends: settings_row_label, parent: tower_2_row, text_key: "settings.key_tower_2" }
+      tower_2_key_caps: { extends: settings_key_caps, parent: tower_2_row, action: tower_2 }
+      tower_3_row: { extends: settings_key_row, parent: keys_tab, position: [605, 160] }
+      tower_3_key_button: { extends: settings_key_button, parent: tower_3_row }
+      tower_3_label_text: { extends: settings_row_label, parent: tower_3_row, text_key: "settings.key_tower_3" }
+      tower_3_key_caps: { extends: settings_key_caps, parent: tower_3_row, action: tower_3 }
+      tower_4_row: { extends: settings_key_row, parent: keys_tab, position: [605, 240] }
+      tower_4_key_button: { extends: settings_key_button, parent: tower_4_row }
+      tower_4_label_text: { extends: settings_row_label, parent: tower_4_row, text_key: "settings.key_tower_4" }
+      tower_4_key_caps: { extends: settings_key_caps, parent: tower_4_row, action: tower_4 }
+      upgrade_planes_row: { extends: settings_key_row, parent: keys_tab, position: [605, 320] }
+      upgrade_planes_key_button: { extends: settings_key_button, parent: upgrade_planes_row }
+      upgrade_planes_label_text: { extends: settings_row_label, parent: upgrade_planes_row, text_key: "settings.key_upgrade_planes" }
+      upgrade_planes_key_caps: { extends: settings_key_caps, parent: upgrade_planes_row, action: upgrade_planes }
+      pause_menu_row: { extends: settings_key_row, parent: keys_tab, position: [605, 400] }
+      pause_menu_label_text: { extends: settings_row_label, parent: pause_menu_row, text_key: "settings.key_pause_menu" }
+      pause_menu_key_caps: { extends: settings_key_caps, parent: pause_menu_row, action: pause_menu }
+      fullscreen_row: { extends: settings_key_row, parent: keys_tab, position: [605, 480] }
+      fullscreen_label_text: { extends: settings_row_label, parent: fullscreen_row, text_key: "settings.key_fullscreen" }
+      fullscreen_key_caps: { extends: settings_key_caps, parent: fullscreen_row, action: fullscreen }
+
       # Back lines up with the tab strip (same left edge and width as the panel's
       # strip), Reset with the panel's right edge, 24 px below the panel.
       back:
@@ -628,6 +704,39 @@ panels:
         position: [25, 25]
       music_toggle_icon:
         extends: music_toggle_icon
+
+      # The KEYS tab's swap question (SettingsScreen shows it with `.active`),
+      # declared last so it draws over the page.
+      keys_dialog_overlay:
+        position: [0, 0]
+        size: WINDOW
+        color: [0, 0, 0, 170]
+      keys_dialog_box:
+        position: [CENTER, CENTER]
+        size: [1000, 440]
+        asset: btn
+        nine_slice: 10
+      keys_dialog_used_text:
+        type: text
+        font: fira_sans
+        font_size: 32
+        color: white
+        parent: keys_dialog_box
+        position: [CENTER, 66]
+        text_key: "settings.keys_swap_used"
+        text_params: { name: "", action: "" }  # SettingsScreen sets the two names
+      keys_dialog_ask_text:
+        type: text
+        font: fira_sans_bold
+        font_size: 36
+        color: [255, 204, 0]
+        parent: keys_dialog_box
+        position: [CENTER, 122]
+        text_key: "settings.keys_swap_ask"
+      keys_dialog_yes: { extends: btn-lg, size: [420, 84], parent: keys_dialog_box, position: [CENTER, 200] }
+      keys_dialog_yes_text: { extends: button_text, parent: keys_dialog_yes, font_size: 36, text_key: "settings.keys_swap_yes" }
+      keys_dialog_no: { extends: btn-lg, size: [420, 84], parent: keys_dialog_box, position: [CENTER, 308] }
+      keys_dialog_no_text: { extends: button_text, parent: keys_dialog_no, font_size: 36, text_key: "settings.keys_swap_no" }
 
   game:
     objects:

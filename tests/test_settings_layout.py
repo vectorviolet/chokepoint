@@ -28,6 +28,9 @@ from ui.settings_backdrop import HOT, IDLE, OPEN, TAB_TEXT_COLORS
 
 SIZES = [(1920, 1080), (1280, 720)]
 TABS = [tab.key for tab in SETTINGS_TABS if tab.shown]
+# The tabs whose rows are one column of full-width rows with a control column; the
+# KEYS tab (two columns of keycap rows) has its own layout tests in test_keys_tab.py.
+VALUE_TABS = [tab for tab in TABS if tab != "keys"]
 # The design numbers of the 1920x1080 layout (config/panels.yaml).
 PANEL = pygame.Rect(190, 190, 1540, 700)
 
@@ -140,7 +143,7 @@ def test_every_name_ends_before_its_control_starts(game, language, size):
     for step in every_step(game):
         p = panel(game)
         gap = 24 * scale_of(game)
-        for tab in TABS:
+        for tab in VALUE_TABS:
             open_tab(game, tab)
             for name in visible_rows(tab):
                 label, control = p[f"{name}_label_text"].rect, control_rect(p, name)
@@ -188,7 +191,7 @@ def test_every_possible_value_fits_between_its_arrows(game, language, size):
     expected = set()
     for step in every_step(game):
         p = panel(game)
-        for tab in TABS:
+        for tab in VALUE_TABS:
             open_tab(game, tab)
             for name in visible_rows(tab):
                 if f"{name}_slider" in p or is_checkbox(p, name):
@@ -270,7 +273,7 @@ def test_the_panel_strip_and_control_column_are_the_same_on_every_tab(game, size
     resize(game, size)
     p = panel(game)
     seen = set()
-    for tab in TABS:
+    for tab in VALUE_TABS:
         open_tab(game, tab)
         names = visible_rows(tab)
         # The control column: every row's control starts at the same x and its
@@ -301,7 +304,7 @@ def test_the_rows_are_evenly_spaced_with_no_gap_even_on_the_web(game, size):
     resize(game, size)
     for step in every_step(game):
         p = panel(game)
-        for tab in TABS:
+        for tab in VALUE_TABS:
             open_tab(game, tab)
             rows = [p[f"{name}_row"].rect for name in visible_rows(tab)]
             group = p[f"{tab}_tab"].rect
@@ -573,7 +576,7 @@ def test_the_tab_under_the_mouse_or_focused_looks_different_from_idle_and_open(g
     def color(key):
         return p[f"tab_{key}_button_text"].color
 
-    idle = {"game": IDLE, "controls": IDLE}
+    idle = {"game": IDLE, "controls": IDLE, "keys": IDLE}
     assert looks() == {"display": OPEN, "audio": IDLE, **idle}
     move_mouse(game, p["tab_audio_button"].rect.center)
     assert looks() == {"display": OPEN, "audio": HOT, **idle}
@@ -587,7 +590,13 @@ def test_the_tab_under_the_mouse_or_focused_looks_different_from_idle_and_open(g
     move_mouse(game, (5, 5))
     assert looks() == {"display": OPEN, "audio": HOT, **idle}
     key_up(game, pygame.K_DOWN)  # the keyboard moves the focus on to GAME
-    assert looks() == {"display": OPEN, "audio": IDLE, "game": HOT, "controls": IDLE}
+    assert looks() == {
+        "display": OPEN,
+        "audio": IDLE,
+        "game": HOT,
+        "controls": IDLE,
+        "keys": IDLE,
+    }
     key_up(game, pygame.K_UP)
     assert looks() == {"display": OPEN, "audio": HOT, **idle}
     # The open tab keeps its own look while it is hovered.
@@ -614,18 +623,18 @@ def test_the_open_tab_has_its_own_bar_and_text_color(game):
     assert p["tab_game_button_text"].color == TAB_TEXT_COLORS[OPEN]
 
 
-# -- four tabs ------------------------------------------------------------------
+# -- five tabs ------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("size", SIZES)
-def test_four_tabs_fit_in_the_strip(game, monkeypatch, size):
-    """CONTROLS is hidden until #129 fills it; once shown its button has its place."""
+def test_five_tabs_fit_in_the_strip(game, monkeypatch, size):
+    """Every tab's button has its place in the strip, one below the other."""
     resize(game, size)
     shown = tuple(dataclasses.replace(t, shown=True) for t in SETTINGS_TABS)
     monkeypatch.setattr(app.settings_tabs, "SETTINGS_TABS", shown)
     for step in every_step(game):
         p = panel(game)
-        tabs = SettingsTabs(p, "controls")
+        tabs = SettingsTabs(p, "keys")
         keys = [t.key for t in shown]
         rects = [p[f"tab_{k}_button"].rect for k in keys]
         backdrop = p["settings_backdrop"].rect
@@ -638,7 +647,7 @@ def test_four_tabs_fit_in_the_strip(game, monkeypatch, size):
         for upper, lower in zip(rects, rects[1:]):
             assert upper.bottom <= lower.top  # one below the other, apart
         assert rects[-1].bottom < backdrop.bottom - 60 * scale_of(game)
-        assert p["tab_controls_button"].active
+        assert p["tab_keys_button"].active
         looks = [look for _, look in tabs.backdrop.tabs]
         assert looks[-1] == OPEN and OPEN not in looks[:-1]
 
@@ -648,7 +657,7 @@ def test_every_tab_is_shown_with_its_button_and_a_backdrop_entry(game):
     p = panel(game)
     assert all(tab.shown for tab in SETTINGS_TABS)
     assert all(p[tab.button].active for tab in SETTINGS_TABS)
-    assert len(p["settings_backdrop"].tabs) == len(SETTINGS_TABS) == 4
+    assert len(p["settings_backdrop"].tabs) == len(SETTINGS_TABS) == 5
 
 
 # -- clicks land where things are drawn -----------------------------------------
@@ -688,9 +697,17 @@ def test_every_button_does_its_job_when_clicked_where_it_is_drawn(game, monkeypa
                 assert calls == [(row.handler, row.arg)], (row.button, point)
                 checked += 1
             # A click just outside the button does not press it (a checkbox
-            # row's whole row does).
+            # row's whole row does), unless another row is there (the KEYS tab's
+            # second column starts where the first one ends).
+            outside = (rect.left - 4, rect.centery)
+            if any(
+                p[other.button].rect.collidepoint(outside)
+                for other in row_buttons(tab)
+                if other is not row
+            ):
+                continue
             calls.clear()
-            click(game, (rect.left - 4, rect.centery))
+            click(game, outside)
             assert calls == ([] if row.area is None else [(row.handler, row.arg)]), (
                 row.button
             )
@@ -742,6 +759,8 @@ def test_the_hand_shows_over_every_control_and_tab_and_nowhere_else(game):
     p = panel(game)
     for tab in TABS:
         open_tab(game, tab)
+        if tab == "keys":  # keycap rows: test_keys_tab.py
+            continue
         for k in TABS:
             assert is_over_widget(p, p[f"tab_{k}_button"].rect.center)
         for name in visible_rows(tab):
