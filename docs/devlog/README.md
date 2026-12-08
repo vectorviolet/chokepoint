@@ -66,7 +66,7 @@ PR. "Owner" is the project owner; "Claude" is the Claude Code session that imple
 | 2026-12-07 | [Frame rate and Show FPS settings](2026-12-07-frame-rate-and-show-fps.md) | UI, settings | #118, PR #229 |
 | 2026-12-07 | [Settings layout: one panel, one line per setting, tabs on the left](2026-12-07-settings-layout.md) | UI, settings | #149, PR #230 |
 | 2026-12-07 | [UI scale setting and a smaller default UI](2026-12-07-ui-scale.md) | UI, settings | #134, PR #232 |
-| 2026-12-08 | [Camera controls: WASD and arrow keys, right-drag pan, speed settings](2026-12-08-camera-controls.md) | input, settings | #119 |
+| 2026-12-08 | [Camera controls: WASD and arrow keys, right-drag pan, speed settings](2026-12-08-camera-controls.md) | input, settings | #119, PR #236 |
 | 2026-12-08 | [Checkboxes for the ON/OFF settings, and no PLAY and CREDITS titles](2026-12-08-settings-checkboxes.md) | UI, settings | #233, #234, #175, PR #235 |
 <!-- index:end -->
 

@@ -1,5 +1,5 @@
 # Camera controls: WASD and arrow keys, right-drag pan, speed settings
-<!-- index | refs: #119 -->
+<!-- index | refs: #119, PR #236 -->
 
 **Date:** 2026-12-08 · **Area:** input, settings · **Issue:** [#119](https://github.com/vectorviolet/chokepoint/issues/119)
 
