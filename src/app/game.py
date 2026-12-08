@@ -1248,8 +1248,12 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.panel_manager.handle_event(event, self.mouse.position)
         if controller := self.menu_controllers.get(self.panel_manager.current_panel):
             controller.handle_event(event, self.mouse.position)
+        # Read before the handler: the press that closes the question is its own.
+        was_asking = self.settings_screen.rebinder.question is not None
         if handler := self.handlers.get(self.panel_manager.current_panel):
             handler(event)
+        if was_asking:
+            return  # nothing behind the swap question takes input
         # The menus' music toggle (the game's is on the pause menu instead).
         panel = self.panel_manager[self.panel_manager.current_panel]
         if "music_toggle_button" in panel and self.activate(

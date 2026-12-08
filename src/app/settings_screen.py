@@ -57,6 +57,15 @@ KEYS_DIALOG_OBJECTS = (
 )
 
 
+# The mouse wheel also arrives as presses of these buttons; it is not a click.
+_WHEEL_BUTTONS = (4, 5)
+
+
+def _is_click_press(event) -> bool:
+    """A mouse button going down, not a wheel tick."""
+    return event.type == pygame.MOUSEBUTTONDOWN and event.button not in _WHEEL_BUTTONS
+
+
 class SettingsScreen:
     """Settings' page state and behavior, for one `Game`.
 
@@ -284,7 +293,7 @@ class SettingsScreen:
             return
         if self._capture_key(event) or self.rebinder.holds_back(event):
             return
-        if event.type == pygame.MOUSEBUTTONDOWN:
+        if _is_click_press(event):
             self._cancel_wait_unless_on_its_row()
         self.controller.handle_event(event, self.game.mouse.position)
         if event.type == pygame.MOUSEMOTION:
@@ -352,7 +361,7 @@ class SettingsScreen:
             self._answer_question(True)
         elif self.game.activate(no, event):
             self._answer_question(False)
-        elif event.type == pygame.MOUSEBUTTONDOWN and not (
+        elif _is_click_press(event) and not (
             yes.is_mouse_over(self.game.mouse.position)
             or no.is_mouse_over(self.game.mouse.position)
         ):

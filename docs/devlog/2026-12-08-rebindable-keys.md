@@ -22,7 +22,8 @@ be changed.
 - A key another action uses asks "Space is used by Start / pause. Swap?" (Yes swaps the two keys;
   Esc is No).
 - F11, F1, F2, the locked alternates and Ctrl, Alt, Meta can't be bound: the row says "RESERVED KEY"
-  and keeps waiting.
+  and keeps waiting. F1 and F2 still switch the debug views then, as everywhere.
+- Letters outside ASCII (ç, ğ, ı, ö, ş, ü) can be bound like any other.
 - Left and right Shift are one key ("SHIFT"); both work.
 - Bindings are saved with the other settings; Reset to default resets them. The 1 to 4 badges on the
   tower bar show the player's keys.

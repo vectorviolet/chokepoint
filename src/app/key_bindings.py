@@ -21,6 +21,7 @@ Rules kept here, not at the callers:
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -99,6 +100,16 @@ def canonical(key: int) -> int:
     return pygame.K_LSHIFT if key == pygame.K_RSHIFT else key
 
 
+def key_name(key: int) -> str:
+    """pygame's name for `key`, or "" if it has none. pygame names no letter
+    outside ASCII (ç, ğ, ı, ö, ş, ü, Cyrillic); such a key's code is its Unicode
+    letter, and that is its name here: `pygame.key.key_code()` reads it back."""
+    name = pygame.key.name(key)
+    if not name and 0x80 <= key <= sys.maxunicode and chr(key).isprintable():
+        return chr(key)
+    return name
+
+
 class KeyBindings:
     """The actions' keys, with rebinding and saving."""
 
@@ -149,7 +160,16 @@ class KeyBindings:
         action's name is returned (ask, then `swap`). Raises `KeyBindingError`
         for a reserved key (a locked row's key, a fixed alternate, a modifier,
         F1, F2) or a key with no name."""
-        return self._map.rebind(name, canonical(key))
+        key = canonical(key)
+        if self.is_locked(name) or pygame.key.name(key) or not key_name(key):
+            return self._map.rebind(name, key)
+        # A letter `InputMap.rebind` has no name for (see `key_name`), though its
+        # `from_dict` takes it. Never a reserved key: those all have names.
+        for other in self._map.rebindable():
+            if self._map.key_for(other) == key:
+                return None if other == name else other
+        self._map.from_dict({**self.to_dict(), name: key_name(key)})
+        return None
 
     def swap(self, a: str, b: str) -> None:
         """Exchanges the keys of two rebindable actions."""
@@ -162,7 +182,9 @@ class KeyBindings:
     # -- saving -----------------------------------------------------------
 
     def to_dict(self) -> dict[str, str]:
-        return self._map.to_dict()
+        return {
+            name: key_name(self._map.key_for(name)) for name in self._map.rebindable()
+        }
 
     def load(self, data: Any) -> bool:
         """Takes the bindings from a settings file's entry. A missing, old or

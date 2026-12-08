@@ -11,6 +11,8 @@ upper-casing follows the language too (Turkish `i` is `İ`, `ı` is `I`, see
 import pygame
 from pygamine.util.localization import tr
 
+from app.key_bindings import key_name
+
 # Keys whose name is written out in `config/lang`.
 _NAMED = {
     pygame.K_SPACE: "keys.space",
@@ -41,7 +43,9 @@ def key_label(key: int) -> str:
     named = _NAMED.get(key)
     if named is not None:
         return tr(named)
-    name = pygame.key.name(key)
+    if key == pygame.K_KP_ENTER:  # pygame's "enter"; the main one is "return"
+        return tr("keys.num", number=tr("keys.enter"))
+    name = key_name(key)
     if not name:
         return "?"
     if name.startswith("[") and name.endswith("]"):  # a number pad key

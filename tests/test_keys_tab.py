@@ -380,6 +380,44 @@ def test_a_press_outside_the_question_answers_no(game):
     assert bound(game, "upgrade_planes") == pygame.K_u
 
 
+def test_the_music_button_does_nothing_behind_the_question(game):
+    screen = open_keys(game)
+    toggles = []
+    game._toggle_music = lambda: toggles.append(1)
+    screen.rebinder.start("upgrade_planes")
+    send(game, kd(pygame.K_SPACE), ku(pygame.K_SPACE))
+    music = settings(game)["music_toggle_button"]
+    click(game, music)  # the press answers No, the release does nothing
+    assert screen.rebinder.question is None and toggles == []
+    click(game, music)
+    assert toggles == [1]
+
+
+@pytest.mark.parametrize("button", [4, 5])
+def test_the_mouse_wheel_neither_cancels_a_wait_nor_answers_the_question(game, button):
+    screen = open_keys(game)
+    game.mouse.position = (5, 500)
+    tick = [
+        pygame.event.Event(kind, button=button, pos=(5, 500))
+        for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP)
+    ]
+    screen.rebinder.start("upgrade_planes")
+    send(game, *tick)
+    assert screen.rebinder.waiting == "upgrade_planes"
+    send(game, kd(pygame.K_SPACE), ku(pygame.K_SPACE))
+    send(game, *tick)
+    assert screen.rebinder.question is not None
+
+
+def test_a_turkish_letter_binds_on_the_tab_and_survives_a_restart(game):
+    screen = open_keys(game)
+    screen.rebinder.start("hide_hud")
+    tap(game, ord("ı"))
+    assert screen.rebinder.waiting is None and bound(game, "hide_hud") == ord("ı")
+    screen.leave()
+    assert Game().key_bindings.key_for("hide_hud") == ord("ı")
+
+
 def test_a_tab_change_or_leaving_settings_cancels_the_wait(game):
     screen = open_keys(game)
     screen.rebinder.start("tower_1")

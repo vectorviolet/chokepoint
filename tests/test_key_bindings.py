@@ -254,6 +254,27 @@ def test_a_saved_right_shift_loads_as_the_one_shift_key(bindings):
     assert bindings.key_for("keep_placing") == pygame.K_LSHIFT
 
 
+@pytest.mark.parametrize("letter", "çğıöşüф")
+def test_a_letter_outside_ascii_binds_swaps_and_is_saved(bindings, letter):
+    key = ord(letter)
+    changes = []
+    bindings.on_changed(lambda: changes.append(1))
+    assert bindings.rebind("hide_hud", key) is None
+    assert bindings.key_for("hide_hud") == key and changes == [1]
+    assert bindings.is_action(pygame.event.Event(pygame.KEYDOWN, key=key), "hide_hud")
+    assert bindings.rebind("hide_hud", key) is None  # its own key again
+    assert bindings.rebind("move_up", key) == "hide_hud"  # asks, changes nothing
+    assert bindings.key_for("move_up") == pygame.K_w
+    bindings.swap("move_up", "hide_hud")
+    assert bindings.rebind("upgrade_planes", pygame.K_i) is None  # others still bind
+    again = KeyBindings()
+    assert again.load(bindings.to_dict()) is True
+    assert again.key_for("move_up") == key
+    assert again.key_for("hide_hud") == pygame.K_w
+    with pytest.raises(KeyBindingError):
+        bindings.rebind("fullscreen", key)  # a locked row stays locked
+
+
 # ── the names shown for keys ─────────────────────────────────────────────────
 
 
@@ -268,6 +289,7 @@ def test_a_saved_right_shift_loads_as_the_one_shift_key(bindings):
         (pygame.K_ESCAPE, "ESC", "ESC"),
         (pygame.K_KP1, "NUM 1", "NUM 1"),
         (pygame.K_KP_PLUS, "NUM +", "NUM +"),
+        (pygame.K_KP_ENTER, "NUM ENTER", "NUM ENTER"),
         (pygame.K_1, "1", "1"),
         (pygame.K_F11, "F11", "F11"),
         (pygame.K_u, "U", "U"),
@@ -281,12 +303,11 @@ def test_a_key_is_named_in_capitals_in_both_languages(key, english, turkish):
     assert key_label(key) == turkish
 
 
-def test_the_turkish_i_is_a_dotted_capital_in_turkish_only(monkeypatch):
-    names = {pygame.K_i: "i", pygame.K_o: "ı", pygame.K_c: "ç", pygame.K_g: "ğ"}
-    monkeypatch.setattr(pygame.key, "name", lambda key: names[key])
-    assert [key_label(key) for key in names] == ["I", "I", "Ç", "Ğ"]
+def test_the_turkish_i_is_a_dotted_capital_in_turkish_only():
+    keys = [ord(letter) for letter in "iıçğöşü"]  # a letter key's code is its letter
+    assert [key_label(key) for key in keys] == list("IIÇĞÖŞÜ")
     localization.set_language("tr")
-    assert [key_label(key) for key in names] == ["İ", "I", "Ç", "Ğ"]
+    assert [key_label(key) for key in keys] == list("İIÇĞÖŞÜ")
 
 
 def test_a_key_with_no_name_is_a_question_mark():
