@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 import pygame
 
-from domain.game_state import GameState, TowerConfig
+from domain.game_state import PLANE_TYPE, GameState, TowerConfig
 from pygamine import PanelManager
 from ui.odometer import Odometer
 from util.text import money
@@ -138,8 +138,12 @@ class GameHUD:
         plane's in its level-2 look once planes are upgraded."""
         money = self._game_state.money
         for i, button in enumerate(self.buy_buttons):
-            look = "lvl2" if i == 3 and self._game_state.planes_upgraded else None
-            affordable = money >= self._tower_config.prices[i][0]
+            look = (
+                "lvl2"
+                if i + 1 == PLANE_TYPE and self._game_state.planes_upgraded
+                else None
+            )
+            affordable = money >= self._tower_config.buy_price(i + 1)
             state = look if affordable else disabled_state(look)
             if button.state != state:  # each kill pays: skip needless redraws
                 button.set_state(state)
@@ -280,7 +284,7 @@ class GameHUD:
     def _check_purchasing_power(self, money: int) -> None:
         for i, fee_text in enumerate(self.fee_texts):
             fee_text.set_color(
-                "green" if money >= self._tower_config.prices[i][0] else "red"
+                "green" if money >= self._tower_config.buy_price(i + 1) else "red"
             )
         self._color_coin_text()
         self.refresh_buy_buttons()
@@ -288,7 +292,7 @@ class GameHUD:
 
     def _set_fee_texts(self) -> None:
         for i, fee_text in enumerate(self.fee_texts):
-            fee_text.set_text(money(self._tower_config.prices[i][0]))
+            fee_text.set_text(money(self._tower_config.buy_price(i + 1)))
 
     def refresh_language(self) -> None:
         """Re-sync the texts built in code (round counter, prices) after a

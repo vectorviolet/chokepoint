@@ -3,9 +3,7 @@ import logging
 from pygame.math import Vector2
 
 from app.game_events import SPEED_BUTTON_STATES
-from gameplay.combat.enemy import Enemy
-from gameplay.combat.tank import Tank
-from gameplay.combat.wave_manager import TANK_TYPES
+from gameplay.combat.enemy_factory import create_enemy
 from gameplay.towers import TowerFactory
 
 logger = logging.getLogger(__name__)
@@ -172,8 +170,7 @@ class GameSaveMixin:
     def _restore_enemies(self, saved: list) -> None:
         self.enemies.clear()
         for e in saved:
-            cls = Tank if e["enemy_type"] in TANK_TYPES else Enemy
-            enemy = cls(
+            enemy = create_enemy(
                 e["id"],
                 e["enemy_type"],
                 self.game_state.level,

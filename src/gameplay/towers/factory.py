@@ -1,10 +1,16 @@
-from domain.game_state import TowerConfig
+from typing import TYPE_CHECKING
+
+from domain.game_state import GROUND_TOWER_TYPES, PLANE_TYPE, TowerConfig
 from gameplay.towers.base_tower import BaseTower
 from gameplay.towers.ground_tower import GroundTower
 from gameplay.towers.plane_tower import PlaneTower
 
-PLANE_TYPE = 4
-GROUND_TOWER_TYPES = (1, 2, 3)
+if TYPE_CHECKING:
+    from domain.protocols import SfxPlayer
+
+# PLANE_TYPE and GROUND_TOWER_TYPES live in domain.game_state (the lowest layer,
+# so that TowerConfig can use them); gameplay.towers re-exports them.
+__all__ = ["GROUND_TOWER_TYPES", "PLANE_TYPE", "TowerFactory"]
 
 
 class TowerFactory:
@@ -21,7 +27,7 @@ class TowerFactory:
         col: int,
         config: TowerConfig,
         assets,
-        audio,
+        audio: "SfxPlayer",
         map_width: int,
         level: int = 1,
     ) -> BaseTower:

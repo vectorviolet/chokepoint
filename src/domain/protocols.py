@@ -1,5 +1,15 @@
 from functools import lru_cache
-from typing import Any, Protocol, TypeGuard, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, TypeGuard, runtime_checkable
+
+if TYPE_CHECKING:
+    from gameplay.combat.targeting import TowerGrid
+
+
+class SfxPlayer(Protocol):
+    """Plays a sound effect by file path: what towers and the placement
+    controller need of the game's audio. The menu demo passes a silent one."""
+
+    def play_sfx(self, path: Any) -> Any: ...
 
 
 class IGameContext(Protocol):
@@ -11,6 +21,10 @@ class IGameContext(Protocol):
 
     enemies: list
     towers: list
+    # This tick's grid of `towers` while enemies update (tanks look for the
+    # nearest tower in it); None the rest of the time, and for a context
+    # that keeps none. A tank then builds its own grid.
+    tower_grid: "TowerGrid | None"
 
     # Read-only: a context may compute them (BattleSimulation does) or
     # store them as plain attributes (test stubs do).

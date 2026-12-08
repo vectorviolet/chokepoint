@@ -1,6 +1,7 @@
 """Tank enemy — a heavy walker with an independently rotating muzzle that
-fires at the nearest turret. On hit, the turret is destroyed outright (no
-HP system on towers for now).
+fires at the nearest turret. A shell that lands takes its damage off the
+turret's HP (`BaseTower.decrease_hp`); a tower whose HP runs out is destroyed
+and removed by the battle.
 
 E5 / E6 share this class; they differ only in the asset key suffix and the
 stats loaded from config/enemies.yaml.
@@ -12,6 +13,7 @@ import pygame
 from pygame.math import Vector2
 
 from gameplay.combat.enemy import Enemy, _BASE_STATS
+from gameplay.combat.shots import discard_shot, is_out_of_bounds
 from gameplay.combat.targeting import TowerGrid
 from gameplay.rotatable_object import (
     RotatableObject,
@@ -105,7 +107,7 @@ class Tank(Enemy):
         first in ctx.towers on a tie), at any distance; (None, 0) if none.
         Planes have no HP system, so they're skipped. Uses the context's
         per-tick `tower_grid` if it has one for ctx.towers."""
-        grid: TowerGrid | None = getattr(ctx, "tower_grid", None)
+        grid = ctx.tower_grid
         if grid is None or grid.towers is not ctx.towers:
             grid = TowerGrid(ctx.towers)
         return grid.nearest(self.position)
@@ -167,7 +169,7 @@ class TankBullet(RotatableObject):
         if self.target_tower not in ctx.towers:
             self._remove()
             return
-        if self._is_out_of_bounds(ctx):
+        if is_out_of_bounds(self.position, ctx):
             self._remove()
             return
 
@@ -183,17 +185,8 @@ class TankBullet(RotatableObject):
         self.position += delta.normalize() * self.SPEED * ctx.speed
         self.rect.center = self.position
 
-    def _is_out_of_bounds(self, ctx: "IGameContext") -> bool:
-        return (
-            self.position.x < 0
-            or self.position.x > ctx.map_width
-            or self.position.y < 0
-            or self.position.y > ctx.map_height
-        )
-
     def _remove(self) -> None:
-        if self in self.tank.bullets:
-            self.tank.bullets.remove(self)
+        discard_shot(self.tank.bullets, self)
 
 
 class TankMuzzleFlash(RotatableObject):
@@ -210,5 +203,4 @@ class TankMuzzleFlash(RotatableObject):
     # Takes the battle's state, unlike GameObject.update() (mypy: override).
     def update(self, ctx: "IGameContext") -> None:  # type: ignore[override]
         if ctx.time_ms - self._created_at > self.FLASH_DURATION_MS:
-            if self in self.tank.bullets:
-                self.tank.bullets.remove(self)
+            discard_shot(self.tank.bullets, self)

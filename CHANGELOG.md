@@ -68,6 +68,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - Bump pygamine to v1.1.0 (exact frame cap, streamed music, F1/F2 debug tools); `tests/test_master_volume.py` reads the music volume from `mixer.music`. A new `web-smoke.yml` workflow starts the web build in headless Chrome on pushes to `main` and on demand (not a required check); the debug panel reuses the engine's cached font ([#228](https://github.com/vectorviolet/chokepoint/pull/228)).
 - Docs: the itch.io description ends with a Support section linking to Buy Me a Coffee ([#238](https://github.com/vectorviolet/chokepoint/pull/238)).
 - Refactor: the Settings page's code moves out of `Game` into `SettingsScreen` (`src/app/settings_screen.py`) and `Game.__init__` is split into named steps; nothing changes for players ([#239](https://github.com/vectorviolet/chokepoint/pull/239)).
+- Refactor: tower config lookups are `TowerConfig` methods, the shot helpers, the enemy factory and the tower type constants are shared, `WaveManager.update` is split into a spawn and a finish-wave step, and `IGameContext` names `tower_grid`; nothing changes for players ([#PR](https://github.com/vectorviolet/chokepoint/pull/PR)).
 
 ## [1.1.0] – 2026-11-13
 
