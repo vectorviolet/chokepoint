@@ -111,9 +111,19 @@ class GameEventsMixin:
                 return
         for tab in SETTINGS_TABS:
             for row in tab.visible_rows:
-                if self._activate(panel[row.button], event):
+                if self._row_activated(panel, row, event):
                     getattr(self, row.handler)(row.arg)
                     return
+
+    def _row_activated(self, panel, row, event) -> bool:
+        """Whether `row` was activated. A checkbox row's mouse click goes to its
+        click area (the whole row, the box included, so one click switches it
+        once); only the keys go to the box, the keyboard's stop."""
+        if row.area is None:
+            return self._activate(panel[row.button], event)
+        if self._activate(panel[row.area], event):
+            return True
+        return event.type == pygame.KEYUP and self._activate(panel[row.button], event)
 
     def _open_settings(self, return_panel: str) -> None:
         """Opens Settings on its first tab; Back leads to `return_panel`."""
@@ -156,7 +166,7 @@ class GameEventsMixin:
         )
 
     def _toggle_setting(self, key: str) -> None:
-        """A `< ON/OFF >` row's button (either arrow): flips toggle `key`."""
+        """A checkbox row's click or Enter/Space: flips toggle `key`."""
         self.set_toggle(key, not self.toggles[key])
 
     def _on_volume_changed(self, volume, value: float) -> None:

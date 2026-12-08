@@ -110,7 +110,7 @@ def test_focus_order_covers_tabs_and_open_tab_rows_only(game):
         p["tab_game_button"],
     ]
     assert p["window_size_next_button"] in buttons
-    assert p["skip_intro_next_button"] not in buttons  # the GAME tab's row
+    assert p["skip_intro_check_button"] not in buttons  # the GAME tab's row
     assert p["tab_controls_button"] not in buttons
     assert p["back"] in buttons and p["reset"] in buttons
     click(game, p["tab_audio_button"])

@@ -37,6 +37,11 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - The default frame cap is your screen's refresh rate instead of a fixed 165 ([#229](https://github.com/vectorviolet/chokepoint/pull/229), [devlog](docs/devlog/2026-12-07-frame-rate-and-show-fps.md)).
 - The Settings title and tab buttons sit 70 px higher (on every tab, with every tab's rows moved up the same amount) to make room for the six DISPLAY rows ([#229](https://github.com/vectorviolet/chokepoint/pull/229), [devlog](docs/devlog/2026-12-07-frame-rate-and-show-fps.md)).
 - Settings is one dark panel with the tabs in a strip on its left (plain text; the open one yellow) and one line per setting: the name on the left, the `< value >` control or the slider on the right, thin lines between the rows and a lighter background on the row under the mouse or holding the keyboard focus. The title is the only heading (no logo on this page), Back and Reset are smaller and line up with the panel (Back under the tab strip, Reset under the panel's right edge), and in the browser the GAME tab no longer leaves an empty slot where Skip intro is hidden ([#230](https://github.com/vectorviolet/chokepoint/pull/230), [devlog](docs/devlog/2026-12-07-settings-layout.md)).
+- The ON/OFF settings (Show FPS, Reduce flashing, Version label, Skip intro, Pause on focus loss, Show tower ranges while placing, Hide tower panel while placing, and the browser's Fullscreen) are checkboxes instead of `< ON >` with two arrows: a click anywhere on the row switches it, the keyboard has one stop per row, and Enter or Space switches it ([#235](https://github.com/vectorviolet/chokepoint/pull/235), [devlog](docs/devlog/2026-12-08-settings-checkboxes.md)).
+
+### Removed
+
+- The PLAY title on the Play page and the CREDITS title in the credits are gone (they only repeated the button you clicked); Continue sits where PLAY is on the main menu ([#235](https://github.com/vectorviolet/chokepoint/pull/235), [devlog](docs/devlog/2026-12-08-settings-checkboxes.md)).
 
 ### Fixed
 

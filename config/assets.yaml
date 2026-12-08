@@ -15,6 +15,12 @@ images:
   btn_active:        {folder: ui/panels, name: button_yellow}
   btn_active_2:      {folder: ui/panels, name: button_red}
 
+  # ── Settings checkboxes (Kenney UI Pack, recolored) ───────────────────
+  check_on:          {folder: ui/checkbox, name: check_on}
+  check_on_hover:    {folder: ui/checkbox, name: check_on_hover}
+  check_off:         {folder: ui/checkbox, name: check_off}
+  check_off_hover:   {folder: ui/checkbox, name: check_off_hover}
+
   # ── In-game control buttons ───────────────────────────────────────────
   icon_play:         {folder: hud/icons, name: icon_play}
   icon_pause:         {folder: hud/icons, name: icon_pause}

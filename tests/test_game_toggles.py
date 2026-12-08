@@ -9,6 +9,7 @@ import pytest
 
 import app.game
 from app.game import Game
+from app.settings_tabs import CHECKED
 from pygamine import SaveStore, SplashScreen
 
 
@@ -31,8 +32,9 @@ def click(game, name):
         game.handle_event(pygame.event.Event(kind, button=1, pos=obj.rect.center))
 
 
-def value(game, name) -> str:
-    return game.panel_manager["settings"][f"{name}_value_text"].text
+def is_checked(game, name) -> bool:
+    """Whether the setting's box shows a check mark."""
+    return game.panel_manager["settings"][f"{name}_check_button"].state == CHECKED
 
 
 def open_tab(game, key):
@@ -55,24 +57,25 @@ def focus(kind):
 @pytest.mark.parametrize(
     "tab, name, default",
     [
-        ("game", "skip_intro", "OFF"),
-        ("game", "pause_on_focus_loss", "ON"),
-        ("game", "show_tower_ranges_while_placing", "OFF"),
-        ("display", "reduce_flashing", "OFF"),
+        ("game", "skip_intro", False),
+        ("game", "pause_on_focus_loss", True),
+        ("game", "show_tower_ranges_while_placing", False),
+        ("display", "reduce_flashing", False),
     ],
 )
-def test_a_row_shows_its_default_and_both_arrows_toggle_it(game, tab, name, default):
+def test_a_row_shows_its_default_and_a_click_on_the_box_or_the_row_toggles_it(
+    game, tab, name, default
+):
     open_tab(game, tab)
-    assert value(game, name) == default
-    other = "OFF" if default == "ON" else "ON"
+    assert is_checked(game, name) is default
 
-    click(game, f"{name}_next_button")
-    assert value(game, name) == other
-    assert game.toggles[name] is (other == "ON")
+    click(game, f"{name}_check_button")  # on the box: once
+    assert is_checked(game, name) is (not default)
+    assert game.toggles[name] is (not default)
 
-    click(game, f"{name}_back_button")
-    assert value(game, name) == default
-    assert game.toggles[name] is (default == "ON")
+    click(game, f"{name}_label_text")  # anywhere else on the row
+    assert is_checked(game, name) is default
+    assert game.toggles[name] is default
 
 
 def test_the_toggles_are_saved_and_loaded(make_game):

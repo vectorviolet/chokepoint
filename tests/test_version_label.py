@@ -11,6 +11,7 @@ import pytest
 
 import app.game
 from app.game import Game
+from app.settings_tabs import CHECKED
 from pygamine import SaveStore
 from util.paths import resource_root
 
@@ -241,20 +242,22 @@ def test_the_victory_popup_over_a_battle_never_draws_the_label(game):
 # ── the DISPLAY toggle ────────────────────────────────────────────────────────
 
 
-def test_the_label_is_on_by_default_and_the_row_says_so(game):
+def test_the_label_is_on_by_default_and_the_box_is_checked(game):
     game._open_settings("main_menu")
     assert game.version_label.enabled
     assert game.toggles["version_label"] is True
-    assert game.panel_manager["settings"]["version_label_value_text"].text == "ON"
+    assert game.panel_manager["settings"]["version_label_check_button"].state == CHECKED
 
 
-def test_both_arrows_toggle_the_label_at_once(game):
+def test_clicking_the_row_toggles_the_label_at_once(game):
     game._open_settings("main_menu")
-    click(game, "version_label_next_button")
+    box = game.panel_manager["settings"]["version_label_check_button"]
+    click(game, "version_label_check_button")
     assert not game.version_label.enabled
-    assert game.panel_manager["settings"]["version_label_value_text"].text == "OFF"
-    click(game, "version_label_back_button")
+    assert box.state is None
+    click(game, "version_label_label_text")  # anywhere on the row
     assert game.version_label.enabled
+    assert box.state == CHECKED
 
 
 def test_the_toggle_is_saved_and_loaded(make_game):
@@ -277,10 +280,9 @@ def test_reset_turns_the_label_back_on(game):
 
 def test_the_row_is_in_the_keyboard_order_and_follows_the_language(game):
     game._open_settings("main_menu")
-    names = {game.settings_tabs.name_of(b) for b in game.settings_tabs.focus_order()}
-    assert {"version_label_back_button", "version_label_next_button"} <= names
+    names = [game.settings_tabs.name_of(b) for b in game.settings_tabs.focus_order()]
+    assert names.count("version_label_check_button") == 1  # one stop per row
     game.set_language("tr")
     assert game.panel_manager["settings"]["version_label_label_text"].text == (
         "SÜRÜMÜ GÖSTER"
     )
-    assert game.panel_manager["settings"]["version_label_value_text"].text == "AÇIK"
