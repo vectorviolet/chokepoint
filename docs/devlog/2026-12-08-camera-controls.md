@@ -38,14 +38,19 @@ All by the owner, in the issue (2026-11-28 and 2026-12-08):
   Two directions go diagonally at the same total speed, opposite keys cancel, W and Up are not twice
   as fast, and keys held with Ctrl, Alt or the Windows/Command key don't scroll. It works while the run
   is paused or a tower is being placed; it does nothing behind a popup, on the menu pages, without
-  window focus or during a right-drag. It uses real time like the edge scroll, so the speed doesn't
+  window focus or during a right-drag. Edge scroll now also stops behind the victory and game-over
+  popups, not only the pause menu. It uses real time like the edge scroll, so the speed doesn't
   depend on the frame rate. The engine has no public "move by", so a step is `center_on(center +
   step / zoom)` from the exact viewport center; edge scroll plus keyboard together never exceed the
   scroll speed on an axis.
 - **Right-click versus drag:** a right-button release that ended a drag no longer cancels the placement
-  or the selection; a plain right click still does. A drag whose release can't reach the camera (a
-  popup or another page opened, focus lost) is ended at once, so edge scroll and the keyboard work
-  again afterwards.
+  or the selection; a plain right click still does, also when a popup interrupted the drag and the
+  button is released later. The camera is given each event's own position (converted like the
+  engine's mouse does for a scaled or letterboxed window), not the position read at the start of the
+  frame, so a quick press, move and release in one frame pans and is not a click. A press on the HUD
+  starts no drag, while a drag that began on the map may pass over it. A press or drag cut short by a
+  popup, another page or focus loss is dropped at once, so edge scroll and the keyboard work again
+  afterwards and the map doesn't jump.
 - **Sliders:** the slider's 0..1 maps to the percent in one place (`app/camera_settings.py`); the
   head snaps onto the stored step.
 

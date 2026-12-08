@@ -92,7 +92,7 @@ class FakeSettingsTabs:
 
 
 class FakeCamera:
-    last_right_release_was_drag = False
+    is_dragging = False
 
     def __init__(self):
         self.events = []
@@ -107,6 +107,9 @@ class FakeTowerController:
 
     def handle_event(self, event, mouse_pos, *, ended_drag=False) -> None:
         self.events.append(event)
+
+    def is_over_ui(self, mouse_pos) -> bool:
+        return False
 
 
 class FakeHud:
@@ -223,7 +226,9 @@ class FakeGame(GameEventsMixin):
                 "game": make_game_panel(),
             }
         )
-        self.mouse = type("M", (), {"position": (0, 0)})()
+        self.mouse = type(
+            "M", (), {"position": (0, 0), "scale": (1.0, 1.0), "offset": (0.0, 0.0)}
+        )()
         self.settings_tabs = FakeSettingsTabs()
         self.audio = FakeAudio()
         self.click_sound_path = "assets/sfx/click.ogg"
@@ -297,7 +302,7 @@ class FakeGame(GameEventsMixin):
 
 
 def click_up():
-    return pygame.event.Event(pygame.MOUSEBUTTONUP, button=1)
+    return pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=(0, 0))
 
 
 # ── _activate ────────────────────────────────────────────────────────────────

@@ -308,6 +308,11 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._applied_ui_step = self.ui_scale_step
         self._ui_scale_wait_ms: float | None = None  # None: nothing pending
         self._held_buttons: set[int] = set()  # mouse buttons currently down
+        # The right button press being held has panned the map (a drag): its
+        # release is then no right-click. Set when a camera event leaves the
+        # camera dragging, cleared by the next right press and by every right
+        # release (handle_event), wherever that release went.
+        self._right_dragged = False
         if ui_steps.is_valid(saved_step):
             self.ui_scale_step = saved_step
 
@@ -1156,12 +1161,14 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
                 self._refresh_window_mode_label()
 
     def _end_drag_without_release(self) -> None:
-        """A right-drag ends where its release can't reach the camera: a popup
-        or another page opened, or the window lost focus. Left alone the camera
-        would keep "dragging" (no edge scroll, no keyboard) until the next mouse
-        move. Turning drag pan off and on again ends a drag (the camera's public
-        way); the setting itself is unchanged."""
-        if not self.camera.is_dragging:
+        """While the right button is held and the camera is blocked (a popup or
+        another page is open, or the window lost focus), the camera forgets that
+        press: a drag in progress ends, and a press that hasn't moved far enough
+        to be a drag yet is dropped, so the map can't jump by the whole distance
+        when the block ends. (Whether a drag's release is a right-click is
+        `_right_dragged`'s.) Turning drag pan off and on again ends both (the
+        camera's public way); the setting itself is unchanged."""
+        if 3 not in self._held_buttons:
             return
         if (
             self.panel_manager.current_panel != "game"
@@ -1210,18 +1217,16 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     def _scroll_camera(self, frames: float) -> None:
         """Edge scroll and the keyboard camera, `frames` ticks' worth of real time.
-        The keyboard (W/A/S/D, the arrows) also works while the run is paused
-        and while placing a tower; not behind a popup, with the window
-        unfocused or during a right-drag. Together with the edge scroll it
-        never goes past `camera.speed` on an axis."""
+        Neither runs behind a popup (pause menu, victory, game over) or with the
+        window unfocused, so the map can't drift. The keyboard (W/A/S/D, the
+        arrows) also works while the run is paused and while placing a tower, but
+        not during a right-drag. Together with the edge scroll it never goes
+        past `camera.speed` on an axis."""
+        if self._any_popup_open() or not self._window_focused:
+            return
         before = keyboard_camera.center_of(self.camera)
-        if not self.pause_panel.is_open and self._window_focused:
-            self.camera.update_with_mouse(self.mouse.position, frames)
-        if (
-            self._window_focused
-            and not self._any_popup_open()
-            and not self.camera.is_dragging
-        ):
+        self.camera.update_with_mouse(self.mouse.position, frames)
+        if not self.camera.is_dragging:
             keyboard_camera.scroll(
                 self.camera,
                 keyboard_camera.direction(),
@@ -1268,8 +1273,15 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     @override
     def handle_event(self, event):
+        self._route_event(event)
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 3:
+            self._right_dragged = False  # whoever got this release: the press is over
+
+    def _route_event(self, event) -> None:
         if event.type == pygame.MOUSEBUTTONDOWN:
             self._held_buttons.add(event.button)
+            if event.button == 3:
+                self._right_dragged = False  # a new press, not yet a drag
         elif event.type == pygame.MOUSEBUTTONUP:
             self._held_buttons.discard(event.button)
         if web.is_web():

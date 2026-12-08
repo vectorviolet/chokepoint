@@ -137,16 +137,22 @@ def send(game, kind, **fields) -> None:
     game.handle_event(pygame.event.Event(kind, **fields))
 
 
+def raw(game, kind, **fields) -> None:
+    """An event as the real loop delivers it: `mouse.position` was read at the
+    start of the frame and is not updated by the events that come after."""
+    game.handle_event(pygame.event.Event(kind, **fields))
+
+
 def right_press(game, pos) -> None:
-    send(game, pygame.MOUSEBUTTONDOWN, button=3, pos=pos)
+    raw(game, pygame.MOUSEBUTTONDOWN, button=3, pos=pos)
 
 
 def right_release(game, pos) -> None:
-    send(game, pygame.MOUSEBUTTONUP, button=3, pos=pos)
+    raw(game, pygame.MOUSEBUTTONUP, button=3, pos=pos)
 
 
 def right_move(game, pos) -> None:
-    send(game, pygame.MOUSEMOTION, pos=pos, rel=(0, 0), buttons=(0, 0, 1))
+    raw(game, pygame.MOUSEMOTION, pos=pos, rel=(0, 0), buttons=(0, 0, 1))
 
 
 def right_drag(game, start, end) -> None:
@@ -901,3 +907,220 @@ def test_direction_reads_the_key_state(keys):
     assert keyboard_camera.direction() == (-1, 1)
     keys.mods = pygame.KMOD_LALT
     assert keyboard_camera.direction() == (0, 0)
+
+
+# ── review round: events carry their own position ────────────────────────────
+
+
+def test_a_press_motion_and_release_in_one_frame_pan_and_keep_the_placement(game):
+    """`mouse.position` is the frame's first reading (MIDDLE), the events
+    after it are not: the camera must use their own positions."""
+    game.tower_controller.buying_tower_type = 2
+    before = offset(game)
+    right_press(game, (900, 500))
+    right_move(game, (860, 500))
+    right_release(game, (860, 500))
+    assert game.mouse.position == MIDDLE
+    assert close(offset(game) - before, (-40, 0))
+    assert game.tower_controller.buying_tower_type == 2
+
+
+def test_the_last_motion_of_a_drag_is_applied_when_the_mouse_stops(game):
+    before = offset(game)
+    right_press(game, (900, 500))
+    right_move(game, (850, 480))
+    right_move(game, (800, 450))  # the mouse stops here: no later motion
+    assert close(offset(game) - before, (-100, -50))
+
+
+def test_a_plain_right_click_in_one_frame_still_cancels(game):
+    game.tower_controller.buying_tower_type = 2
+    right_press(game, (900, 500))
+    right_release(game, (900, 500))
+    assert game.tower_controller.buying_tower_type == 0
+
+
+def test_a_scaled_and_offset_window_pans_by_the_canvas_distance(game):
+    """The window is smaller than the canvas and letterboxed: event positions
+    are window pixels; the engine's mouse converts them (offset, then scale)."""
+    game.mouse.scale = (2.0, 2.0)
+    game.mouse.offset = (10.0, 20.0)
+    game.tower_controller.buying_tower_type = 2
+    before = offset(game)
+    right_press(game, (60, 70))  # canvas (100, 100)
+    right_move(game, (30, 60))  # canvas (40, 80)
+    right_release(game, (30, 60))
+    assert close(offset(game) - before, (-60, -20))
+    assert game.tower_controller.buying_tower_type == 2
+
+
+def test_the_wheel_zooms_about_the_live_cursor_in_a_scaled_window(game, mouse):
+    game.mouse.scale = (2.0, 2.0)
+    game.mouse.offset = (10.0, 20.0)
+    mouse["pos"] = (210, 220)  # canvas (400, 400), the live position
+    anchor = game.camera.screen_to_world((400, 400))
+    raw(game, pygame.MOUSEWHEEL, x=0, y=1)
+    assert game.camera.scale != 1.0
+    assert close(game.camera.screen_to_world((400, 400)), anchor, 1e-6)
+
+
+# ── a drag cut short by a popup ──────────────────────────────────────────────
+
+
+def test_a_drag_interrupted_by_the_pause_menu_is_not_a_click_when_released(
+    game, fake_ticks
+):
+    game.tower_controller.buying_tower_type = 2
+    right_drag(game, (900, 500), (800, 450))
+    game._open_pause_menu()
+    frame(game, fake_ticks)
+    game._close_pause_menu()
+    frame(game, fake_ticks)
+    right_release(game, (800, 450))  # the button was held all along
+    assert game.tower_controller.buying_tower_type == 2
+
+
+def test_a_drag_interrupted_by_focus_loss_is_not_a_click_when_released(
+    game, fake_ticks, focus
+):
+    game.tower_controller.buying_tower_type = 2
+    right_drag(game, (900, 500), (800, 450))
+    focus["focused"] = False
+    frame(game, fake_ticks)
+    focus["focused"] = True
+    frame(game, fake_ticks)
+    right_release(game, (800, 450))
+    assert game.tower_controller.buying_tower_type == 2
+
+
+def test_a_release_during_the_popup_leaves_the_next_plain_click_alone(game, fake_ticks):
+    right_drag(game, (900, 500), (800, 450))
+    game._open_pause_menu()
+    frame(game, fake_ticks)
+    right_release(game, (800, 450))  # the popup gets it
+    game._close_pause_menu()
+    game.tower_controller.buying_tower_type = 2
+    right_press(game, (700, 400))
+    right_release(game, (700, 400))
+    assert game.tower_controller.buying_tower_type == 0
+
+
+def test_a_release_lost_outside_the_window_does_not_swallow_a_later_click(game):
+    right_drag(game, (900, 500), (800, 450))  # and no release ever arrives
+    game.tower_controller.buying_tower_type = 2
+    right_press(game, (700, 400))  # the next press starts afresh
+    right_release(game, (700, 400))
+    assert game.tower_controller.buying_tower_type == 0
+
+
+def test_a_press_not_yet_a_drag_is_dropped_by_a_popup(game, fake_ticks):
+    """After the popup closes, the next motion must not jump the map by the
+    whole distance from where the press was."""
+    right_press(game, (900, 500))
+    game._open_pause_menu()
+    frame(game, fake_ticks)
+    right_move(game, (500, 300))  # the popup gets it, with the button held
+    game._close_pause_menu()
+    frame(game, fake_ticks)
+    before = offset(game)
+    right_move(game, (501, 300))
+    assert close(offset(game) - before, (0, 0))
+
+
+@pytest.mark.parametrize("how", ["page", "focus"])
+def test_a_press_not_yet_a_drag_is_dropped_by_a_page_or_focus_loss(
+    game, fake_ticks, focus, how
+):
+    right_press(game, (900, 500))
+    if how == "page":
+        game.panel_manager.current_panel = "main_menu"
+    else:
+        focus["focused"] = False
+    frame(game, fake_ticks)
+    game.panel_manager.current_panel = "game"
+    focus["focused"] = True
+    frame(game, fake_ticks)
+    before = offset(game)
+    right_move(game, (300, 200))
+    assert close(offset(game) - before, (0, 0))
+
+
+def test_the_camera_is_not_reset_every_frame_without_a_held_right_button(
+    game, fake_ticks, monkeypatch
+):
+    writes = []
+    original = type(game.camera).drag_pan_enabled.fset
+    monkeypatch.setattr(
+        type(game.camera),
+        "drag_pan_enabled",
+        type(game.camera).drag_pan_enabled.setter(
+            lambda camera, value: (writes.append(value), original(camera, value))
+        ),
+    )
+    game._open_pause_menu()
+    for _ in range(5):
+        frame(game, fake_ticks)
+    assert writes == []
+
+
+# ── edge scroll behind the victory and game-over popups ─────────────────────
+
+
+@pytest.mark.parametrize("popup", ["_victory_popup_open", "_gameover_popup_open"])
+def test_edge_scroll_stops_behind_the_victory_and_game_over_popups(
+    game, mouse, fake_ticks, popup
+):
+    move_mouse(game, mouse, right_edge(game))
+    assert scrolled(game, fake_ticks).x < 0
+    setattr(game, popup, True)
+    assert close(scrolled(game, fake_ticks), (0, 0))
+    setattr(game, popup, False)
+    assert scrolled(game, fake_ticks).x < 0
+
+
+# ── a right press on the HUD ─────────────────────────────────────────────────
+
+
+def hud_point(game) -> tuple[int, int]:
+    point = game.panel_manager["game"]["start_pause_button"].rect.center
+    assert game.tower_controller.is_over_ui(point)
+    return point
+
+
+def test_a_right_drag_that_starts_on_the_hud_does_not_pan(game):
+    start = hud_point(game)
+    before = offset(game)
+    right_press(game, start)
+    right_move(game, (start[0] - 100, start[1] - 100))
+    assert not game.camera.is_dragging
+    assert close(offset(game) - before, (0, 0))
+
+
+def test_a_plain_right_click_on_the_hud_still_cancels(game):
+    game.tower_controller.buying_tower_type = 2
+    point = hud_point(game)
+    right_press(game, point)
+    right_release(game, point)
+    assert game.tower_controller.buying_tower_type == 0
+
+
+def test_a_press_on_the_hud_drops_a_drag_the_camera_still_held(game):
+    right_drag(game, (900, 500), (800, 450))  # its release never came
+    start = hud_point(game)
+    right_press(game, start)
+    before = offset(game)
+    right_move(game, (start[0] - 100, start[1] - 100))
+    assert close(offset(game) - before, (0, 0))
+
+
+def test_a_drag_that_starts_on_the_map_may_pass_over_the_hud(game):
+    game.tower_controller.buying_tower_type = 2
+    end = hud_point(game)
+    start = (end[0], end[1] + 300)
+    assert not game.tower_controller.is_over_ui(start), start
+    before = offset(game)
+    right_press(game, start)
+    right_move(game, end)
+    right_release(game, end)
+    assert close(offset(game) - before, (0, -300))
+    assert game.tower_controller.buying_tower_type == 2

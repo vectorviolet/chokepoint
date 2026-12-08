@@ -8,6 +8,9 @@ from app.settings_tabs import DEFAULT_TAB, SETTINGS_TABS
 from pygamine import web
 from util.constants import GAME_SPEEDS
 
+# A position outside the map, for a press the camera must not take.
+OUTSIDE_MAP = (-1, -1)
+
 # The speed button's state at each game speed (None: its x1 look).
 SPEED_BUTTON_STATES: dict[int, str | None] = {1: None, 2: "x2_active", 4: "x4_active"}
 assert set(SPEED_BUTTON_STATES) == set(GAME_SPEEDS)  # one look per speed
@@ -178,6 +181,26 @@ class GameEventsMixin:
         # the game's, so a bell already ringing follows master/SFX here.
         self.life_lost_feedback.apply_volume()
 
+    def _canvas_position(self, event) -> tuple[float, float]:
+        """Where the mouse is for `event`, in canvas coordinates: a button or
+        motion event's own position (`mouse.position` is only read once per
+        frame, before the events are pumped, so it can be a motion behind), the
+        live position for the wheel, converted by the mouse's offset and scale
+        like `Mouse.update()` does."""
+        if event.type in (
+            pygame.MOUSEBUTTONDOWN,
+            pygame.MOUSEBUTTONUP,
+            pygame.MOUSEMOTION,
+        ):
+            raw = event.pos
+        elif event.type == pygame.MOUSEWHEEL:
+            raw = pygame.mouse.get_pos()
+        else:
+            return self.mouse.position
+        scale_x, scale_y = self.mouse.scale
+        offset_x, offset_y = self.mouse.offset
+        return ((raw[0] - offset_x) * scale_x, (raw[1] - offset_y) * scale_y)
+
     def _on_speed_changed(self, speed, value: float) -> None:
         """A CONTROLS speed slider moved (`speed`: a SpeedSetting row): the
         stored value is the nearest step, and the slider's head moves onto it."""
@@ -204,14 +227,23 @@ class GameEventsMixin:
             return
         if event.type == pygame.KEYDOWN and event.key == pygame.K_TAB:
             self.hud_slide.toggle()
-        self.camera.handle_event(event, self.mouse.position)
+        position = self._canvas_position(event)
+        starts_on_hud = (
+            event.type == pygame.MOUSEBUTTONDOWN
+            and event.button == 3
+            and self.tower_controller.is_over_ui(position)
+        )
+        # A right press on the HUD starts no drag: the camera is told it was
+        # outside the map, which also drops any press or drag it still held.
+        self.camera.handle_event(event, OUTSIDE_MAP if starts_on_hud else position)
+        if self.camera.is_dragging:
+            self._right_dragged = True
         # A right-button release that ended a drag pan is not a right-click:
-        # it must not cancel the placement or the selection. (Read right after
-        # the camera saw this very event, so it is never an earlier release's.)
+        # it must not cancel the placement or the selection.
         ended_drag = (
             event.type == pygame.MOUSEBUTTONUP
             and event.button == 3
-            and self.camera.last_right_release_was_drag
+            and self._right_dragged
         )
         self.tower_controller.handle_event(
             event, self.mouse.position, ended_drag=ended_drag

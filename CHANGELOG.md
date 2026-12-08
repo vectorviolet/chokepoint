@@ -49,6 +49,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - The installer only clears `_internal` in a folder that already holds Chokepoint, so a shared folder like `C:\Games` is never wiped.
 - "Pause on focus loss" works in the web build: switching to another browser tab or window opens the pause menu, and edge scrolling stops while the page is unfocused ([#204](https://github.com/vectorviolet/chokepoint/pull/204)).
 - Starting the music no longer freezes the game for a moment: it is streamed instead of loaded whole first ([#228](https://github.com/vectorviolet/chokepoint/pull/228)).
+- The map no longer edge-scrolls behind the victory and game-over popups when the mouse is near a screen edge (it already stopped behind the pause menu) ([#236](https://github.com/vectorviolet/chokepoint/pull/236)).
 
 ### Development
 

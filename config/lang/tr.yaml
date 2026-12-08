@@ -56,7 +56,7 @@ settings:
   music_volume: "MÜZİK SESİ"
   edge_scroll: "KENAR KAYDIRMA"
   scroll_speed: "KAYDIRMA HIZI"
-  drag_pan: "SAĞ TIKLA SÜRÜKLEME"
+  drag_pan: "SAĞ TUŞLA SÜRÜKLEME"
   drag_speed: "SÜRÜKLEME HIZI"
   reset: "VARSAYILANA DÖN"
 
