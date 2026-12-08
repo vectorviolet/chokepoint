@@ -66,6 +66,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - Performance: a frame-time benchmark (`scripts/benchmark_frame.py`), a non-required frame-time workflow (`perf.yml`), per-frame work budgets in the tests, and a faster battle loop: the late-wave frame (300 enemies, 150 towers) takes about half the time; the tank turret is drawn in 2 degree steps, nothing else changes in play ([#223](https://github.com/vectorviolet/chokepoint/pull/223), [devlog](docs/devlog/2026-12-05-frame-time.md)).
 - Bump pygamine to v1.1.0 (exact frame cap, streamed music, F1/F2 debug tools); `tests/test_master_volume.py` reads the music volume from `mixer.music`. A new `web-smoke.yml` workflow starts the web build in headless Chrome on pushes to `main` and on demand (not a required check); the debug panel reuses the engine's cached font ([#228](https://github.com/vectorviolet/chokepoint/pull/228)).
 - Docs: the itch.io description ends with a Support section linking to Buy Me a Coffee ([#238](https://github.com/vectorviolet/chokepoint/pull/238)).
+- Refactor: the Settings page's code moves out of `Game` into `SettingsScreen` (`src/app/settings_screen.py`) and `Game.__init__` is split into named steps; nothing changes for players ([#239](https://github.com/vectorviolet/chokepoint/pull/239)).
 
 ## [1.1.0] – 2026-11-13
 
