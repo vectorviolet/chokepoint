@@ -371,24 +371,39 @@ class SettingsTabs:
             looks.append((self.panel[t.button].rect, look))
         self.backdrop.show(looks, rows, hot_row)
 
+    def checkbox_under(self, mouse_position: tuple[float, float]):
+        """The box of the open tab's checkbox row whose click area (the whole
+        row) the mouse is over, or None."""
+        return next(
+            (
+                self.panel[row.button]
+                for row in self.tab(self.active).visible_rows
+                if row.area is not None
+                and self.panel[row.area].is_mouse_over(mouse_position)
+            ),
+            None,
+        )
+
     def _release_focus_from_other_rows(
         self, tab: SettingsTab, row_names: tuple[str, ...], hot_row: int | None
     ) -> None:
-        """Only one row ever looks selected, and Enter never changes a row other
-        than the lit one: when the mouse is over a row but not over one of its
-        buttons (its name, its value, a slider) and the keyboard focus is on a
-        button of a different row, the focus moves to the open tab's button
-        (which looks as it did, and Enter there only reopens the tab)."""
+        """Only one row ever looks selected, and Enter and Space never act on
+        anything but the lit row: when the mouse is over a row but not over one
+        of its buttons (its name, its value, a slider) and the keyboard focus is
+        on anything else (a button of a different row, Back, Reset or another
+        tab), the focus moves to the open tab's button (which looks as it did,
+        and Enter there only reopens the tab). A checkbox row's box takes the
+        focus on a mouse move over the row instead (`checkbox_under`)."""
         mouse = self._mouse_position
         if hot_row is None or mouse is None:
             return
         lit = row_names[hot_row]
-        row_buttons = {r.button for r in tab.visible_rows}
         own = {r.button for r in tab.visible_rows if r.name == lit}
         if any(self.panel[name].is_mouse_over(mouse) for name in own):
             return  # the focus follows the mouse onto its own buttons
         focused = next((b for b in self.focus_order() if b.focused), None)
-        if focused is None or self.name_of(focused) not in row_buttons - own:
+        name = None if focused is None else self.name_of(focused)
+        if focused is None or name in own or name == tab.button:
             return
         focused.focused = False
         self.panel[tab.button].focused = True

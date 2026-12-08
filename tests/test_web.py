@@ -212,6 +212,36 @@ def test_clicking_the_fullscreen_toggle_asks_the_browser_and_follows_it(
     assert not fullscreen_checked(web_game)
 
 
+def test_space_after_hovering_the_fullscreen_row_asks_for_fullscreen_not_reset(
+    web_game, browser, monkeypatch
+):
+    """The row-wide click area gives the keyboard focus to the box on a mouse
+    move, so Space acts on the lit row even if the focus was on Reset."""
+    web_game._open_settings("main_menu")
+    p = settings(web_game)
+    monkeypatch.setattr(web_game, "_reset_settings", lambda: pytest.fail("Reset"))
+    reset = p["reset"].rect.center
+    pygame.mouse.get_pos = lambda: reset
+    for pos in (
+        reset,
+        (p["window_mode_row"].rect.left + 60, p["window_mode_row"].rect.centery),
+    ):
+        web_game.mouse.position = pos
+        web_game.handle_event(
+            pygame.event.Event(
+                pygame.MOUSEMOTION, pos=pos, rel=(0, 0), buttons=(0, 0, 0)
+            )
+        )
+        web_game.update()
+    assert web_game._focused_settings_button() == "window_mode_check_button"
+    for kind in (pygame.KEYDOWN, pygame.KEYUP):
+        web_game.handle_event(
+            pygame.event.Event(kind, key=pygame.K_SPACE, mod=0, unicode="")
+        )
+    assert browser.fullscreen_requests == [True]
+    assert fullscreen_checked(web_game)
+
+
 def test_a_refused_fullscreen_request_ends_with_the_box_empty(web_game, browser):
     web_game._open_settings("main_menu")
     p = settings(web_game)

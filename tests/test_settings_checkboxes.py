@@ -126,13 +126,110 @@ def test_a_checkbox_has_one_keyboard_stop_and_enter_and_space_switch_it(game):
     for key in KEYS["display"]:
         assert names.count(f"{key}_check_button") == 1
         assert f"{key}_row_button" not in names  # the click area takes no focus
-        assert not any(n.startswith(f"{key}_") and n.endswith("arrow") for n in names)
+        assert f"{key}_back_button" not in names and f"{key}_next_button" not in names
     focus(game, "show_fps_check_button")
     for code in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_RETURN):
         was = game.toggles["show_fps"]
         key_up(game, code)
         assert game.toggles["show_fps"] is (not was), code  # once per key press
         assert (box(game, "show_fps").state == CHECKED) is (not was)
+
+
+def move(game, pos):
+    """The mouse moves to `pos` (one frame later, as in the game)."""
+    mouse(game, pygame.MOUSEMOTION, pos, rel=(0, 0), buttons=(0, 0, 0))
+    game.update()
+
+
+def press(game, code):
+    for kind in (pygame.KEYDOWN, pygame.KEYUP):
+        game.handle_event(pygame.event.Event(kind, key=code, mod=0, unicode=""))
+    game.update()
+
+
+# Where the keyboard focus can be when the mouse comes to a row: Reset, Back, a
+# tab, another row's box and another row's arrow.
+FOCUS_STARTS = [
+    "reset",
+    "back",
+    "tab_audio_button",
+    "tab_display_button",
+    "show_fps_check_button",
+    "frame_rate_next_button",
+]
+
+
+@pytest.mark.parametrize("start", FOCUS_STARTS)
+@pytest.mark.parametrize("code", [pygame.K_SPACE, pygame.K_RETURN])
+def test_after_hovering_and_clicking_a_checkbox_rows_name_space_and_enter_switch_that_row(
+    game, monkeypatch, start, code
+):
+    open_tab(game, "display")
+    resets = []
+    monkeypatch.setattr(game, "_reset_settings", lambda: resets.append(1))
+    monkeypatch.setattr(game, "_leave_settings", lambda: resets.append("back"))
+    game.set_toggle("reduce_flashing", False)
+    game.set_toggle("show_fps", True)
+    before = dict(game.toggles)
+    p = panel(game)
+    move(game, p[start].rect.center)  # the focus is where the mouse passed last
+    row = p["reduce_flashing_row"].rect
+    name = (row.left + 60, row.centery)
+    move(game, name)
+    assert game._focused_settings_button() == "reduce_flashing_check_button"
+    click(game, name)
+    assert game.toggles["reduce_flashing"] is True
+    press(game, code)
+    assert game.toggles["reduce_flashing"] is False  # the lit row, once
+    assert {**game.toggles, "reduce_flashing": True} == {
+        **before,
+        "reduce_flashing": True,
+    }  # nothing else changed
+    assert resets == []  # neither Reset nor Back ran
+    assert game.panel_manager.current_panel == "settings"
+    assert game.settings_tabs.active == "display"
+
+
+@pytest.mark.parametrize("start", ["reset", "back", "tab_audio_button"])
+@pytest.mark.parametrize("target", ["frame_rate", "master_volume"])
+@pytest.mark.parametrize("code", [pygame.K_SPACE, pygame.K_RETURN])
+def test_enter_and_space_never_reset_or_leave_while_a_value_or_slider_row_is_lit(
+    game, monkeypatch, start, target, code
+):
+    """The same for rows with no box: the mouse is over the name of a
+    `< value >` or slider row while the focus is on Reset, Back or a tab."""
+    open_tab(game, "audio" if target == "master_volume" else "display")
+    resets = []
+    monkeypatch.setattr(game, "_reset_settings", lambda: resets.append("reset"))
+    monkeypatch.setattr(game, "_leave_settings", lambda: resets.append("back"))
+    p = panel(game)
+    move(game, p[start].rect.center)
+    row = p[f"{target}_row"].rect
+    move(game, (row.left + 60, row.centery))
+    assert p["settings_backdrop"].hot_row is not None
+    before = (dict(game.toggles), game.frame_rate)
+    press(game, code)
+    assert resets == []
+    assert (dict(game.toggles), game.frame_rate) == before
+    assert game.panel_manager.current_panel == "settings"
+    assert game.settings_tabs.active == (
+        "audio" if target == "master_volume" else "display"
+    )
+
+
+def test_the_keyboard_is_not_pulled_back_to_the_row_under_a_resting_mouse(game):
+    open_tab(game, "display")
+    row = panel(game)["show_fps_row"].rect
+    move(game, (row.left + 60, row.centery))
+    assert game._focused_settings_button() == "show_fps_check_button"
+    press(game, pygame.K_DOWN)
+    assert game._focused_settings_button() == "reduce_flashing_check_button"
+    for _ in range(5):  # frames with the mouse resting on the first row
+        game.update()
+    assert game._focused_settings_button() == "reduce_flashing_check_button"
+    press(game, pygame.K_RETURN)  # acts on the focused row, as the lit one
+    assert game.toggles["reduce_flashing"] is True
+    assert game.toggles["show_fps"] is False
 
 
 def test_down_walks_from_one_box_to_the_next_in_one_step(game):

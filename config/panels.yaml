@@ -1,4 +1,4 @@
-# Labels the game always sets from code (the ON/OFF and window mode values, the pause
+# Labels the game always sets from code (the window mode value, the pause
 # menu's music button, the tower info labels, the language value)
 # carry plain placeholder text here, not a text_key: Game and ui/*.py fill them from
 # config/lang on every change. Everything else uses text_key (pygamine keeps those in

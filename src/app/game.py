@@ -1198,6 +1198,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.panel_manager.handle_event(event, self.mouse.position)
         if controller := self.menu_controllers.get(self.panel_manager.current_panel):
             controller.handle_event(event, self.mouse.position)
+            if event.type == pygame.MOUSEMOTION:
+                self._focus_hovered_checkbox()
         if handler := self.handlers.get(self.panel_manager.current_panel):
             handler(event)
         # The menus' music toggle (the game's is on the pause menu instead).
@@ -1206,6 +1208,27 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             panel["music_toggle_button"], event
         ):
             self._toggle_music()
+
+    def _focus_hovered_checkbox(self) -> None:
+        """A mouse move over a checkbox row (anywhere on it, not only its box)
+        gives the keyboard focus to the row's box, as a move onto a button gives
+        it that button: Enter and Space then act on the lit row, never on
+        wherever the focus was left. Only a move does this, so the keyboard
+        isn't pulled back to a row under a resting mouse."""
+        if self.panel_manager.current_panel != "settings":
+            return
+        box = self.settings_tabs.checkbox_under(self.mouse.position)
+        controller = self.menu_controllers["settings"]
+        if box is None or box.focused:
+            return
+        buttons = list(controller.buttons)
+        current = controller.focused
+        later = current is not None and buttons.index(box) > buttons.index(current)
+        self.audio.play_sfx(
+            str(self.assets.sound_path("switch_down" if later else "switch_up"))
+        )
+        for button in buttons:
+            button.focused = button is box
 
     def _read_window_focus(self) -> bool:
         """The window's real focus: the browser's on the web (pygbag's SDL
