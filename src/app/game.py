@@ -7,6 +7,7 @@ from pygame import Rect
 
 from app.game_events import GameEventsMixin
 from app.frame_rate import DEFAULT as DEFAULT_FRAME_RATE
+from app import ui_steps
 from app.frame_rate import FrameRate, FrameRateOptions, is_valid
 from app.game_save import GameSaveMixin
 from app.settings_tabs import (
@@ -94,6 +95,15 @@ from gameplay.combat.wave_manager import WaveManager
 from gameplay.battle import BattleSimulation
 from gameplay.menu_demo import MenuDemo
 
+# The objects that keep to the screen's top-left corner when the UI shrinks (the
+# music button, the counters, the tower info panel) are children of this one
+# invisible object (`size: WINDOW` at [0, 0]) in each of these panels in
+# config/panels.yaml: the loader scales a child's inset from its parent's origin,
+# where it would remap a window-parented object about the screen's center and
+# let it drift away from the corner.
+CORNER_ANCHOR = "ui_corner"
+CORNER_PANELS = ("main_menu", "play_menu", "credits", "settings", "game")
+
 # Toggled together via _set_victory_popup_active() -- the panel/GuiObject
 # system has no group-visibility concept, so each object's .active is set
 # individually (see config/panels.yaml's victory_* objects).
@@ -123,12 +133,20 @@ _GAMEOVER_POPUP_OBJECTS = (
 
 
 class _PanelLoader(PanelLoaderExt):
-    """The panel loader, with the browser's Settings layout: the rows the web
-    hides (Window size, Frame rate, Skip intro) leave no gap."""
+    """The panel loader, with the text padding scaled like everything else
+    (pygamine's loader scales only size, font size, speed and position) and the
+    browser's Settings layout: the rows the web hides (Window size, Frame rate,
+    Skip intro) leave no gap."""
 
     @override
     def _preprocess(self, data: dict) -> None:
-        super()._preprocess(data)
+        super()._preprocess(data)  # templates and layouts are resolved now
+        for panel_def in data["panels"].values():
+            for obj_def in panel_def.get("objects", {}).values():
+                if "padding" in obj_def:
+                    obj_def["padding"] = ui_steps.scale_padding(
+                        obj_def["padding"], self.scale
+                    )
         if web.is_web():
             close_hidden_rows(data["panels"]["settings"]["objects"])
 
@@ -258,6 +276,18 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         if is_valid(saved_frame_rate):
             self.frame_rate = saved_frame_rate
         self._apply_frame_rate()
+        # The UI scale step (Settings > DISPLAY): a missing or invalid saved value
+        # loads the default. Read before the panels are built, which use it.
+        saved_step = saved_settings.get("ui_scale")
+        # `ui_scale_step` is the step the player *chose* (the row shows and saves it);
+        # the panels are built at `_applied_ui_step`, which catches up after the
+        # last click on the row (see `_choose_ui_scale`).
+        self.ui_scale_step: ui_steps.UiScaleStep = ui_steps.default_step()
+        self._applied_ui_step = self.ui_scale_step
+        self._ui_scale_wait_ms: float | None = None  # None: nothing pending
+        self._held_buttons: set[int] = set()  # mouse buttons currently down
+        if ui_steps.is_valid(saved_step):
+            self.ui_scale_step = saved_step
 
         window_transform = Transform((0, 0), self.size)
         self.towers: list[BaseTower] = []
@@ -354,6 +384,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             enemies=self.enemies,
             on_tower_sold=self._tower_sold,
             on_denied=self._deny_purchase,
+            ui_scale=self.ui_scale,
         )
         # Keep placing after a placement (the HUD toggle / a Shift press). A
         # global setting: old settings files without it load as off.
@@ -373,7 +404,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             opacity=255,
         )
         self.version_label.enabled = self.toggles["version_label"]
-        self.hud_slide = HudSlide(self.panel_manager, self.size, self.game_state)
+        self.hud_slide = HudSlide(
+            self.panel_manager, self.size, self.game_state, self.ui_scale
+        )
         self.tower_info = TowerInfoPanel(self.panel_manager)
         self.pause_panel = PausePanel(self.panel_manager)
         self._resume_on_unpause = False  # was the run going when the menu opened?
@@ -386,7 +419,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         # Web: Reset wants windowed but a fullscreen request was still pending
         # (the engine ignores calls meanwhile); update() asks again once it settles.
         self._web_windowed_wanted = False
-        self.buy_tooltip = BuyTooltip(self.panel_manager, self.size)
+        self.buy_tooltip = BuyTooltip(self.panel_manager, self.size, self.ui_scale)
         self.kill_feedback = KillFeedback(
             self.assets.get_image("coin_sheet"),
             self.assets.font_path("fira_sans_bold"),
@@ -395,7 +428,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.hud.pending_money = lambda: self.kill_feedback.pending_money
         # Coins spent (a tower bought, a tower or the planes upgraded): one hook
         # for the red "-$N" and the counter's tint.
-        self.spend_feedback = SpendFeedback(self.assets.font_path("fira_sans_bold"))
+        self.spend_feedback = SpendFeedback(
+            self.assets.font_path("fira_sans_bold"), self.ui_scale
+        )
         self.fps_counter = FpsCounter(
             self.assets.font_path("fira_sans_bold"), self.ui_scale
         )
@@ -459,6 +494,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._refresh_window_size_label()
         self._refresh_window_mode_label()
         self._refresh_frame_rate_label()
+        self._refresh_ui_scale_label()
         self._apply_web_display_rows()
         self._refresh_language_label()
         settings_panel = self.panel_manager["settings"]
@@ -530,6 +566,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
     def _show_settings_tab(self, key: str, *, focus_tab: bool = False) -> None:
         """Opens Settings tab `key`; the keyboard focus stays on the button it
         was on if that is still in the new order (or moves to the tab button)."""
+        self._apply_ui_scale()  # a rebuild still waiting happens now, before the tab
         controller = self.menu_controllers["settings"]
         focus = controller.focused
         self.settings_tabs.select(key)
@@ -551,12 +588,20 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         window_transform passed in) without re-parsing config/assets.yaml."""
         loader = _PanelLoader(self.panel_manager, window_transform, self.assets)
         loader.authored_size = self._authored_ui_size
-        loader.scale = min(
+        fit = min(
             1.0,
             window_transform.width / self._authored_ui_size[0],
             window_transform.height / self._authored_ui_size[1],
         )
-        self.ui_scale = loader.scale  # the UI chrome's shrink at this canvas size
+        # The shrink to the canvas, times the chosen UI scale (Settings > DISPLAY).
+        # Every rebuild uses the chosen step, so one for another reason (a window
+        # resize, F11) also settles a resize that was still waiting.
+        self._applied_ui_step = self.ui_scale_step
+        self._ui_scale_wait_ms = None
+        loader.scale = max(
+            ui_steps.MIN_SCALE, fit * ui_steps.factor(self.ui_scale_step)
+        )
+        self.ui_scale = loader.scale  # the UI chrome's size relative to the layout
         self.version_label.ui_scale = self.ui_scale
         loader.register("object", make_factory(self.assets), default=True)
         loader.register("text", make_text_factory(self.assets))
@@ -569,6 +614,11 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         loader.register("settings_tab", make_settings_tab_factory())
 
         loader.load("config/panels.yaml")
+        for name in CORNER_PANELS:
+            # The anchor has done its job (its children are placed): collapse it
+            # to a point so nothing treats it as a window-sized object (a click,
+            # the HUD's over-the-UI test, the cursor, the debug outlines).
+            self.panel_manager[name][CORNER_ANCHOR].rect.size = (0, 0)
         self.panel_manager["game"]["victory_subtitle_text"].set_params(wave=WIN_WAVE)
         self._bind_popup_objects()
 
@@ -623,6 +673,55 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         assert is_valid(choice), choice
         self.frame_rate = choice
         self._update_frame_rate()
+
+    def _set_ui_scale(self, step: ui_steps.UiScaleStep) -> None:
+        """Picks a UI scale step (one of `ui_steps.STEPS`) and applies it at once:
+        every panel is rebuilt at the new scale through the same path a canvas
+        resize takes (`_reflow_panels`), which keeps the open Settings tab, the
+        keyboard focus and the run. Nothing waits (Reset, tests); the row uses
+        `_choose_ui_scale`."""
+        assert ui_steps.is_valid(step), step
+        self.ui_scale_step = step
+        self._ui_scale_wait_ms = None
+        self._apply_ui_scale()
+
+    def _apply_ui_scale(self) -> None:
+        """Rebuilds the panels if they aren't at the chosen step yet."""
+        self._ui_scale_wait_ms = None
+        if self._applied_ui_step != self.ui_scale_step:
+            self._reflow_panels(self.size)
+
+    def _choose_ui_scale(self, step: ui_steps.UiScaleStep) -> None:
+        """The UI scale row's click: the row shows (and Back saves) the chosen step
+        at once, but the panels are rebuilt `ui_steps.APPLY_DELAY_MS` after the
+        *last* choice (`_tick_ui_scale`), so the `>` under the mouse can be clicked
+        again where it is. Each choice restarts the wait; choosing the step the
+        panels already have leaves nothing to rebuild."""
+        assert ui_steps.is_valid(step), step
+        self.ui_scale_step = step
+        self._refresh_ui_scale_label()
+        self._ui_scale_wait_ms = (
+            None if step == self._applied_ui_step else float(ui_steps.APPLY_DELAY_MS)
+        )
+
+    def _tick_ui_scale(self, frame_ms: float) -> None:
+        """Called every frame with the measured frame time: counts the wait down
+        and rebuilds when it is over and no mouse button is down (a press and its
+        release must land on the same layout). A pending rebuild is also applied
+        at once once Settings is no longer the open page, by any route."""
+        if self._ui_scale_wait_ms is None:
+            return
+        if self.panel_manager.current_panel != "settings":
+            self._apply_ui_scale()
+            return
+        self._ui_scale_wait_ms = max(0.0, self._ui_scale_wait_ms - frame_ms)
+        if self._ui_scale_wait_ms == 0.0 and not self._held_buttons:
+            self._apply_ui_scale()
+
+    def _refresh_ui_scale_label(self) -> None:
+        self.panel_manager["settings"]["ui_scale_value_text"].set_text(
+            f"{self.ui_scale_step}%"
+        )
 
     def _refresh_frame_rate_label(self) -> None:
         entry = self._frame_rate_options.entry(self.frame_rate)
@@ -736,6 +835,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
                 "keep_placing": self.keep_placing,
                 "language": localization.language,
                 "frame_rate": self.frame_rate,
+                "ui_scale": self.ui_scale_step,
                 **self.toggles,
             }
         )
@@ -748,10 +848,12 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._web_windowed_wanted = self.window_mode != "windowed"
 
     def _reset_settings(self) -> None:
-        """Restores window mode/size, the frame rate, the three volumes and the language (English)
+        """Restores window mode/size, the UI scale, the frame rate, the three volumes and the language (English)
         to the shipped defaults (not merely the values from the last save), then
         persists immediately -- Reset is a deliberate action, not a live drag,
         so it shouldn't wait for the player to also press Back."""
+        # First, so a window size change below already lays the panels out at it.
+        self._set_ui_scale(ui_steps.default_step())
         if web.is_web():
             # No window settings to restore; the default is no fullscreen.
             self._request_web_windowed()
@@ -945,9 +1047,11 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.hud.rebind_panel(self.panel_manager)
         self.tower_info.rebind(self.panel_manager)
         self.pause_panel.rebind(self.panel_manager)
-        self.buy_tooltip.rebind(self.panel_manager, new_size)
-        self.hud_slide.rebind(self.panel_manager, new_size)
+        self.buy_tooltip.rebind(self.panel_manager, new_size, self.ui_scale)
+        self.hud_slide.rebind(self.panel_manager, new_size, self.ui_scale)
         self.fps_counter.ui_scale = self.ui_scale
+        self.spend_feedback.ui_scale = self.ui_scale
+        self.tower_controller.set_ui_scale(self.ui_scale)
         self._bind_settings_ui()
         self._build_menu_controllers(settings_focus)
         self._sync_game_ui()
@@ -963,6 +1067,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self._request_web_windowed()
         self._sync_focus()
         frame_ms = self._elapsed_frame_ms()
+        self._tick_ui_scale(frame_ms)
         self.panel_manager.update()
         if self.panel_manager.current_panel == "game":
             self._update_game(frame_ms)
@@ -1059,6 +1164,10 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     @override
     def handle_event(self, event):
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            self._held_buttons.add(event.button)
+        elif event.type == pygame.MOUSEBUTTONUP:
+            self._held_buttons.discard(event.button)
         if web.is_web():
             # The browser's page state is the only truth there (web.py); stray
             # SDL focus events must not clear the flag or arm the swallow.

@@ -40,6 +40,7 @@ settings:
   window_mode_fullscreen: "TAM EKRAN"
   window_mode_borderless: "ÇERÇEVESİZ"
   window_mode_windowed: "PENCERELİ"
+  ui_scale: "ARAYÜZ ÖLÇEĞİ"
   frame_rate: "KARE HIZI"
   frame_rate_screen: "{rate} (EKRAN)"
   frame_rate_no_limit: "SINIRSIZ"

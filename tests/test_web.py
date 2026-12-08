@@ -631,10 +631,16 @@ def test_the_web_display_rows_close_up_over_the_hidden_ones(web_game):
     """Window size and Frame rate are hidden: the rows left start at the top of
     the tab and keep the desktop's pitch, with no gap where a hidden one was."""
     web_game._open_settings("main_menu")
-    visible = ("window_mode", "show_fps", "reduce_flashing", "version_label")
-    pitch = _row_tops(web_game, ("frame_rate",))[0] / 2  # the hidden rows stay put
+    visible = (
+        "window_mode",
+        "ui_scale",
+        "show_fps",
+        "reduce_flashing",
+        "version_label",
+    )
+    pitch = _row_tops(web_game, ("frame_rate",))[0] / 3  # the hidden rows stay put
     tops = _row_tops(web_game, visible)
-    assert _evenly(tops, 4) and tops[0] == 0
+    assert _evenly(tops, 5) and tops[0] == 0
     assert abs(tops[1] - pitch) <= 1
     # still so after a language switch and a canvas resize rebuild the objects
     web_game.set_language("tr")
@@ -682,10 +688,11 @@ def test_the_desktop_display_rows_keep_their_places(desktop_game):
     rows = (
         "window_size",
         "window_mode",
+        "ui_scale",
         "frame_rate",
         "show_fps",
         "reduce_flashing",
         "version_label",
     )
     tops = _row_tops(desktop_game, rows)
-    assert _evenly(tops, 6) and tops[0] == 0
+    assert _evenly(tops, 7) and tops[0] == 0

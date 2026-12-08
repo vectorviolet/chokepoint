@@ -34,9 +34,24 @@ class _Text:
 
 
 class SpendFeedback:
-    def __init__(self, font_path) -> None:
-        self._font = pygame.font.Font(font_path, TEXT_SIZE)
+    """`ui_scale` (the HUD's scale, `Game.ui_scale`) sizes the text, its gap to the
+    counter and its rise, so the "-$N" stays in proportion to the counter it
+    belongs to (the kill reward's "+$N", over the map, is not scaled)."""
+
+    def __init__(self, font_path, ui_scale: float = 1.0) -> None:
+        self._font_path = font_path
         self.texts: list[_Text] = []
+        self.ui_scale = ui_scale
+
+    @property
+    def ui_scale(self) -> float:
+        return self._ui_scale
+
+    @ui_scale.setter
+    def ui_scale(self, value: float) -> None:
+        assert value > 0, value
+        self._ui_scale = value
+        self._font = pygame.font.Font(self._font_path, max(1, round(TEXT_SIZE * value)))
 
     def add_spend(self, amount: int) -> None:
         """`amount` coins were spent: a "-$amount" starts rising."""
@@ -58,14 +73,15 @@ class SpendFeedback:
         below it): `counter` is the money counter's rect as it is drawn now (screen)."""
         for text in self.texts:
             t = clamp01(text.elapsed_ms / TEXT_LIFE_MS)
-            rise = TEXT_RISE * (1 - (1 - t) ** 2)
+            full_rise = TEXT_RISE * self._ui_scale
+            rise = full_rise * (1 - (1 - t) ** 2)
             text.label.set_alpha(round(255 * (1 - t * t)))
             surface.blit(
                 text.label,
                 text.label.get_rect(
                     midleft=(
-                        counter.right + TEXT_GAP,
-                        counter.centery + TEXT_RISE - rise,
+                        counter.right + TEXT_GAP * self._ui_scale,
+                        counter.centery + full_rise - rise,
                     )
                 ),
             )

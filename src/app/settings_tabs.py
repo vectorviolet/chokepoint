@@ -105,7 +105,7 @@ class SettingsTab:
 # keyboard order and the click dispatch, and the rows below close up.
 WEB_HIDDEN_ROWS = ("window_size", "frame_rate", "skip_intro")
 
-# DISPLAY on desktop: window size, window mode, frame rate, then the toggles. In the
+# DISPLAY on desktop: window size, window mode, UI scale, frame rate, then the toggles. In the
 # browser the canvas has a fixed size and there are no window modes: the size
 # row is hidden (Game._refresh_window_size_label) and the window mode row
 # becomes a single Fullscreen ON/OFF toggle (same objects, same handler).
@@ -116,6 +116,10 @@ _WINDOW_MODE_ROW = (
 _FRAME_RATE_ROW = (
     SettingsRow("frame_rate_back_button", "_cycle_frame_rate", -1),
     SettingsRow("frame_rate_next_button", "_cycle_frame_rate", 1),
+)
+_UI_SCALE_ROW = (
+    SettingsRow("ui_scale_back_button", "_cycle_ui_scale", -1),
+    SettingsRow("ui_scale_next_button", "_cycle_ui_scale", 1),
 )
 _DISPLAY_TOGGLES = toggle_rows("show_fps", "reduce_flashing", "version_label")
 
@@ -173,6 +177,7 @@ SETTINGS_TABS = (
         row_names=(
             "window_size",
             "window_mode",
+            "ui_scale",
             "frame_rate",
             "show_fps",
             "reduce_flashing",
@@ -182,6 +187,7 @@ SETTINGS_TABS = (
             SettingsRow("window_size_back_button", "_cycle_window_size", -1),
             SettingsRow("window_size_next_button", "_cycle_window_size", 1),
             *_WINDOW_MODE_ROW,
+            *_UI_SCALE_ROW,
             *_FRAME_RATE_ROW,
             *_DISPLAY_TOGGLES,
         ),

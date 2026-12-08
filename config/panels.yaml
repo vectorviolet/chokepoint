@@ -159,6 +159,16 @@ panels:
   main_menu:
     extends: [menu_chrome]
     objects:
+      # Parent of the objects that keep to the screen's top-left corner when the UI is
+      # scaled (the music button here; the counters and the tower info panel on the
+      # game panel): a child's inset scales from its parent's origin, where a
+      # window-parented object would be remapped about the screen's center and drift
+      # away from the corner. Invisible; window-sized at [0, 0] while it is loaded
+      # (that keeps its position unscaled), then Game collapses it to a point
+      # (CORNER_ANCHOR in app/game.py). Every panel with such an object declares it first.
+      ui_corner:
+        position: [0, 0]
+        size: WINDOW
       main_menu_buttons:
         layout: { direction: vertical, start: [CENTER, 300], spacing: 120 }
         objects:
@@ -186,6 +196,7 @@ panels:
 
       music_toggle_button:
         extends: btn-sm
+        parent: ui_corner
         position: [25, 25]
       music_toggle_icon:
         extends: music_toggle_icon
@@ -193,6 +204,9 @@ panels:
   play_menu:
     extends: [menu_chrome]
     objects:
+      ui_corner:
+        position: [0, 0]
+        size: WINDOW
       play_menu_title_text:
         type: text
         font: anton
@@ -223,6 +237,7 @@ panels:
 
       music_toggle_button:
         extends: btn-sm
+        parent: ui_corner
         position: [25, 25]
       music_toggle_icon:
         extends: music_toggle_icon
@@ -274,6 +289,9 @@ panels:
   credits:
     extends: [menu_chrome]
     objects:
+      ui_corner:
+        position: [0, 0]
+        size: WINDOW
       credits_scroller:
         type: scrolling_panel
         position: [0, 200]   # visible viewport; content enters at its bottom
@@ -425,22 +443,27 @@ panels:
         position: [873, 1550]
         text: "umutcanekinci"
 
-      back:
+      back:  # the size and text of Settings' Back
         extends: btn-sm
-        size: [375, 100]
+        size: [300, 72]
         position: [93, 840]
       back_text:
         extends: button_text
         parent: back
+        font_size: 34
         text_key: "common.back"
       music_toggle_button:
         extends: btn-sm
+        parent: ui_corner
         position: [25, 25]
       music_toggle_icon:
         extends: music_toggle_icon
 
   settings:
     objects:
+      ui_corner:
+        position: [0, 0]
+        size: WINDOW
       # The page: one dark panel with the tab strip on its left (a
       # `settings_backdrop`, drawn first; src/ui/settings_backdrop.py), the title
       # above it. No logo here. See "Settings tabs" in CLAUDE.md and
@@ -494,28 +517,35 @@ panels:
       window_mode_value_text: { extends: settings_value_text, parent: window_mode_row, text: "FULLSCREEN" }
       window_mode_next_button: { extends: settings_next_button, parent: window_mode_row }
       window_mode_next_button_text: { extends: settings_next_text, parent: window_mode_next_button }
-      frame_rate_row: { extends: settings_row, parent: display_tab, position: [0, 160] }
+      ui_scale_row: { extends: settings_row, parent: display_tab, position: [0, 160] }
+      ui_scale_label_text: { extends: settings_row_label, parent: ui_scale_row, text_key: "settings.ui_scale" }
+      ui_scale_back_button: { extends: settings_back_button, parent: ui_scale_row }
+      ui_scale_back_button_text: { extends: settings_back_text, parent: ui_scale_back_button }
+      ui_scale_value_text: { extends: settings_value_text, parent: ui_scale_row, text: "100%" }
+      ui_scale_next_button: { extends: settings_next_button, parent: ui_scale_row }
+      ui_scale_next_button_text: { extends: settings_next_text, parent: ui_scale_next_button }
+      frame_rate_row: { extends: settings_row, parent: display_tab, position: [0, 240] }
       frame_rate_label_text: { extends: settings_row_label, parent: frame_rate_row, text_key: "settings.frame_rate" }
       frame_rate_back_button: { extends: settings_back_button, parent: frame_rate_row }
       frame_rate_back_button_text: { extends: settings_back_text, parent: frame_rate_back_button }
       frame_rate_value_text: { extends: settings_value_text, parent: frame_rate_row, text: "165 (SCREEN)" }
       frame_rate_next_button: { extends: settings_next_button, parent: frame_rate_row }
       frame_rate_next_button_text: { extends: settings_next_text, parent: frame_rate_next_button }
-      show_fps_row: { extends: settings_row, parent: display_tab, position: [0, 240] }
+      show_fps_row: { extends: settings_row, parent: display_tab, position: [0, 320] }
       show_fps_label_text: { extends: settings_row_label, parent: show_fps_row, text_key: "settings.show_fps" }
       show_fps_back_button: { extends: settings_back_button, parent: show_fps_row }
       show_fps_back_button_text: { extends: settings_back_text, parent: show_fps_back_button }
       show_fps_value_text: { extends: settings_value_text, parent: show_fps_row, text: "OFF" }
       show_fps_next_button: { extends: settings_next_button, parent: show_fps_row }
       show_fps_next_button_text: { extends: settings_next_text, parent: show_fps_next_button }
-      reduce_flashing_row: { extends: settings_row, parent: display_tab, position: [0, 320] }
+      reduce_flashing_row: { extends: settings_row, parent: display_tab, position: [0, 400] }
       reduce_flashing_label_text: { extends: settings_row_label, parent: reduce_flashing_row, text_key: "settings.reduce_flashing" }
       reduce_flashing_back_button: { extends: settings_back_button, parent: reduce_flashing_row }
       reduce_flashing_back_button_text: { extends: settings_back_text, parent: reduce_flashing_back_button }
       reduce_flashing_value_text: { extends: settings_value_text, parent: reduce_flashing_row, text: "OFF" }
       reduce_flashing_next_button: { extends: settings_next_button, parent: reduce_flashing_row }
       reduce_flashing_next_button_text: { extends: settings_next_text, parent: reduce_flashing_next_button }
-      version_label_row: { extends: settings_row, parent: display_tab, position: [0, 400] }
+      version_label_row: { extends: settings_row, parent: display_tab, position: [0, 480] }
       version_label_label_text: { extends: settings_row_label, parent: version_label_row, text_key: "settings.version_label" }
       version_label_back_button: { extends: settings_back_button, parent: version_label_row }
       version_label_back_button_text: { extends: settings_back_text, parent: version_label_back_button }
@@ -594,20 +624,26 @@ panels:
         text_key: "settings.reset"
       music_toggle_button:
         extends: btn-sm
+        parent: ui_corner
         position: [25, 25]
       music_toggle_icon:
         extends: music_toggle_icon
 
   game:
     objects:
+      ui_corner:
+        position: [0, 0]
+        size: WINDOW
       level_text:
         extends: stat_text
+        parent: ui_corner
         position: [15, 15]
         padding: [5, 10]
         text_key: "hud.round"
         text_params: { level: 1 }  # kept current by ui/game_hud.py
       live_text:
         extends: stat_text
+        parent: ui_corner
         position: [15, 75]
         padding: [ 5, 10, 5, 50 ]
         text: "13"
@@ -618,6 +654,7 @@ panels:
         asset: heart
       coin_text:
         extends: stat_text
+        parent: ui_corner
         position: [ 15, 135 ]
         padding: [ 5, 10, 5, 50 ]
         text: "0"
@@ -740,6 +777,7 @@ panels:
       # left, sliding off with them on Tab. Values use Anton (it has the
       # arrow glyph; so does Fira Sans, but the values keep the display look).
       tower_info_bg:
+        parent: ui_corner
         position: [15, 205]
         size: [340, 352]
         color: [50, 50, 50, 200]

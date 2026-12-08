@@ -16,6 +16,7 @@ import pytest
 
 import app.game
 import app.settings_tabs
+from app import ui_steps
 from app.frame_rate import FrameRateOptions
 from app.game import Game
 from app.settings_tabs import SETTINGS_TABS, SettingsTabs
@@ -46,8 +47,18 @@ def resize(game, size):
     game.on_canvas_resized(size)
 
 
-def scale_of(size):
-    return size[0] / 1920
+def scale_of(game):
+    """The UI scale the panels were built at (the fit to the canvas times the
+    Settings step; `test_ui_scale.py` checks that number itself)."""
+    return game.ui_scale
+
+
+def every_step(game):
+    """Re-scales the game to each UI scale step in turn (one Game, rebuilt in
+    place, the open Settings tab kept) and yields the step."""
+    for step in ui_steps.STEPS:
+        game._set_ui_scale(step)
+        yield step
 
 
 def open_tab(game, tab, origin="main_menu"):
@@ -108,15 +119,17 @@ def click(game, pos):
 def test_every_name_ends_before_its_control_starts(game, language, size):
     resize(game, size)
     game.set_language(language)
-    p = panel(game)
-    gap = 24 * scale_of(size)
-    for tab in TABS:
-        open_tab(game, tab)
-        for name in visible_rows(tab):
-            label, control = p[f"{name}_label_text"].rect, control_rect(p, name)
-            assert label.right + gap <= control.left, (name, tab, language, size)
-            row = p[f"{name}_row"].rect
-            assert row.contains(label) and row.contains(control), name
+    for step in every_step(game):
+        p = panel(game)
+        gap = 24 * scale_of(game)
+        for tab in TABS:
+            open_tab(game, tab)
+            for name in visible_rows(tab):
+                label, control = p[f"{name}_label_text"].rect, control_rect(p, name)
+                where = (name, tab, language, size, step)
+                assert label.right + gap <= control.left, where
+                row = p[f"{name}_row"].rect
+                assert row.contains(label) and row.contains(control), where
 
 
 def possible_values(game, name):
@@ -134,6 +147,8 @@ def possible_values(game, name):
         ]
     if name == "language":
         return list(localization.languages().values())
+    if name == "ui_scale":
+        return [f"{step}%" for step in ui_steps.STEPS]
     if name == "frame_rate":
         texts = []
         for refresh in (None, 30, 60, 75, 144, 240, 360):
@@ -153,23 +168,26 @@ def possible_values(game, name):
 def test_every_possible_value_fits_between_its_arrows(game, language, size):
     resize(game, size)
     game.set_language(language)
-    p = panel(game)
     checked = set()
     expected = set()
-    for tab in TABS:
-        open_tab(game, tab)
-        for name in visible_rows(tab):
-            if f"{name}_slider" in p:
-                continue
-            expected.add(name)
-            back, nxt = p[f"{name}_back_button"].rect, p[f"{name}_next_button"].rect
-            value = p[f"{name}_value_text"]
-            for text in possible_values(game, name):
-                value.set_text(text)
-                assert back.right < value.rect.left, (name, text, language, size)
-                assert value.rect.right < nxt.left, (name, text, language, size)
-                assert abs(value.rect.centery - back.centery) <= 2, (name, text)
-                checked.add(name)
+    for step in every_step(game):
+        p = panel(game)
+        for tab in TABS:
+            open_tab(game, tab)
+            for name in visible_rows(tab):
+                if f"{name}_slider" in p:
+                    continue
+                expected.add(name)
+                back = p[f"{name}_back_button"].rect
+                nxt = p[f"{name}_next_button"].rect
+                value = p[f"{name}_value_text"]
+                for text in possible_values(game, name):
+                    value.set_text(text)
+                    where = (name, text, language, size, step)
+                    assert back.right < value.rect.left, where
+                    assert value.rect.right < nxt.left, where
+                    assert abs(value.rect.centery - back.centery) <= 2, where
+                    checked.add(name)
     assert checked == expected and len(expected) >= 8
 
 
@@ -195,37 +213,39 @@ def test_everything_is_inside_the_panel_which_touches_nothing_else(
 ):
     resize(game, size)
     game.set_language(language)
-    p = panel(game)
-    backdrop = p["settings_backdrop"].rect
-    title = p["settings_title_text"].rect
-    back, reset = p["back"].rect, p["reset"].rect
-    assert abs(title.centerx - size[0] / 2) <= 1
-    assert title.bottom < backdrop.top < back.top
-    assert backdrop.bottom < back.top and backdrop.bottom < reset.top
-    assert back.top == reset.top
-    for tab in TABS:
-        open_tab(game, tab, origin)
-        inside = [p[t].rect for t in (f"tab_{k}_button" for k in TABS)]
-        for name in visible_rows(tab):
-            inside += [obj.rect for obj in descendants(p[f"{name}_row"])]
-            inside.append(p[f"{name}_row"].rect)
-        assert len(inside) > 6
-        for rect in inside:
-            assert backdrop.contains(rect), (rect, tab, language, size)
-        assert not backdrop.colliderect(title)
-        assert not backdrop.colliderect(back) and not backdrop.colliderect(reset)
-        assert not backdrop.colliderect(p["music_toggle_button"].rect)
+    for step in every_step(game):
+        p = panel(game)
+        backdrop = p["settings_backdrop"].rect
+        title = p["settings_title_text"].rect
+        back, reset = p["back"].rect, p["reset"].rect
+        assert abs(title.centerx - size[0] / 2) <= 1
+        assert title.bottom < backdrop.top < back.top
+        assert backdrop.bottom < back.top and backdrop.bottom < reset.top
+        assert back.top == reset.top
+        for tab in TABS:
+            open_tab(game, tab, origin)
+            inside = [p[t].rect for t in (f"tab_{k}_button" for k in TABS)]
+            for name in visible_rows(tab):
+                inside += [obj.rect for obj in descendants(p[f"{name}_row"])]
+                inside.append(p[f"{name}_row"].rect)
+            assert len(inside) > 6
+            for rect in inside:
+                assert backdrop.contains(rect), (rect, tab, language, size, step)
+            assert not backdrop.colliderect(title)
+            assert not backdrop.colliderect(back) and not backdrop.colliderect(reset)
+            assert not backdrop.colliderect(p["music_toggle_button"].rect)
 
 
 @pytest.mark.parametrize("size", SIZES)
 def test_the_panel_has_the_designed_size_and_place(game, size):
     resize(game, size)
-    rect = panel(game)["settings_backdrop"].rect
-    s = scale_of(size)
-    cx, cy = size[0] / 2, size[1] / 2
-    assert rect.centerx == pytest.approx(cx + (PANEL.centerx - 960) * s, abs=2)
-    assert rect.centery == pytest.approx(cy + (PANEL.centery - 540) * s, abs=2)
-    assert rect.size == (round(PANEL.w * s), round(PANEL.h * s))
+    for step in every_step(game):
+        rect = panel(game)["settings_backdrop"].rect
+        s = scale_of(game)
+        cx, cy = size[0] / 2, size[1] / 2
+        assert rect.centerx == pytest.approx(cx + (PANEL.centerx - 960) * s, abs=2)
+        assert rect.centery == pytest.approx(cy + (PANEL.centery - 540) * s, abs=2)
+        assert rect.size == (round(PANEL.w * s), round(PANEL.h * s)), step
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -265,18 +285,19 @@ def test_the_panel_strip_and_control_column_are_the_same_on_every_tab(game, size
 @pytest.mark.parametrize("size", SIZES)
 def test_the_rows_are_evenly_spaced_with_no_gap_even_on_the_web(game, size):
     resize(game, size)
-    p = panel(game)
-    for tab in TABS:
-        open_tab(game, tab)
-        rows = [p[f"{name}_row"].rect for name in visible_rows(tab)]
-        group = p[f"{tab}_tab"].rect
-        assert rows[0].top == group.top, tab  # the first visible row is on top
-        steps = {b.top - a.top for a, b in zip(rows, rows[1:])}
-        assert max(steps) - min(steps) <= 1, (tab, steps)
-        assert min(steps) >= round(80 * scale_of(size)) - 1
-        assert all(a.bottom <= b.top + 1 for a, b in zip(rows, rows[1:]))
-        backdrop = p["settings_backdrop"]
-        assert [tuple(r) for r in backdrop.rows] == [tuple(r) for r in rows]
+    for step in every_step(game):
+        p = panel(game)
+        for tab in TABS:
+            open_tab(game, tab)
+            rows = [p[f"{name}_row"].rect for name in visible_rows(tab)]
+            group = p[f"{tab}_tab"].rect
+            assert rows[0].top == group.top, tab  # the first visible row is on top
+            steps = {b.top - a.top for a, b in zip(rows, rows[1:])}
+            assert max(steps) - min(steps) <= 1, (tab, steps, step)
+            assert min(steps) >= round(80 * scale_of(game)) - 1
+            assert all(a.bottom <= b.top + 1 for a, b in zip(rows, rows[1:]))
+            backdrop = p["settings_backdrop"]
+            assert [tuple(r) for r in backdrop.rows] == [tuple(r) for r in rows]
 
 
 def test_the_web_closes_up_the_rows_it_hides(game):
@@ -346,19 +367,20 @@ def bottom_slot_rects(game, size):
 def test_back_and_reset_line_up_with_the_panel(game, size):
     resize(game, size)
     open_tab(game, "display")
-    p = panel(game)
-    k = scale_of(size)
-    backdrop, strip = p["settings_backdrop"].rect, p["tab_display_button"].rect
-    back, reset = p["back"].rect, p["reset"].rect
-    # Back's left edge is the panel's and it is as wide as the tab strip; Reset's
-    # right edge is the panel's; both are the same height at the same top.
-    assert back.left == backdrop.left
-    assert abs(back.width - strip.width) <= 1
-    assert reset.right == backdrop.right
-    assert back.height == reset.height and back.top == reset.top
-    assert (back.width, back.height) == (round(300 * k), round(72 * k))
-    assert (reset.width, reset.height) == (round(340 * k), round(72 * k))
-    assert abs(back.top - backdrop.bottom - 24 * k) <= 1
+    for step in every_step(game):
+        p = panel(game)
+        k = scale_of(game)
+        backdrop, strip = p["settings_backdrop"].rect, p["tab_display_button"].rect
+        back, reset = p["back"].rect, p["reset"].rect
+        # Back's left edge is the panel's and it is as wide as the tab strip; Reset's
+        # right edge is the panel's; both are the same height at the same top.
+        assert back.left == backdrop.left
+        assert abs(back.width - strip.width) <= 1
+        assert reset.right == backdrop.right
+        assert back.height == reset.height and back.top == reset.top
+        assert (back.width, back.height) == (round(300 * k), round(72 * k)), step
+        assert (reset.width, reset.height) == (round(340 * k), round(72 * k)), step
+        assert abs(back.top - backdrop.bottom - 24 * k) <= 2  # three roundings
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -367,12 +389,13 @@ def test_the_back_and_reset_texts_have_the_same_size_and_fit(game, language, siz
     resize(game, size)
     game.set_language(language)
     open_tab(game, "display")
-    p = panel(game)
-    back_text, reset_text = p["back_text"], p["reset_text"]
-    assert back_text.font.get_height() == reset_text.font.get_height()
-    for button, text in ((p["back"], back_text), (p["reset"], reset_text)):
-        assert button.rect.contains(text.rect), (language, size, text.text)
-        assert text.rect.width <= button.rect.width - 2 * round(24 * scale_of(size))
+    for step in every_step(game):
+        p = panel(game)
+        back_text, reset_text = p["back_text"], p["reset_text"]
+        assert back_text.font.get_height() == reset_text.font.get_height()
+        for button, text in ((p["back"], back_text), (p["reset"], reset_text)):
+            assert button.rect.contains(text.rect), (language, size, text.text, step)
+            assert text.rect.width <= button.rect.width - 2 * round(24 * scale_of(game))
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -381,20 +404,21 @@ def test_back_and_reset_overlap_nothing(game, language, size):
     resize(game, size)
     game.set_language(language)
     open_tab(game, "display")
-    p = panel(game)
-    back, reset = p["back"].rect, p["reset"].rect
-    others = [p[name].rect for name in ("settings_backdrop", "settings_title_text")]
-    others.append(p["music_toggle_button"].rect)
-    others.append(game.version_label.rect(pygame.Surface(size)))
-    others += bottom_slot_rects(game, size)
-    counter = game.fps_counter
     game.toggles["show_fps"] = True
-    counter.update(1000, 144)
-    others.append(counter.rect(*game._fps_counter_anchor(game.window)))
-    for rect in (back, reset):
-        for other in others:
-            assert not rect.colliderect(other), (rect, other)
-    assert not back.colliderect(reset)
+    for step in every_step(game):
+        p = panel(game)
+        back, reset = p["back"].rect, p["reset"].rect
+        others = [p[name].rect for name in ("settings_backdrop", "settings_title_text")]
+        others.append(p["music_toggle_button"].rect)
+        others.append(game.version_label.rect(pygame.Surface(size)))
+        others += bottom_slot_rects(game, size)
+        counter = game.fps_counter
+        counter.update(1000, 144)
+        others.append(counter.rect(*game._fps_counter_anchor(game.window)))
+        for rect in (back, reset):
+            for other in others:
+                assert not rect.colliderect(other), (rect, other, step)
+        assert not back.colliderect(reset)
 
 
 def test_back_and_reset_work_where_they_are_drawn(game, monkeypatch):
@@ -566,22 +590,24 @@ def test_four_tabs_fit_in_the_strip(game, monkeypatch, size):
     resize(game, size)
     shown = tuple(dataclasses.replace(t, shown=True) for t in SETTINGS_TABS)
     monkeypatch.setattr(app.settings_tabs, "SETTINGS_TABS", shown)
-    p = panel(game)
-    tabs = SettingsTabs(p, "controls")
-    keys = [t.key for t in shown]
-    rects = [p[f"tab_{k}_button"].rect for k in keys]
-    backdrop = p["settings_backdrop"].rect
-    strip_width = round(300 * scale_of(size))
-    for rect in rects:
-        assert backdrop.contains(rect)
-        assert rect.left == backdrop.left and abs(rect.width - strip_width) <= 1
-        assert p[f"tab_{keys[rects.index(rect)]}_button_text"].rect.right < rect.right
-    for upper, lower in zip(rects, rects[1:]):
-        assert upper.bottom <= lower.top  # one below the other, apart
-    assert rects[-1].bottom < backdrop.bottom - 60 * scale_of(size)
-    assert p["tab_controls_button"].active
-    looks = [look for _, look in tabs.backdrop.tabs]
-    assert looks[-1] == OPEN and OPEN not in looks[:-1]
+    for step in every_step(game):
+        p = panel(game)
+        tabs = SettingsTabs(p, "controls")
+        keys = [t.key for t in shown]
+        rects = [p[f"tab_{k}_button"].rect for k in keys]
+        backdrop = p["settings_backdrop"].rect
+        strip_width = round(300 * scale_of(game))
+        for rect in rects:
+            assert backdrop.contains(rect), step
+            assert rect.left == backdrop.left and abs(rect.width - strip_width) <= 1
+            name = f"tab_{keys[rects.index(rect)]}_button_text"
+            assert p[name].rect.right < rect.right
+        for upper, lower in zip(rects, rects[1:]):
+            assert upper.bottom <= lower.top  # one below the other, apart
+        assert rects[-1].bottom < backdrop.bottom - 60 * scale_of(game)
+        assert p["tab_controls_button"].active
+        looks = [look for _, look in tabs.backdrop.tabs]
+        assert looks[-1] == OPEN and OPEN not in looks[:-1]
 
 
 def test_the_controls_tab_stays_hidden_until_it_is_shown(game):

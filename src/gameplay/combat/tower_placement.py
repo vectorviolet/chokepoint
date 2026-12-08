@@ -22,8 +22,12 @@ _TOWER_HOTKEYS = {
     pygame.K_KP4: 4,
 }
 
+# The 1-4 number badges on the buy bar, at the authored layout's size (ui_scale 1);
+# they are HUD, so they follow the UI scale (`TowerPlacementController.set_ui_scale`).
 SHORTCUT_RADIUS = 18
 SHORTCUT_OFFSET = (-8, -8)
+SHORTCUT_BORDER = 2
+SHORTCUT_FONT_SIZE = 20
 SHORTCUT_BG_COLOR = (30, 30, 30)
 SHORTCUT_BORDER_COLOR = (255, 255, 255)
 SHORTCUT_TEXT_COLOR = (255, 255, 255)
@@ -50,6 +54,11 @@ def tile_rect(row: int, col: int) -> pygame.Rect:
 BLOCKED_TINT = (255, 70, 70)
 
 
+def shortcut_overhang(ui_scale: float) -> int:
+    """How far the badges stick out above the buy buttons at `ui_scale`."""
+    return round(-SHORTCUT_OFFSET[1] * ui_scale)
+
+
 def _tinted(image: pygame.Surface, tint: tuple[int, int, int]) -> pygame.Surface:
     """A copy of `image` with its colors multiplied by `tint` (alpha kept)."""
     tinted = image.copy()
@@ -74,6 +83,7 @@ class TowerPlacementController:
         enemies: list | None = None,
         on_tower_sold=None,
         on_denied=None,
+        ui_scale: float = 1.0,
     ) -> None:
         """feedback: told when a tower is placed or sold (a sound and an
         effect on its tile; see ui.place_sell_feedback), or None.
@@ -85,7 +95,8 @@ class TowerPlacementController:
         picked (its buy button or number key); the pick itself is refused.
         keep_placing: the "keep placing" toggle -- while on, placement mode
         stays on after a placement as long as another tower of the same type
-        is affordable."""
+        is affordable.
+        ui_scale: the size of the HUD's 1-4 badges (see `set_ui_scale`)."""
         self._towers = towers
         self._tower_config = tower_config
         self._assets = assets
@@ -119,11 +130,24 @@ class TowerPlacementController:
         self._blocked_tower_images = [
             _tinted(image, BLOCKED_TINT) for image in self._tower_images
         ]
-        shortcut_font = pygame.font.Font(assets.font_path("anton"), 20)
-        # The digits 1-4 never change: rendered once, not every frame.
+        self.set_ui_scale(ui_scale)
+
+    def set_ui_scale(self, ui_scale: float) -> None:
+        """Sizes the 1-4 badges on the buy bar for `ui_scale` (the HUD's scale,
+        `Game.ui_scale`). The digits are rendered here, not every frame."""
+        assert ui_scale > 0, ui_scale
+        self._shortcut_radius = max(1, round(SHORTCUT_RADIUS * ui_scale))
+        self._shortcut_border = max(1, round(SHORTCUT_BORDER * ui_scale))
+        self._shortcut_offset = (
+            round(SHORTCUT_OFFSET[0] * ui_scale),
+            -shortcut_overhang(ui_scale),
+        )
+        font = pygame.font.Font(
+            self._assets.font_path("anton"),
+            max(1, round(SHORTCUT_FONT_SIZE * ui_scale)),
+        )
         self._shortcut_labels = [
-            shortcut_font.render(str(i + 1), True, SHORTCUT_TEXT_COLOR)
-            for i in range(4)
+            font.render(str(i + 1), True, SHORTCUT_TEXT_COLOR) for i in range(4)
         ]
 
     def update_cursor(self, mouse_pos: tuple) -> None:
@@ -399,11 +423,12 @@ class TowerPlacementController:
         for i in range(4):
             btn = self._panel_manager["game"][f"buy_tower_{i + 1}"]
             left, top = btn.rect.topleft
-            cx = int(left + SHORTCUT_OFFSET[0] + SHORTCUT_RADIUS)
-            cy = int(top + SHORTCUT_OFFSET[1] + SHORTCUT_RADIUS)
-            pygame.draw.circle(surface, SHORTCUT_BG_COLOR, (cx, cy), SHORTCUT_RADIUS)
+            radius = self._shortcut_radius
+            cx = int(left + self._shortcut_offset[0] + radius)
+            cy = int(top + self._shortcut_offset[1] + radius)
+            pygame.draw.circle(surface, SHORTCUT_BG_COLOR, (cx, cy), radius)
             pygame.draw.circle(
-                surface, SHORTCUT_BORDER_COLOR, (cx, cy), SHORTCUT_RADIUS, 2
+                surface, SHORTCUT_BORDER_COLOR, (cx, cy), radius, self._shortcut_border
             )
             label = self._shortcut_labels[i]
             surface.blit(label, label.get_rect(center=(cx, cy)))

@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from pygamine import PanelManager
 
 from domain.game_state import GameState
-from gameplay.combat.tower_placement import SHORTCUT_OFFSET
+from gameplay.combat.tower_placement import shortcut_overhang
 from ui.tower_info import TOWER_INFO_OBJECTS
 
 SLIDE_MS = 200
@@ -14,12 +14,13 @@ BUY_BUTTONS = tuple(f"buy_tower_{i + 1}" for i in range(4))
 # tower bar too when the "Hide tower panel while placing" setting is on.
 PLACEMENT_HIDDEN = ("level", "lives", "tower_info", "controls")
 
-# name: (objects, the edge it slides out over as (dx, dy), extra margin in px)
+# name: (objects, the edge it slides out over as (dx, dy)); a group's extra
+# margin (px past the edge) is in `_margin()`.
 GROUPS = {
-    "level": (("level_text",), (-1, 0), 0),
-    "lives": (("live_text", "live_image"), (-1, 0), 0),
-    "money": (("coin_text", "coin_image"), (-1, 0), 0),
-    "tower_info": (TOWER_INFO_OBJECTS, (-1, 0), 0),
+    "level": (("level_text",), (-1, 0)),
+    "lives": (("live_text", "live_image"), (-1, 0)),
+    "money": (("coin_text", "coin_image"), (-1, 0)),
+    "tower_info": (TOWER_INFO_OBJECTS, (-1, 0)),
     "controls": (
         (
             "control_panel_bg",
@@ -37,14 +38,18 @@ GROUPS = {
             "upgrade_plane_button_icon",
         ),
         (1, 0),
-        0,
     ),
     "tower_bar": (
         ("tower_panel_bg", *BUY_BUTTONS, *(f"fee_text_{i + 1}" for i in range(4))),
         (0, 1),
-        -SHORTCUT_OFFSET[1],  # the 1-4 badges stick out above the buttons
     ),
 }
+
+
+def _margin(name: str, ui_scale: float) -> int:
+    """Extra px a group slides past its edge: the tower bar's 1-4 badges stick
+    out above the buttons."""
+    return shortcut_overhang(ui_scale) if name == "tower_bar" else 0
 
 
 def _ease_out(t: float) -> float:
@@ -54,9 +59,9 @@ def _ease_out(t: float) -> float:
 class _Group:
     """One part of the HUD, sliding off its nearest screen edge and back."""
 
-    def __init__(self, direction: tuple[int, int], margin: int) -> None:
+    def __init__(self, direction: tuple[int, int]) -> None:
         self.direction = direction
-        self.margin = margin
+        self.margin = 0  # set by HudSlide.rebind()
         self.shown = True
         self.hidden = 0.0  # 0 = resting in place, 1 = fully off-screen
         self._from = self._to = 0.0
@@ -138,23 +143,28 @@ class HudSlide:
         panel_manager: PanelManager,
         canvas: tuple[int, int],
         game_state: GameState,
+        ui_scale: float = 1.0,
     ) -> None:
         self.shown = True
         self.groups = {
-            name: _Group(direction, margin)
-            for name, (_, direction, margin) in GROUPS.items()
+            name: _Group(direction) for name, (_, direction) in GROUPS.items()
         }
         self._peek_ms = {"lives": 0.0, "money": 0.0}
         self._placement_hidden: frozenset[str] = frozenset()
-        self.rebind(panel_manager, canvas)
+        self.rebind(panel_manager, canvas, ui_scale)
         game_state.add_money_listener(lambda _: self.peek("money"))
         game_state.add_lives_listener(lambda _: self.peek("lives"))
 
-    def rebind(self, panel_manager: PanelManager, canvas: tuple[int, int]) -> None:
-        """Pick up the objects of a freshly (re)built game panel."""
+    def rebind(
+        self, panel_manager: PanelManager, canvas: tuple[int, int], ui_scale: float
+    ) -> None:
+        """Pick up the objects of a freshly (re)built game panel, built at
+        `ui_scale` (the badges' size sets how far the tower bar slides)."""
         panel = panel_manager["game"]
-        for name, (names, _, _) in GROUPS.items():
-            self.groups[name].bind([panel[n] for n in names], canvas)
+        for name, (names, _) in GROUPS.items():
+            group = self.groups[name]
+            group.margin = _margin(name, ui_scale)
+            group.bind([panel[n] for n in names], canvas)
 
     @property
     def is_sliding(self) -> bool:
