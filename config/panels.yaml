@@ -1,4 +1,4 @@
-# Labels the game always sets from code (the ON/OFF and window mode values, the pause
+# Labels the game always sets from code (the window mode value, the pause
 # menu's music button, the tower info labels, the language value)
 # carry plain placeholder text here, not a text_key: Game and ui/*.py fill them from
 # config/lang on every change. Everything else uses text_key (pygamine keeps those in
@@ -63,6 +63,24 @@ object_templates:
     extends: settings_arrow
     anchor: right
     position: [-24, 0]
+  # A checkbox row (an ON/OFF setting): the box where a `< value >` row has its `>`, and
+  # a click area over the whole row (a click anywhere on it switches the setting). The
+  # box is the keyboard stop; `checked` is its state (Game._refresh_toggle_boxes).
+  settings_check_button:
+    size: [56, 56]
+    asset: check_off
+    hover: check_off_hover
+    anchor: right
+    position: [-24, 0]
+    states:
+      checked:
+        asset: check_on
+        hover: check_on_hover
+  settings_row_button:
+    type: settings_tab  # a hoverable click target with no picture
+    size: [1210, 80]
+    anchor: left
+    position: [0, 0]
   settings_back_text:
     extends: button_text
     font_size: 36
@@ -207,16 +225,8 @@ panels:
       ui_corner:
         position: [0, 0]
         size: WINDOW
-      play_menu_title_text:
-        type: text
-        font: anton
-        font_size: 70
-        color: [168, 224, 99]
-        position: [CENTER, 320]
-        text_key: "menu.play"
-
       play_menu_buttons:
-        layout: { direction: vertical, start: [CENTER, 460], spacing: 120 }
+        layout: { direction: vertical, start: [CENTER, 300], spacing: 120 }
         objects:
           continue_game: { extends: btn-lg }
           new_game:      { extends: btn-lg }
@@ -299,7 +309,6 @@ panels:
         speed: 90            # px/s
         targets:
           - credits_lockup
-          - credits_title
           - credits_dev_title
           - credits_dev
           - credits_art_title
@@ -332,115 +341,108 @@ panels:
         position: [CENTER, 0]
         size: [880, 120]
         asset: vv_lockup
-      credits_title:
-        type: text
-        font: anton
-        font_size: 70
-        position: [CENTER, 120]
-        text_key: "credits.title"
-        color: white
       credits_dev_title:
         extends: credits_heading
-        position: [CENTER, 250]
+        position: [CENTER, 135]
         text_key: "credits.developer"
       credits_dev:
         extends: credits_entry
-        position: [CENTER, 292]
+        position: [CENTER, 177]
         text: "Umutcan Ekinci"
       credits_art_title:
         extends: credits_heading
-        position: [CENTER, 372]
+        position: [CENTER, 257]
         text_key: "credits.art"
       credits_art:
         extends: credits_entry
-        position: [CENTER, 414]
+        position: [CENTER, 299]
         text: "Kenney - Tower Defense (Top-Down)"
       credits_ui_title:
         extends: credits_heading
-        position: [CENTER, 494]
+        position: [CENTER, 379]
         text_key: "credits.ui"
       credits_ui:
         extends: credits_entry
-        position: [CENTER, 536]
+        position: [CENTER, 421]
         text: "Kenney - UI Pack"
       credits_ui_2:
         extends: credits_entry
-        position: [CENTER, 582]
+        position: [CENTER, 467]
         text: "La Red Games - Gems / Coins Free"
       credits_sound_title:
         extends: credits_heading
-        position: [CENTER, 662]
+        position: [CENTER, 547]
         text_key: "credits.sound"
       credits_sound:
         extends: credits_entry
-        position: [CENTER, 704]
+        position: [CENTER, 589]
         text: "Kenney - Impact Sounds"
       credits_vfx_title:
         extends: credits_heading
-        position: [CENTER, 784]
+        position: [CENTER, 669]
         text_key: "credits.vfx"
       credits_vfx:
         extends: credits_entry
-        position: [CENTER, 826]
+        position: [CENTER, 711]
         text: "Kenney - Smoke Particles"
       credits_music_title:
         extends: credits_heading
-        position: [CENTER, 906]
+        position: [CENTER, 791]
         text_key: "credits.music"
       credits_music:
         extends: credits_entry
-        position: [CENTER, 948]
+        position: [CENTER, 833]
         text: "Sakura Girl - Clown"
       credits_music_2:
         extends: credits_entry
-        position: [CENTER, 994]
+        position: [CENTER, 879]
         text: "hypeddit.com/sakuragirl/clown"
       credits_music_3:
         extends: credits_entry
-        position: [CENTER, 1040]
+        position: [CENTER, 925]
         text_key: "credits.license_cc_by"
       credits_fonts_title:
         extends: credits_heading
-        position: [CENTER, 1120]
+        position: [CENTER, 1005]
         text_key: "credits.fonts"
       credits_fonts:
         extends: credits_entry
-        position: [CENTER, 1162]
+        position: [CENTER, 1047]
         text: "Anton - Vernon Adams"
       credits_fonts_2:
         extends: credits_entry
-        position: [CENTER, 1208]
+        position: [CENTER, 1093]
         text: "Fira Sans - Mozilla, Telefonica"
       credits_built_title:
         extends: credits_heading
-        position: [CENTER, 1288]
+        position: [CENTER, 1173]
         text_key: "credits.built_with"
       credits_built:
         extends: credits_entry
-        position: [CENTER, 1330]
+        position: [CENTER, 1215]
         text: "pygame-ce"
       credits_built_2:
         extends: credits_entry
-        position: [CENTER, 1376]
+        position: [CENTER, 1261]
         text: "pygamine"
       # Profile links, closing the scroll a little apart from the sections:
       # platform icon + username, the pair centered as a row
       # (icons right-aligned at x=859, names start at x=873).
       credits_github_icon:
-        position: [817, 1498]
+        position: [817, 1383]
         size: [42, 41]
         asset: github_icon
       credits_github_name:
         extends: credits_entry
-        position: [873, 1496]
+        position: [873, 1381]
         text: "umutcanekinci"
       credits_itch_icon:
-        position: [813, 1552]
+        position: [813, 1437]
         size: [46, 41]
         asset: itch_icon
       credits_itch_name:
         extends: credits_entry
-        position: [873, 1550]
+        position: [873, 1435]
         text: "umutcanekinci"
 
       back:  # the size and text of Settings' Back
@@ -511,12 +513,14 @@ panels:
       window_size_next_button: { extends: settings_next_button, parent: window_size_row }
       window_size_next_button_text: { extends: settings_next_text, parent: window_size_next_button }
       window_mode_row: { extends: settings_row, parent: display_tab, position: [0, 80] }
+      window_mode_row_button: { extends: settings_row_button, parent: window_mode_row }  # the browser's Fullscreen checkbox (Game._apply_web_display_rows); hidden on the desktop
       window_mode_label_text: { extends: settings_row_label, parent: window_mode_row, text_key: "settings.window_mode" }
       window_mode_back_button: { extends: settings_back_button, parent: window_mode_row }
       window_mode_back_button_text: { extends: settings_back_text, parent: window_mode_back_button }
       window_mode_value_text: { extends: settings_value_text, parent: window_mode_row, text: "FULLSCREEN" }
       window_mode_next_button: { extends: settings_next_button, parent: window_mode_row }
       window_mode_next_button_text: { extends: settings_next_text, parent: window_mode_next_button }
+      window_mode_check_button: { extends: settings_check_button, parent: window_mode_row }
       ui_scale_row: { extends: settings_row, parent: display_tab, position: [0, 160] }
       ui_scale_label_text: { extends: settings_row_label, parent: ui_scale_row, text_key: "settings.ui_scale" }
       ui_scale_back_button: { extends: settings_back_button, parent: ui_scale_row }
@@ -532,55 +536,34 @@ panels:
       frame_rate_next_button: { extends: settings_next_button, parent: frame_rate_row }
       frame_rate_next_button_text: { extends: settings_next_text, parent: frame_rate_next_button }
       show_fps_row: { extends: settings_row, parent: display_tab, position: [0, 320] }
+      show_fps_row_button: { extends: settings_row_button, parent: show_fps_row }
       show_fps_label_text: { extends: settings_row_label, parent: show_fps_row, text_key: "settings.show_fps" }
-      show_fps_back_button: { extends: settings_back_button, parent: show_fps_row }
-      show_fps_back_button_text: { extends: settings_back_text, parent: show_fps_back_button }
-      show_fps_value_text: { extends: settings_value_text, parent: show_fps_row, text: "OFF" }
-      show_fps_next_button: { extends: settings_next_button, parent: show_fps_row }
-      show_fps_next_button_text: { extends: settings_next_text, parent: show_fps_next_button }
+      show_fps_check_button: { extends: settings_check_button, parent: show_fps_row }
       reduce_flashing_row: { extends: settings_row, parent: display_tab, position: [0, 400] }
+      reduce_flashing_row_button: { extends: settings_row_button, parent: reduce_flashing_row }
       reduce_flashing_label_text: { extends: settings_row_label, parent: reduce_flashing_row, text_key: "settings.reduce_flashing" }
-      reduce_flashing_back_button: { extends: settings_back_button, parent: reduce_flashing_row }
-      reduce_flashing_back_button_text: { extends: settings_back_text, parent: reduce_flashing_back_button }
-      reduce_flashing_value_text: { extends: settings_value_text, parent: reduce_flashing_row, text: "OFF" }
-      reduce_flashing_next_button: { extends: settings_next_button, parent: reduce_flashing_row }
-      reduce_flashing_next_button_text: { extends: settings_next_text, parent: reduce_flashing_next_button }
+      reduce_flashing_check_button: { extends: settings_check_button, parent: reduce_flashing_row }
       version_label_row: { extends: settings_row, parent: display_tab, position: [0, 480] }
+      version_label_row_button: { extends: settings_row_button, parent: version_label_row }
       version_label_label_text: { extends: settings_row_label, parent: version_label_row, text_key: "settings.version_label" }
-      version_label_back_button: { extends: settings_back_button, parent: version_label_row }
-      version_label_back_button_text: { extends: settings_back_text, parent: version_label_back_button }
-      version_label_value_text: { extends: settings_value_text, parent: version_label_row, text: "ON" }
-      version_label_next_button: { extends: settings_next_button, parent: version_label_row }
-      version_label_next_button_text: { extends: settings_next_text, parent: version_label_next_button }
+      version_label_check_button: { extends: settings_check_button, parent: version_label_row }
 
       skip_intro_row: { extends: settings_row, parent: game_tab, position: [0, 0] }
+      skip_intro_row_button: { extends: settings_row_button, parent: skip_intro_row }
       skip_intro_label_text: { extends: settings_row_label, parent: skip_intro_row, text_key: "settings.skip_intro" }
-      skip_intro_back_button: { extends: settings_back_button, parent: skip_intro_row }
-      skip_intro_back_button_text: { extends: settings_back_text, parent: skip_intro_back_button }
-      skip_intro_value_text: { extends: settings_value_text, parent: skip_intro_row, text: "OFF" }
-      skip_intro_next_button: { extends: settings_next_button, parent: skip_intro_row }
-      skip_intro_next_button_text: { extends: settings_next_text, parent: skip_intro_next_button }
+      skip_intro_check_button: { extends: settings_check_button, parent: skip_intro_row }
       pause_on_focus_loss_row: { extends: settings_row, parent: game_tab, position: [0, 80] }
+      pause_on_focus_loss_row_button: { extends: settings_row_button, parent: pause_on_focus_loss_row }
       pause_on_focus_loss_label_text: { extends: settings_row_label, parent: pause_on_focus_loss_row, text_key: "settings.pause_on_focus_loss" }
-      pause_on_focus_loss_back_button: { extends: settings_back_button, parent: pause_on_focus_loss_row }
-      pause_on_focus_loss_back_button_text: { extends: settings_back_text, parent: pause_on_focus_loss_back_button }
-      pause_on_focus_loss_value_text: { extends: settings_value_text, parent: pause_on_focus_loss_row, text: "ON" }
-      pause_on_focus_loss_next_button: { extends: settings_next_button, parent: pause_on_focus_loss_row }
-      pause_on_focus_loss_next_button_text: { extends: settings_next_text, parent: pause_on_focus_loss_next_button }
+      pause_on_focus_loss_check_button: { extends: settings_check_button, parent: pause_on_focus_loss_row }
       show_tower_ranges_while_placing_row: { extends: settings_row, parent: game_tab, position: [0, 160] }
+      show_tower_ranges_while_placing_row_button: { extends: settings_row_button, parent: show_tower_ranges_while_placing_row }
       show_tower_ranges_while_placing_label_text: { extends: settings_row_label, parent: show_tower_ranges_while_placing_row, text_key: "settings.show_tower_ranges_while_placing" }
-      show_tower_ranges_while_placing_back_button: { extends: settings_back_button, parent: show_tower_ranges_while_placing_row }
-      show_tower_ranges_while_placing_back_button_text: { extends: settings_back_text, parent: show_tower_ranges_while_placing_back_button }
-      show_tower_ranges_while_placing_value_text: { extends: settings_value_text, parent: show_tower_ranges_while_placing_row, text: "OFF" }
-      show_tower_ranges_while_placing_next_button: { extends: settings_next_button, parent: show_tower_ranges_while_placing_row }
-      show_tower_ranges_while_placing_next_button_text: { extends: settings_next_text, parent: show_tower_ranges_while_placing_next_button }
+      show_tower_ranges_while_placing_check_button: { extends: settings_check_button, parent: show_tower_ranges_while_placing_row }
       hide_tower_panel_while_placing_row: { extends: settings_row, parent: game_tab, position: [0, 240] }
+      hide_tower_panel_while_placing_row_button: { extends: settings_row_button, parent: hide_tower_panel_while_placing_row }
       hide_tower_panel_while_placing_label_text: { extends: settings_row_label, parent: hide_tower_panel_while_placing_row, text_key: "settings.hide_tower_panel_while_placing" }
-      hide_tower_panel_while_placing_back_button: { extends: settings_back_button, parent: hide_tower_panel_while_placing_row }
-      hide_tower_panel_while_placing_back_button_text: { extends: settings_back_text, parent: hide_tower_panel_while_placing_back_button }
-      hide_tower_panel_while_placing_value_text: { extends: settings_value_text, parent: hide_tower_panel_while_placing_row, text: "OFF" }
-      hide_tower_panel_while_placing_next_button: { extends: settings_next_button, parent: hide_tower_panel_while_placing_row }
-      hide_tower_panel_while_placing_next_button_text: { extends: settings_next_text, parent: hide_tower_panel_while_placing_next_button }
+      hide_tower_panel_while_placing_check_button: { extends: settings_check_button, parent: hide_tower_panel_while_placing_row }
       language_row: { extends: settings_row, parent: game_tab, position: [0, 320] }
       language_label_text: { extends: settings_row_label, parent: language_row, text_key: "settings.language" }
       language_back_button: { extends: settings_back_button, parent: language_row }

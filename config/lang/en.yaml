@@ -21,7 +21,6 @@ menu:
   continue: "CONTINUE"
 
 credits:
-  title: "CREDITS"
   developer: "Developer"
   art: "Art"
   ui: "UI"
@@ -59,8 +58,6 @@ settings:
   sfx_volume: "SFX VOLUME"
   music_volume: "BGM VOLUME"
   reset: "RESET TO DEFAULT"
-  "on": "ON"
-  "off": "OFF"
 
 # Shown by pygamine itself (Application, F11 and the web notice).
 notice:

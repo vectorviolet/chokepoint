@@ -204,9 +204,8 @@ def test_the_arrows_switch_every_visible_text_at_once(game):
     assert text(game, "main_menu", "play_text") == "OYNA"
     assert text(game, "credits", "back_text") == "GERİ"
     assert text(game, "game", "gameover_title_text") == "OYUN BİTTİ"
-    # Texts the game builds in code: toggles, window mode, the pause menu's
-    # music button, the round counter, the victory subtitle.
-    assert text(game, "settings", "skip_intro_value_text") == "KAPALI"
+    # Texts the game builds in code: window mode, the pause menu's music
+    # button, the round counter, the victory subtitle.
     assert text(game, "settings", "window_mode_value_text") in {
         "TAM EKRAN",
         "ÇERÇEVESİZ",
@@ -232,10 +231,12 @@ def test_both_arrows_wrap_around_the_languages(game):
     assert localization.language == "en"
 
 
-def test_the_toggle_labels_follow_the_language(game):
+def test_a_checkbox_row_follows_the_language_and_keeps_its_box(game):
     game.set_toggle("skip_intro", True)
     game.set_language("tr")
-    assert text(game, "settings", "skip_intro_value_text") == "AÇIK"
+    assert text(game, "settings", "skip_intro_label_text") == "GİRİŞİ ATLA"
+    assert game.panel_manager["settings"]["skip_intro_check_button"].state == "checked"
+    assert game.panel_manager["settings"]["show_fps_check_button"].state is None
 
 
 def test_an_open_buy_tooltip_follows_the_language(game):

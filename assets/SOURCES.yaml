@@ -73,7 +73,7 @@ packs:
     author: "Kenney"
     url: https://kenney.nl/assets/ui-pack
     license: CC0-1.0
-    used_for: "buttons, menu sounds"
+    used_for: "buttons, checkboxes, menu sounds"
   laredgames-gems-coins:
     name: "Gems / Coins Free"
     author: "La Red Games"
@@ -170,6 +170,21 @@ files:
   "images/ui/panels/button_yellow.png":
     source: kenney-ui-pack
     original: "PNG/Yellow/Default/button_rectangle_depth_flat.png"
+  "images/ui/checkbox/check_on.png":
+    source: kenney-ui-pack
+    original: "PNG/Green/Double/check_square_color_checkmark.png"
+  "images/ui/checkbox/check_on_hover.png":
+    source: kenney-ui-pack
+    original: "PNG/Green/Double/check_square_color_checkmark.png"
+    modified: "brightened (RGB multiplied by 1.22)"
+  "images/ui/checkbox/check_off.png":
+    source: kenney-ui-pack
+    original: "PNG/Grey/Double/check_square_grey.png"
+    modified: "redrawn as the same 64x64 rounded box with a dark fill (40, 42, 48) and a dim gray outline (92, 94, 106), so an empty box stands out less than a checked one on the dark Settings panel"
+  "images/ui/checkbox/check_off_hover.png":
+    source: kenney-ui-pack
+    original: "PNG/Grey/Double/check_square_grey.png"
+    modified: "like check_off.png with a lighter fill (58, 60, 68) and outline (170, 172, 186)"
   "images/hud/heart.png":
     source: kenney-platformer-art-deluxe
     original: "Base pack/HUD/hud_heartFull.png"

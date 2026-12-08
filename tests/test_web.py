@@ -16,7 +16,7 @@ from app.game import Game
 from pygamine import SaveStore
 from pygamine import web
 from util.constants import FULLSCREEN_POLL_FRAMES
-from app.settings_tabs import row_objects
+from app.settings_tabs import CHECKED, checkbox_row_objects, row_objects
 from pygamine import Application
 from util.paths import resource_root
 
@@ -60,6 +60,11 @@ def key(game, code):
 
 def settings(game):
     return game.panel_manager["settings"]
+
+
+def fullscreen_checked(game) -> bool:
+    """Whether the browser's Fullscreen box shows a check mark."""
+    return settings(game)["window_mode_check_button"].state == CHECKED
 
 
 def settle(game, browser):
@@ -152,6 +157,10 @@ def test_desktop_display_tab_is_unchanged(desktop_game):
     names = {desktop_game.settings_tabs.name_of(b) for b in _focus(desktop_game)}
     assert "window_size_back_button" in names
     assert "window_mode_back_button" in names
+    assert "window_mode_check_button" not in names  # the browser's box
+    assert not p["window_mode_check_button"].active
+    assert not p["window_mode_row_button"].active  # no click area over the arrows
+    assert p["window_mode_next_button"].active and p["window_mode_value_text"].active
 
 
 def _focus(game):
@@ -164,15 +173,21 @@ def test_web_display_tab_hides_the_size_row_and_shows_a_fullscreen_toggle(web_ga
     assert not any(p[n].active for n in row_objects("window_size"))
     # The browser paces the frames: no Frame rate row; Show FPS stays.
     assert not any(p[n].active for n in row_objects("frame_rate"))
-    assert p["show_fps_back_button"].active
+    assert p["show_fps_check_button"].active
     assert p["window_mode_label_text"].text == "FULLSCREEN"
-    assert p["window_mode_value_text"].text == "OFF"
-    assert p["reduce_flashing_back_button"].active  # the rest is unchanged
-    names = {web_game.settings_tabs.name_of(b) for b in _focus(web_game)}
+    assert p["window_mode_check_button"].active and not fullscreen_checked(web_game)
+    # The row's `< value >` is gone: its arrows and value are hidden for good.
+    assert not any(
+        p[f"window_mode_{n}"].active
+        for n in ("back_button", "next_button", "value_text")
+    )
+    assert p["reduce_flashing_check_button"].active  # the rest is unchanged
+    names = [web_game.settings_tabs.name_of(b) for b in _focus(web_game)]
     assert "window_size_back_button" not in names
     assert "frame_rate_back_button" not in names
-    assert {"show_fps_back_button", "show_fps_next_button"} <= names
-    assert {"window_mode_back_button", "window_mode_next_button"} <= names
+    assert names.count("show_fps_check_button") == 1
+    assert names.count("window_mode_check_button") == 1  # one stop for the row
+    assert not {"window_mode_back_button", "window_mode_next_button"} & set(names)
 
 
 def test_clicking_the_fullscreen_toggle_asks_the_browser_and_follows_it(
@@ -180,28 +195,58 @@ def test_clicking_the_fullscreen_toggle_asks_the_browser_and_follows_it(
 ):
     web_game._open_settings("main_menu")
     p = settings(web_game)
-    click(web_game, p["window_mode_next_button"])
+    click(web_game, p["window_mode_check_button"])
     assert browser.fullscreen_requests == [True]
     settle(web_game, browser)  # the browser answers later
     for _ in range(FULLSCREEN_POLL_FRAMES):
         web_game.update()
     assert browser.document.fullscreenElement is not None
-    assert p["window_mode_value_text"].text == "ON"
+    assert fullscreen_checked(web_game)
 
-    click(web_game, p["window_mode_back_button"])
+    click(web_game, p["window_mode_label_text"])  # anywhere on the row
     assert browser.fullscreen_requests == [True, False]
     settle(web_game, browser)
     for _ in range(FULLSCREEN_POLL_FRAMES):
         web_game.update()
     assert browser.document.fullscreenElement is None
-    assert p["window_mode_value_text"].text == "OFF"
+    assert not fullscreen_checked(web_game)
 
 
-def test_a_refused_fullscreen_request_ends_with_the_label_off(web_game, browser):
+def test_space_after_hovering_the_fullscreen_row_asks_for_fullscreen_not_reset(
+    web_game, browser, monkeypatch
+):
+    """The row-wide click area gives the keyboard focus to the box on a mouse
+    move, so Space acts on the lit row even if the focus was on Reset."""
     web_game._open_settings("main_menu")
     p = settings(web_game)
-    click(web_game, p["window_mode_next_button"])
-    assert p["window_mode_value_text"].text == "ON"  # the request, at once
+    monkeypatch.setattr(web_game, "_reset_settings", lambda: pytest.fail("Reset"))
+    reset = p["reset"].rect.center
+    pygame.mouse.get_pos = lambda: reset
+    for pos in (
+        reset,
+        (p["window_mode_row"].rect.left + 60, p["window_mode_row"].rect.centery),
+    ):
+        web_game.mouse.position = pos
+        web_game.handle_event(
+            pygame.event.Event(
+                pygame.MOUSEMOTION, pos=pos, rel=(0, 0), buttons=(0, 0, 0)
+            )
+        )
+        web_game.update()
+    assert web_game._focused_settings_button() == "window_mode_check_button"
+    for kind in (pygame.KEYDOWN, pygame.KEYUP):
+        web_game.handle_event(
+            pygame.event.Event(kind, key=pygame.K_SPACE, mod=0, unicode="")
+        )
+    assert browser.fullscreen_requests == [True]
+    assert fullscreen_checked(web_game)
+
+
+def test_a_refused_fullscreen_request_ends_with_the_box_empty(web_game, browser):
+    web_game._open_settings("main_menu")
+    p = settings(web_game)
+    click(web_game, p["window_mode_check_button"])
+    assert fullscreen_checked(web_game)  # the request, at once
 
     browser.reject()  # the browser says no
     web_game._poll_web_fullscreen()
@@ -209,22 +254,20 @@ def test_a_refused_fullscreen_request_ends_with_the_label_off(web_game, browser)
         web_game.update()
 
     assert browser.document.fullscreenElement is None
-    assert p["window_mode_value_text"].text == "OFF"
+    assert not fullscreen_checked(web_game)
 
 
-def test_the_label_follows_a_fullscreen_left_with_the_browsers_own_key(
-    web_game, browser
-):
+def test_the_box_follows_a_fullscreen_left_with_the_browsers_own_key(web_game, browser):
     web_game._open_settings("main_menu")
     web_game.set_fullscreen()
     settle(web_game, browser)
     for _ in range(FULLSCREEN_POLL_FRAMES):
         web_game.update()
-    assert settings(web_game)["window_mode_value_text"].text == "ON"
+    assert fullscreen_checked(web_game)
     browser.leave_fullscreen()  # Esc in the browser
     for _ in range(FULLSCREEN_POLL_FRAMES):
         web_game.update()
-    assert settings(web_game)["window_mode_value_text"].text == "OFF"
+    assert not fullscreen_checked(web_game)
 
 
 def test_f11_asks_the_browser_for_fullscreen_and_back(web_game, browser):
@@ -252,15 +295,17 @@ def test_the_fullscreen_caption_follows_the_language(web_game):
     web_game._open_settings("main_menu")
     web_game.set_language("tr")
     assert settings(web_game)["window_mode_label_text"].text == "TAM EKRAN"
-    assert settings(web_game)["window_mode_value_text"].text == "KAPALI"
+    assert not fullscreen_checked(web_game)  # a box has no text to translate
 
 
 def test_reset_leaves_the_browsers_fullscreen(web_game, browser):
     web_game._open_settings("main_menu")
     web_game.set_fullscreen()
     settle(web_game, browser)
+    web_game._refresh_window_mode_label()
+    assert fullscreen_checked(web_game)
     web_game._reset_settings()
-    assert settings(web_game)["window_mode_value_text"].text == "OFF"
+    assert not fullscreen_checked(web_game)
     settle(web_game, browser)
     assert not web.is_fullscreen()
 
@@ -280,7 +325,7 @@ def test_reset_wins_over_a_fullscreen_request_that_is_still_pending(web_game, br
 
     assert not web.is_fullscreen()
     assert web_game.window_mode == "windowed"
-    assert settings(web_game)["window_mode_value_text"].text == "OFF"
+    assert not fullscreen_checked(web_game)
     web_game.update()
     assert browser.fullscreen_requests == [True, False]  # asked once, then done
 
@@ -379,8 +424,8 @@ def test_the_web_fullscreen_label_polls_the_browser_every_few_frames(
 def test_clicking_the_toggle_refreshes_the_label_at_once(web_game, browser):
     web_game._open_settings("main_menu")
     p = settings(web_game)
-    click(web_game, p["window_mode_next_button"])
-    assert p["window_mode_value_text"].text == "ON"  # no update() in between
+    click(web_game, p["window_mode_check_button"])
+    assert fullscreen_checked(web_game)  # no update() in between
 
 
 def test_desktop_refreshes_the_window_mode_label_every_frame(desktop_game, monkeypatch):
@@ -399,22 +444,23 @@ def test_desktop_leaves_every_row_as_authored(desktop_game):
     p = settings(desktop_game)
     assert all(p[n].active for n in row_objects("window_size"))
     desktop_game._show_settings_tab("game")
-    assert all(p[n].active for n in row_objects("skip_intro"))
+    assert all(p[n].active for n in checkbox_row_objects("skip_intro"))
     names = {desktop_game.settings_tabs.name_of(b) for b in _focus(desktop_game)}
-    assert "skip_intro_back_button" in names
+    assert "skip_intro_check_button" in names
 
 
 def test_the_web_game_tab_hides_skip_intro(web_game):
     web_game._open_settings("main_menu")
     web_game._show_settings_tab("game")
     p = settings(web_game)
-    assert not any(p[n].active for n in row_objects("skip_intro"))
-    assert p["pause_on_focus_loss_back_button"].active
+    assert not any(p[n].active for n in checkbox_row_objects("skip_intro"))
+    assert p["pause_on_focus_loss_check_button"].active
     names = {web_game.settings_tabs.name_of(b) for b in _focus(web_game)}
-    assert "skip_intro_back_button" not in names
-    assert "pause_on_focus_loss_back_button" in names
+    assert "skip_intro_check_button" not in names
+    assert "pause_on_focus_loss_check_button" in names
     before = web_game.toggles["skip_intro"]
-    click(web_game, p["skip_intro_next_button"])  # hidden: takes no click
+    click(web_game, p["skip_intro_check_button"])  # hidden: takes no click
+    click(web_game, p["skip_intro_row_button"])
     assert web_game.toggles["skip_intro"] == before
 
 

@@ -11,6 +11,7 @@ from app import ui_steps
 from app.frame_rate import FrameRate, FrameRateOptions, is_valid
 from app.game_save import GameSaveMixin
 from app.settings_tabs import (
+    CHECKED,
     close_hidden_rows,
     DEFAULT_TAB,
     TOGGLE_SETTINGS,
@@ -505,7 +506,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             slider.on_change = partial(self._on_volume_changed, volume)
             self._refresh_volume_label(volume)
         self._refresh_music_toggles()
-        self._refresh_toggle_labels()
+        self._refresh_toggle_boxes()
 
     def _menu_controller(self, buttons: list) -> MenuController:
         """Keyboard navigation over `buttons` with the menus' switch sounds."""
@@ -641,15 +642,16 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     def _refresh_window_mode_label(self) -> None:
         """The window mode row's value. In the browser that row is the
-        Fullscreen toggle and shows ON or OFF: the mode the engine reports,
-        which is the requested one at once and the browser's real state once
-        it has answered (so a refusal ends up showing OFF again)."""
+        Fullscreen checkbox: checked when the mode the engine reports is
+        fullscreen, which is the requested one at once and the browser's real
+        state once it has answered (so a refusal ends up unchecked again)."""
+        settings = self.panel_manager["settings"]
         if web.is_web():
             on = self.window_mode == "fullscreen"
-            text = tr("settings.on" if on else "settings.off")
+            settings["window_mode_check_button"].set_state(CHECKED if on else None)
         else:
             text = tr(f"settings.window_mode_{self._window_mode}")
-        self.panel_manager["settings"]["window_mode_value_text"].set_text(text)
+            settings["window_mode_value_text"].set_text(text)
 
     def _apply_frame_rate(self) -> None:
         """Reads the screen's refresh rate again (it changes with the window
@@ -739,22 +741,26 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         the frames; there is no splash), and the
         window mode row becomes the Fullscreen toggle (its caption is set here,
         in code, so it follows the language through _refresh_language_texts).
-        Desktop keeps every row as authored."""
-        if not web.is_web():
-            return
+        Desktop keeps every row as authored, except that the window mode row's
+        checkbox (the browser's Fullscreen box) and click area are hidden."""
         settings = self.panel_manager["settings"]
+        if not web.is_web():
+            settings["window_mode_check_button"].active = False
+            settings["window_mode_row_button"].active = False
+            return
+        for name in ("back_button", "next_button", "value_text"):
+            settings[f"window_mode_{name}"].active = False
         for row in WEB_HIDDEN_ROWS:
             settings[f"{row}_row"].active = False
         settings["window_mode_label_text"].set_text(
             tr("settings.window_mode_fullscreen")
         )
 
-    def _refresh_toggle_labels(self) -> None:
+    def _refresh_toggle_boxes(self) -> None:
+        """Checks the box of every ON toggle and empties the rest."""
         settings = self.panel_manager["settings"]
         for key, on in self.toggles.items():
-            settings[f"{key}_value_text"].set_text(
-                tr("settings.on" if on else "settings.off")
-            )
+            settings[f"{key}_check_button"].set_state(CHECKED if on else None)
 
     def _refresh_language_label(self) -> None:
         """The language row shows the current language's own name (its
@@ -776,7 +782,6 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._refresh_window_mode_label()
         self._refresh_frame_rate_label()
         self._apply_web_display_rows()
-        self._refresh_toggle_labels()
         self._refresh_language_label()
         self._refresh_music_toggles()
         self._refresh_game_language_texts()
@@ -820,7 +825,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self.menu_demo.set_reduce_flashing(on)
         elif key == "version_label":
             self.version_label.enabled = on
-        self._refresh_toggle_labels()
+        self._refresh_toggle_boxes()
 
     def _save_settings(self) -> None:
         self.settings_store.save(
@@ -1193,6 +1198,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.panel_manager.handle_event(event, self.mouse.position)
         if controller := self.menu_controllers.get(self.panel_manager.current_panel):
             controller.handle_event(event, self.mouse.position)
+            if event.type == pygame.MOUSEMOTION:
+                self._focus_hovered_checkbox()
         if handler := self.handlers.get(self.panel_manager.current_panel):
             handler(event)
         # The menus' music toggle (the game's is on the pause menu instead).
@@ -1201,6 +1208,27 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             panel["music_toggle_button"], event
         ):
             self._toggle_music()
+
+    def _focus_hovered_checkbox(self) -> None:
+        """A mouse move over a checkbox row (anywhere on it, not only its box)
+        gives the keyboard focus to the row's box, as a move onto a button gives
+        it that button: Enter and Space then act on the lit row, never on
+        wherever the focus was left. Only a move does this, so the keyboard
+        isn't pulled back to a row under a resting mouse."""
+        if self.panel_manager.current_panel != "settings":
+            return
+        box = self.settings_tabs.checkbox_under(self.mouse.position)
+        controller = self.menu_controllers["settings"]
+        if box is None or box.focused:
+            return
+        buttons = list(controller.buttons)
+        current = controller.focused
+        later = current is not None and buttons.index(box) > buttons.index(current)
+        self.audio.play_sfx(
+            str(self.assets.sound_path("switch_down" if later else "switch_up"))
+        )
+        for button in buttons:
+            button.focused = button is box
 
     def _read_window_focus(self) -> bool:
         """The window's real focus: the browser's on the web (pygbag's SDL

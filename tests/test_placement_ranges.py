@@ -341,12 +341,12 @@ def test_the_game_tab_row_flips_it(game):
     game._open_settings("main_menu")
     game._show_settings_tab("game")
     settings = game.panel_manager["settings"]
-    assert settings[f"{KEY}_value_text"].text == "OFF"
+    assert settings[f"{KEY}_check_button"].state is None
 
-    button = settings[f"{KEY}_next_button"]
+    button = settings[f"{KEY}_check_button"]
     for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
         game.mouse.position = button.rect.center
         game.handle_event(pygame.event.Event(kind, button=1, pos=button.rect.center))
 
-    assert settings[f"{KEY}_value_text"].text == "ON"
+    assert settings[f"{KEY}_check_button"].state == "checked"
     assert game.toggles[KEY] is True

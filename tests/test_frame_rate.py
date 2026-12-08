@@ -11,7 +11,7 @@ import pytest
 import app.game
 from app.frame_rate import FRAME_RATES, NO_LIMIT, SCREEN, FrameRateOptions, is_valid
 from app.game import Game
-from app.settings_tabs import SETTINGS_TABS
+from app.settings_tabs import CHECKED, SETTINGS_TABS
 from pygamine import SaveStore
 from pygamine.util.localization import localization
 from ui import fps_counter
@@ -381,26 +381,29 @@ def test_the_game_never_asks_for_vsync(game, monkeypatch):
 def test_the_keyboard_visits_the_display_rows_top_to_bottom(game):
     game._open_settings("main_menu")
     names = [game.settings_tabs.name_of(b) for b in game.settings_tabs.focus_order()]
-    rows = [
-        "window_size",
-        "window_mode",
-        "frame_rate",
-        "show_fps",
-        "reduce_flashing",
-        "version_label",
+    # One stop per checkbox row (its box), two per `< value >` row (`<` then `>`).
+    stops = [
+        f"{row}_{kind}_button"
+        for row, kind in (
+            ("window_size", "back"),
+            ("window_mode", "back"),
+            ("frame_rate", "back"),
+            ("show_fps", "check"),
+            ("reduce_flashing", "check"),
+            ("version_label", "check"),
+        )
     ]
-    assert [n for n in names if n.endswith("_back_button") and n[:-12] in rows] == [
-        f"{row}_back_button" for row in rows
-    ]
+    assert [n for n in names if n in stops] == stops
+    assert "show_fps_next_button" not in names and "show_fps_back_button" not in names
     panel = settings_panel(game)
-    tops = [panel[f"{row}_back_button"].rect.top for row in rows]
+    tops = [panel[name].rect.top for name in stops]
     assert tops == sorted(tops)  # the order on screen is the order of the focus
 
 
 def test_the_display_tab_lists_both_new_rows(game):
     display = next(t for t in SETTINGS_TABS if t.key == "display")
     buttons = [row.button for row in display.rows]
-    assert "frame_rate_next_button" in buttons and "show_fps_next_button" in buttons
+    assert "frame_rate_next_button" in buttons and "show_fps_check_button" in buttons
 
 
 # ── the simulation keeps its tick ────────────────────────────────────────────
@@ -449,13 +452,15 @@ def test_show_fps_defaults_off_toggles_saves_and_resets(make_game):
     game = make_game()
     game._open_settings("main_menu")
     assert game.toggles["show_fps"] is False
-    assert value(game, "show_fps") == "OFF"
-    click(game, "show_fps_next_button")
-    assert (game.toggles["show_fps"], value(game, "show_fps")) == (True, "ON")
+    box = settings_panel(game)["show_fps_check_button"]
+    assert box.state is None
+    click(game, "show_fps_check_button")
+    assert (game.toggles["show_fps"], box.state) == (True, CHECKED)
     assert saved(game)["show_fps"] is True
     assert make_game().toggles["show_fps"] is True
-    click(game, "show_fps_back_button")
+    click(game, "show_fps_row_button")
     assert game.toggles["show_fps"] is False
+    assert box.state is None
     game.set_toggle("show_fps", True)
     click(game, "reset")
     assert game.toggles["show_fps"] is False

@@ -25,11 +25,15 @@ from ui.settings_backdrop import HOT, IDLE, OPEN, TAB_TEXT_COLORS
 
 DEFAULT_TAB = "display"
 
+# A checkbox button's state when its setting is on (None: empty), see
+# `settings_check_button` in config/panels.yaml.
+CHECKED = "checked"
 
-# The ON/OFF settings: one `< ON/OFF >` row each, named `<key>_back_button`,
-# `<key>_next_button`, `<key>_value_text` in panels.yaml, with the shipped
-# default under `gameplay:` in config/settings.yaml. They are loaded, saved,
-# reset and labeled from this one list (Game.toggles); a row's tab lists them
+
+# The ON/OFF settings: one checkbox row each (`<key>_row`, `<key>_label_text`,
+# `<key>_check_button` and the click area `<key>_row_button` in panels.yaml), with
+# the shipped default under `gameplay:` in config/settings.yaml. They are loaded,
+# saved, reset and shown from this one list (Game.toggles); a row's tab lists them
 # with toggle_rows().
 TOGGLE_SETTINGS = (
     "skip_intro",
@@ -49,6 +53,12 @@ class SettingsRow:
     button: str  # its object in the settings panel
     handler: str  # name of the Game method called as handler(arg)
     arg: int | str  # the step of a `<` (-1) or `>` (1) button, or a toggle's key
+    # A checkbox row's click area (an invisible object over the whole row): the
+    # mouse clicks it, the keyboard focuses `button` (the box), so a click
+    # anywhere on the row, the box included, switches it once.
+    area: str | None = None
+    # "web" or "desktop": the row exists on that platform only (None: both).
+    platform: str | None = None
 
     @property
     def name(self) -> str:
@@ -57,12 +67,16 @@ class SettingsRow:
 
 
 def toggle_rows(*keys: str) -> tuple[SettingsRow, ...]:
-    """The `<` and `>` buttons of each toggle in `keys`, top to bottom."""
+    """The checkbox of each toggle in `keys`, top to bottom."""
     assert all(key in TOGGLE_SETTINGS for key in keys)
     return tuple(
-        SettingsRow(f"{key}_{side}_button", "_toggle_setting", key)
+        SettingsRow(
+            f"{key}_check_button",
+            "_toggle_setting",
+            key,
+            area=f"{key}_row_button",
+        )
         for key in keys
-        for side in ("back", "next")
     )
 
 
@@ -86,9 +100,13 @@ class SettingsTab:
     @property
     def visible_rows(self) -> tuple[SettingsRow, ...]:
         """The buttons this platform shows, which the keyboard focus visits."""
-        if not web.is_web():
-            return self.rows
-        return tuple(row for row in self.rows if row.name not in WEB_HIDDEN_ROWS)
+        platform = "web" if web.is_web() else "desktop"
+        return tuple(
+            row
+            for row in self.rows
+            if row.platform in (None, platform)
+            and not (platform == "web" and row.name in WEB_HIDDEN_ROWS)
+        )
 
     @property
     def button(self) -> str:
@@ -108,10 +126,19 @@ WEB_HIDDEN_ROWS = ("window_size", "frame_rate", "skip_intro")
 # DISPLAY on desktop: window size, window mode, UI scale, frame rate, then the toggles. In the
 # browser the canvas has a fixed size and there are no window modes: the size
 # row is hidden (Game._refresh_window_size_label) and the window mode row
-# becomes a single Fullscreen ON/OFF toggle (same objects, same handler).
+# becomes a Fullscreen checkbox (its own objects, the same handler).
 _WINDOW_MODE_ROW = (
-    SettingsRow("window_mode_back_button", "_cycle_window_mode", -1),
-    SettingsRow("window_mode_next_button", "_cycle_window_mode", 1),
+    SettingsRow(
+        "window_mode_back_button", "_cycle_window_mode", -1, platform="desktop"
+    ),
+    SettingsRow("window_mode_next_button", "_cycle_window_mode", 1, platform="desktop"),
+    SettingsRow(
+        "window_mode_check_button",
+        "_cycle_window_mode",
+        1,
+        area="window_mode_row_button",
+        platform="web",
+    ),
 )
 _FRAME_RATE_ROW = (
     SettingsRow("frame_rate_back_button", "_cycle_frame_rate", -1),
@@ -122,6 +149,16 @@ _UI_SCALE_ROW = (
     SettingsRow("ui_scale_next_button", "_cycle_ui_scale", 1),
 )
 _DISPLAY_TOGGLES = toggle_rows("show_fps", "reduce_flashing", "version_label")
+
+
+def checkbox_row_objects(name: str) -> tuple[str, ...]:
+    """The panel objects of the checkbox row `name` in panels.yaml."""
+    return (
+        f"{name}_row",
+        f"{name}_row_button",
+        f"{name}_label_text",
+        f"{name}_check_button",
+    )
 
 
 def row_objects(name: str) -> tuple[str, ...]:
@@ -252,6 +289,8 @@ class SettingsTabs:
             if not is_open:
                 for row in tab.visible_rows:
                     self._clear_hover(self.panel[row.button])
+                    if row.area is not None:
+                        self._clear_hover(self.panel[row.area])
         self.refresh()
 
     @staticmethod
@@ -332,24 +371,39 @@ class SettingsTabs:
             looks.append((self.panel[t.button].rect, look))
         self.backdrop.show(looks, rows, hot_row)
 
+    def checkbox_under(self, mouse_position: tuple[float, float]):
+        """The box of the open tab's checkbox row whose click area (the whole
+        row) the mouse is over, or None."""
+        return next(
+            (
+                self.panel[row.button]
+                for row in self.tab(self.active).visible_rows
+                if row.area is not None
+                and self.panel[row.area].is_mouse_over(mouse_position)
+            ),
+            None,
+        )
+
     def _release_focus_from_other_rows(
         self, tab: SettingsTab, row_names: tuple[str, ...], hot_row: int | None
     ) -> None:
-        """Only one row ever looks selected, and Enter never changes a row other
-        than the lit one: when the mouse is over a row but not over one of its
-        buttons (its name, its value, a slider) and the keyboard focus is on a
-        button of a different row, the focus moves to the open tab's button
-        (which looks as it did, and Enter there only reopens the tab)."""
+        """Only one row ever looks selected, and Enter and Space never act on
+        anything but the lit row: when the mouse is over a row but not over one
+        of its buttons (its name, its value, a slider) and the keyboard focus is
+        on anything else (a button of a different row, Back, Reset or another
+        tab), the focus moves to the open tab's button (which looks as it did,
+        and Enter there only reopens the tab). A checkbox row's box takes the
+        focus on a mouse move over the row instead (`checkbox_under`)."""
         mouse = self._mouse_position
         if hot_row is None or mouse is None:
             return
         lit = row_names[hot_row]
-        row_buttons = {r.button for r in tab.visible_rows}
         own = {r.button for r in tab.visible_rows if r.name == lit}
         if any(self.panel[name].is_mouse_over(mouse) for name in own):
             return  # the focus follows the mouse onto its own buttons
         focused = next((b for b in self.focus_order() if b.focused), None)
-        if focused is None or self.name_of(focused) not in row_buttons - own:
+        name = None if focused is None else self.name_of(focused)
+        if focused is None or name in own or name == tab.button:
             return
         focused.focused = False
         self.panel[tab.button].focused = True

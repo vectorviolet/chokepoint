@@ -81,12 +81,30 @@ def row_buttons(tab):
     return SETTINGS_TABS[[t.key for t in SETTINGS_TABS].index(tab)].visible_rows
 
 
+def is_checkbox(p, name):
+    """Whether the row is a checkbox row on this platform (the window mode row
+    is one in the browser only; its box is hidden on the desktop)."""
+    return f"{name}_check_button" in p and p[f"{name}_check_button"].active
+
+
 def control_rect(p, name):
-    """The row's control column: its slider, or its arrows and what is between."""
+    """The row's control column: its slider, its box, or its arrows and what
+    is between."""
     if f"{name}_slider" in p:
         return p[f"{name}_slider"].rect
+    if is_checkbox(p, name):
+        return p[f"{name}_check_button"].rect
     back, nxt = p[f"{name}_back_button"].rect, p[f"{name}_next_button"].rect
     return back.union(nxt)
+
+
+def last_edge(p, name):
+    """The right edge of the row's last control: the `>`, the box or the percentage."""
+    if f"{name}_slider" in p:
+        return p[f"{name}_value_text"].rect.right
+    if is_checkbox(p, name):
+        return p[f"{name}_check_button"].rect.right
+    return p[f"{name}_next_button"].rect.right
 
 
 def descendants(obj):
@@ -134,13 +152,11 @@ def test_every_name_ends_before_its_control_starts(game, language, size):
 
 def possible_values(game, name):
     """Every text the row's value can show, in the current language."""
-    on_off = [tr("settings.on"), tr("settings.off")]
     if name == "window_size":
         sizes = {*game.available_resolutions(), (3840, 2160), (3200, 1800)}
         return [f"{w}x{h}" for w, h in sizes]
     if name == "window_mode":
-        if web.is_web():
-            return on_off
+        assert not web.is_web()  # a checkbox there
         return [
             tr(f"settings.window_mode_{mode}")
             for mode in ("fullscreen", "borderless", "windowed")
@@ -160,7 +176,7 @@ def possible_values(game, name):
                 else:
                     texts.append(str(entry.cap))
         return texts
-    return on_off
+    raise AssertionError(f"{name} has no values to show")
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -175,7 +191,7 @@ def test_every_possible_value_fits_between_its_arrows(game, language, size):
         for tab in TABS:
             open_tab(game, tab)
             for name in visible_rows(tab):
-                if f"{name}_slider" in p:
+                if f"{name}_slider" in p or is_checkbox(p, name):
                     continue
                 expected.add(name)
                 back = p[f"{name}_back_button"].rect
@@ -188,7 +204,8 @@ def test_every_possible_value_fits_between_its_arrows(game, language, size):
                     assert value.rect.right < nxt.left, where
                     assert abs(value.rect.centery - back.centery) <= 2, where
                     checked.add(name)
-    assert checked == expected and len(expected) >= 8
+    assert checked == expected
+    assert {"ui_scale", "language"} <= expected  # on the desktop, also size, mode, rate
 
 
 @pytest.mark.parametrize("size", SIZES)
@@ -259,13 +276,10 @@ def test_the_panel_strip_and_control_column_are_the_same_on_every_tab(game, size
         # The control column: every row's control starts at the same x and its
         # last thing (the `>` button, or the percentage) ends at the same x,
         # on this tab and on every other.
-        lefts = {control_rect(p, name).left for name in names}
-        rights = {
-            p[
-                f"{name}_value_text" if f"{name}_slider" in p else f"{name}_next_button"
-            ].rect.right
-            for name in names
+        lefts = {
+            control_rect(p, name).left for name in names if not is_checkbox(p, name)
         }
+        rights = {last_edge(p, name) for name in names}
         assert len(lefts) == 1 and len(rights) == 1, (tab, lefts, rights)
         seen.add(
             (
@@ -461,6 +475,12 @@ def test_the_row_under_the_mouse_is_lit(game):
         row = p[f"{name}_row"].rect
         move_mouse(game, (row.left + 40, row.centery))  # over the name
         assert backdrop.hot_row == index, name
+        if is_checkbox(p, name):
+            move_mouse(game, (row.centerx, row.centery))  # empty part of the row
+            assert backdrop.hot_row == index, name
+            move_mouse(game, p[f"{name}_check_button"].rect.center)  # on the box
+            assert backdrop.hot_row == index, name
+            continue
         move_mouse(game, p[f"{name}_value_text"].rect.center)  # between the arrows
         assert backdrop.hot_row == index, name
         move_mouse(game, p[f"{name}_next_button"].rect.center)  # on a button
@@ -481,15 +501,26 @@ def test_the_row_holding_the_keyboard_focus_is_lit(game):
     tabs = len([t for t in SETTINGS_TABS if t.shown])
     for _ in range(tabs):
         key_up(game, pygame.K_DOWN)
-    assert game.menu_controllers["settings"].focused is p[f"{names[0]}_back_button"]
+    first = row_buttons("display")[0]
+    assert game.menu_controllers["settings"].focused is p[first.button]
+    assert first.name == names[0]
     assert backdrop.hot_row == 0
-    key_up(game, pygame.K_DOWN)  # the same row's `>`
-    assert backdrop.hot_row == 0
-    key_up(game, pygame.K_DOWN)
+    # Down walks the stops: a `< value >` row has two (still row 0 on the first
+    # one), a checkbox row one. Keep going until a stop belongs to row 1, which
+    # must then be the lit row.
+    steps = 0
+    while backdrop.hot_row == 0:
+        key_up(game, pygame.K_DOWN)
+        steps += 1
+        assert steps <= 2, "the highlight is stuck on the first row"
+    stop = next(r for r in row_buttons("display") if r.button == focused_name(game))
+    assert stop.name == names[1]
     assert backdrop.hot_row == 1
-    key_up(game, pygame.K_UP)
-    key_up(game, pygame.K_UP)
-    key_up(game, pygame.K_UP)  # back on a tab
+    for _ in range(steps):
+        key_up(game, pygame.K_UP)
+    assert backdrop.hot_row == 0
+    for _ in range(tabs):
+        key_up(game, pygame.K_UP)  # back on a tab
     assert backdrop.hot_row is None
 
 
@@ -503,11 +534,12 @@ def test_only_one_row_is_lit_whichever_moved_last(game):
         key_up(game, pygame.K_DOWN)  # focus on row 0
     move_mouse(game, (last.left + 40, last.centery))  # the mouse moves to the last
     assert backdrop.hot_row == len(names) - 1
+    # The last row is a checkbox row: the mouse over it gave its box the focus.
+    assert focused_name(game) == f"{names[-1]}_check_button"
     key_up(game, pygame.K_DOWN)  # the keyboard takes over, mouse resting
-    # The mouse lit another row than the focused one, so the focus moved to the
-    # open tab; Down walks on from there (to AUDIO), and the keyboard lights
-    # what has the focus: a tab, not the row the mouse rests on.
-    assert focused_name(game) == "tab_audio_button"
+    # Down walks on from the box (to Back), and the keyboard lights what has
+    # the focus, not the row the mouse rests on.
+    assert focused_name(game) == "back"
     assert backdrop.hot_row is None
 
 
@@ -632,20 +664,33 @@ def test_every_button_does_its_job_when_clicked_where_it_is_drawn(game, monkeypa
         open_tab(game, tab)
         for row in row_buttons(tab):
             rect = p[row.button].rect
-            for point in (
+            points = [
                 rect.center,
                 (rect.left + 3, rect.top + 3),
                 (rect.right - 4, rect.bottom - 4),
-            ):
+            ]
+            if row.area is not None:
+                # A checkbox row: a click anywhere on the row, once.
+                whole = p[row.area].rect
+                assert whole == p[f"{row.name}_row"].rect
+                points += [
+                    (whole.left + 3, whole.centery),
+                    (whole.centerx, whole.centery),
+                    (whole.right - 3, whole.bottom - 3),
+                ]
+            for point in points:
                 calls.clear()
                 click(game, point)
                 assert calls == [(row.handler, row.arg)], (row.button, point)
                 checked += 1
-            # A click just outside the button does not press it.
+            # A click just outside the button does not press it (a checkbox
+            # row's whole row does).
             calls.clear()
             click(game, (rect.left - 4, rect.centery))
-            assert calls == [], row.button
-    assert checked >= 30
+            assert calls == ([] if row.area is None else [(row.handler, row.arg)]), (
+                row.button
+            )
+    assert checked >= 40
 
 
 def test_the_tab_buttons_open_their_tabs_where_they_are_drawn(game):
@@ -698,6 +743,13 @@ def test_the_hand_shows_over_every_control_and_tab_and_nowhere_else(game):
         for name in visible_rows(tab):
             if f"{name}_slider" in p:
                 assert is_over_widget(p, p[f"{name}_slider"].rect.center)
+            elif is_checkbox(p, name):
+                # The whole row is a click target, so the hand shows on all of it.
+                row = p[f"{name}_row"].rect
+                for point in (row.center, p[f"{name}_label_text"].rect.center):
+                    assert is_over_widget(p, point), name
+                assert is_over_widget(p, p[f"{name}_check_button"].rect.center)
+                continue
             else:
                 for side in ("back", "next"):
                     assert is_over_widget(p, p[f"{name}_{side}_button"].rect.center)
@@ -796,10 +848,11 @@ def test_returning_to_a_tab_after_using_the_mouse_follows_the_keyboard(game):
 
 
 def test_only_one_row_looks_selected_and_enter_never_changes_another(game, monkeypatch):
-    """The mouse leaves a row's arrow for another row's name: the focus leaves
-    the arrow (to the open tab), so the old arrow loses its hover look and Enter
-    changes nothing. (Slider rows have no arrows to come from; the focus rule is
-    the same for them.)"""
+    """The mouse leaves a row's button for another row's name. If that row is a
+    checkbox row its box takes the focus, so Enter acts on the lit row; if it
+    has no box (`< value >` or slider) the focus leaves the old button for the
+    open tab, so the old button loses its hover look and Enter changes
+    nothing."""
     p = panel(game)
     open_tab(game, "display")
     calls = []
@@ -807,7 +860,7 @@ def test_only_one_row_looks_selected_and_enter_never_changes_another(game, monke
         monkeypatch.setattr(
             game, handler, lambda arg, handler=handler: calls.append((handler, arg))
         )
-    arrow = p["window_mode_next_button"]
+    arrow = p[[r for r in row_buttons("display") if r.name == "window_mode"][-1].button]
     move_mouse(game, arrow.rect.center)
     assert arrow.focused
     own = p["window_mode_row"].rect
@@ -816,11 +869,20 @@ def test_only_one_row_looks_selected_and_enter_never_changes_another(game, monke
     target = p["version_label_row"].rect
     move_mouse(game, (target.left + 60, target.centery))
     assert not arrow.focused
+    assert arrow.state is None  # (the Fullscreen box, in the browser, is empty)
     assert arrow._active_surface is arrow.images[None]  # no hover picture
-    assert focused_name(game) == "tab_display_button"
+    assert focused_name(game) == "version_label_check_button"  # the lit row's box
     assert p["settings_backdrop"].hot_row == visible_rows("display").index(
         "version_label"
     )
+    press(game, pygame.K_RETURN)
+    assert calls == [("_toggle_setting", "version_label")]  # the lit row, no other
+    # A row with no box: the focus goes to the open tab and Enter does nothing.
+    calls.clear()
+    scale = p["ui_scale_row"].rect
+    move_mouse(game, (scale.left + 60, scale.centery))
+    assert focused_name(game) == "tab_display_button"
+    assert p["settings_backdrop"].hot_row == visible_rows("display").index("ui_scale")
     press(game, pygame.K_RETURN)
     assert calls == []
     assert sum(b.focused for b in game.menu_controllers["settings"].buttons) == 1

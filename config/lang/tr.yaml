@@ -18,7 +18,6 @@ menu:
   continue: "DEVAM ET"
 
 credits:
-  title: "YAPIMCILAR"
   developer: "Geliştirici"
   art: "Sanat"
   ui: "Arayüz"
@@ -56,8 +55,6 @@ settings:
   sfx_volume: "EFEKT SESİ"
   music_volume: "MÜZİK SESİ"
   reset: "VARSAYILANA DÖN"
-  "on": "AÇIK"
-  "off": "KAPALI"
 
 # Shown by pygamine itself (Application, F11 and the web notice).
 notice:
