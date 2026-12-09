@@ -60,7 +60,7 @@ class _SilentAudio:
     """Towers play their shot sounds through this: the demo stays quiet
     under the menu music."""
 
-    def play_sfx(self, path) -> None:
+    def play_sfx(self, path) -> None:  # an SfxPlayer
         pass
 
 

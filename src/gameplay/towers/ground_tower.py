@@ -1,15 +1,25 @@
 import math
+from typing import TYPE_CHECKING
 
 import pygame
 from pygame.math import Vector2
 
 from pygamine import angle_of_delta
 from gameplay.rotatable_object import RotatableObject, turn_toward
-from domain.game_state import GameState, TowerConfig
+from domain.game_state import (
+    CANNON_TYPE,
+    GUN_TYPE,
+    MUZZLE_FLASH_TYPES,
+    GameState,
+    TowerConfig,
+)
 from gameplay.combat.projectile import MuzzleFlash, Projectile
 from gameplay.combat.targeting import EnemyGrid
 from gameplay.towers.base_tower import BaseTower
 from util.constants import TICK_MS
+
+if TYPE_CHECKING:
+    from domain.protocols import SfxPlayer
 
 BARREL_FORWARD = 26  # px from tower center to barrel tip along aim direction
 BARREL_SPREAD = 8  # px lateral offset from center for twin-barrel towers
@@ -33,7 +43,13 @@ class GroundTower(BaseTower):
     """
 
     def __init__(
-        self, tower_type: int, row: int, col: int, config: TowerConfig, assets, audio
+        self,
+        tower_type: int,
+        row: int,
+        col: int,
+        config: TowerConfig,
+        assets,
+        audio: "SfxPlayer",
     ) -> None:
         super().__init__(tower_type, row, col, config, assets, audio)
         self.platform = RotatableObject(
@@ -115,11 +131,19 @@ class GroundTower(BaseTower):
         self.barrel_angle = turn_toward(self.barrel_angle, self.aim_angle, max_step)
         self.rotate_to_angle_cached(self.barrel_angle)  # no-op if the step is unchanged
 
+    @property
+    def has_twin_barrels(self) -> bool:
+        """Whether it fires from two barrels: the gun always does, the cannon
+        once upgraded to its last level."""
+        return self.tower_type == GUN_TYPE or (
+            self.tower_type == CANNON_TYPE and self.level == 2
+        )
+
     def _is_attack_ready(self) -> bool:
         return self.now - self.last_reload_time > self.speed
 
     def _shoot(self, target) -> None:
-        if self.tower_type in (1, 3):
+        if self.tower_type in MUZZLE_FLASH_TYPES:
             for pos, deals_damage in self._muzzle_positions():
                 self.bullets.append(
                     MuzzleFlash(target, self, pos, deals_damage, self.barrel_angle)
@@ -139,8 +163,7 @@ class GroundTower(BaseTower):
         perp = Vector2(-fwd.y, fwd.x)
         tip = self.position + fwd * BARREL_FORWARD
 
-        twin = self.tower_type == 1 or (self.tower_type == 3 and self.level == 2)
-        if twin:
+        if self.has_twin_barrels:
             return [
                 (tip + perp * BARREL_SPREAD, True),
                 (tip - perp * BARREL_SPREAD, False),

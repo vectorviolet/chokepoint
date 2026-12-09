@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING
+
 import pygame
 from pygame.math import Vector2
 
@@ -5,6 +7,9 @@ from domain.game_state import GameState, TowerConfig
 from gameplay.combat.projectile import Bomb
 from gameplay.towers.base_tower import BaseTower
 from util.constants import MAX_GAME_SPEED
+
+if TYPE_CHECKING:
+    from domain.protocols import SfxPlayer
 
 BOMB_DROP_INTERVAL_MS = 500
 SHADOW_OFFSET = Vector2(-20, 20)  # world px from the plane's center to its shadow
@@ -24,7 +29,7 @@ class PlaneTower(BaseTower):
         col: int,
         config: TowerConfig,
         assets,
-        audio,
+        audio: "SfxPlayer",
         map_width: int,
     ) -> None:
         super().__init__(tower_type, row, col, config, assets, audio)

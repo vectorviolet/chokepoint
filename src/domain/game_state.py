@@ -8,6 +8,16 @@ if TYPE_CHECKING:
     from gameplay.towers.base_tower import BaseTower
 
 
+# Tower types (1-based, as in config/towers.yaml and the saves).
+GUN_TYPE = 1  # rapid gun: twin barrels
+MISSILE_TYPE = 2  # homing missile: its projectile trails a flame
+CANNON_TYPE = 3  # heavy cannon: twin barrels at its last level
+PLANE_TYPE = 4  # flies over the map; its level is a global upgrade
+GROUND_TOWER_TYPES = (GUN_TYPE, MISSILE_TYPE, CANNON_TYPE)
+# Ground towers whose shot is an instant muzzle flash, not a flying missile.
+MUZZLE_FLASH_TYPES = (GUN_TYPE, CANNON_TYPE)
+
+
 @dataclass
 class WaveDef:
     """Composition + spawn timing for a single wave.
@@ -39,10 +49,52 @@ class TowerConfig:
     # be targeted. 0 = none (every tower but the heavy cannon).
     min_ranges: list[list[int]] = field(default_factory=list)
 
+    # The lookups below take the 1-based tower type and level the rest of the
+    # game uses, and do the `- 1` for the lists above.
+
+    def buy_price(self, tower_type: int) -> int:
+        """The cost of a new tower of `tower_type` (its level-1 price)."""
+        return self.prices[tower_type - 1][0]
+
+    def price_at(self, tower_type: int, level: int) -> int:
+        """The cost to reach `level` of `tower_type`."""
+        return self.prices[tower_type - 1][level - 1]
+
+    def spent_at(self, tower_type: int, level: int) -> int:
+        """Everything paid for a tower at `level`: the purchase plus its upgrades."""
+        return sum(self.prices[tower_type - 1][:level])
+
+    def max_level(self, tower_type: int) -> int:
+        return self.max_levels[tower_type - 1]
+
+    def range_at(self, tower_type: int, level: int) -> int:
+        return self.ranges[tower_type - 1][level - 1]
+
+    def min_range_at(self, tower_type: int, level: int) -> int:
+        """The blind spot's radius at `level`, or 0 if this config has none for
+        that tower (a TowerConfig built without min_ranges)."""
+        if tower_type - 1 < len(self.min_ranges):
+            return self.min_ranges[tower_type - 1][level - 1]
+        return 0
+
+    def damage_at(self, tower_type: int, level: int) -> int:
+        return self.damages[tower_type - 1][level - 1]
+
+    def speed_at(self, tower_type: int, level: int) -> int:
+        return self.speeds[tower_type - 1][level - 1]
+
+    def hp_at(self, tower_type: int, level: int) -> int | None:
+        """Max HP at `level`; None for a tower that can't be hurt (the plane)."""
+        hps = self.hps[tower_type - 1]
+        return None if hps is None else hps[level - 1]
+
+    def shoot_sound(self, tower_type: int) -> str | None:
+        return self.shoot_sounds[tower_type - 1]
+
     @property
     def plane_upgrade_price(self) -> int:
         """The cost of the global plane upgrade (the planes' level-2 price)."""
-        return self.prices[3][1]
+        return self.price_at(PLANE_TYPE, 2)
 
 
 class GameState:

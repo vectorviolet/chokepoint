@@ -246,7 +246,9 @@ draws each part (sprite, platform, turret, shadow) alone and compares its box wi
 
 ### Projectiles / IGameContext
 
-`Projectile` and `MuzzleFlash` (in `src/gameplay/combat/projectile.py`) receive an `IGameContext` on `update()`. `Game` satisfies this protocol via `.enemies`, `.towers`, `.speed`, `.time_ms`, `.map_width`, `.map_height`, `.increase_money()`, `.bomb_landed()`, `.target_hit()` and `.tower_destroyed()`. This avoids circular imports — projectiles never import `Game`.
+`Projectile` and `MuzzleFlash` (in `src/gameplay/combat/projectile.py`) receive an `IGameContext` on `update()`. `Game` satisfies this protocol via `.enemies`, `.towers`, `.tower_grid` (this tick's `TowerGrid` or `None`, which tanks use), `.speed`, `.time_ms`, `.map_width`, `.map_height`, `.increase_money()`, `.bomb_landed()`, `.target_hit()` and `.tower_destroyed()`. This avoids circular imports — projectiles never import `Game`. A shot's shared helpers (`discard_shot`, `is_out_of_bounds`) are in `gameplay/combat/shots.py`; `SfxPlayer` (`play_sfx`) in the same `domain/protocols.py` types the `audio` that towers and the placement controller take.
+
+Tower lookups are `TowerConfig` methods taking the 1-based type and level (`range_at(type, level)`, `buy_price(type)`, `price_at`, ...); don't index its lists with `type - 1`. The tower type numbers (`GUN_TYPE`, `MISSILE_TYPE`, `CANNON_TYPE`, `PLANE_TYPE`, `GROUND_TOWER_TYPES`, `MUZZLE_FLASH_TYPES`) are in `domain/game_state.py`. Enemies are created by `create_enemy()` (`gameplay/combat/enemy_factory.py`, which also holds `TANK_TYPES`): the wave manager and the save's restore both use it.
 
 ### Config files
 

@@ -3,11 +3,8 @@ from collections.abc import Callable
 from pygame.math import Vector2
 
 from util.config_loader import load_wave_compositions
-from gameplay.combat.enemy import Enemy
-from gameplay.combat.tank import Tank
+from gameplay.combat.enemy_factory import TANK_TYPES, create_enemy
 from domain.game_state import GameState, WaveDef
-
-TANK_TYPES = (5, 6)
 
 WAVE_COMPOSITIONS: dict[int, WaveDef] = load_wave_compositions()
 
@@ -93,32 +90,42 @@ class WaveManager:
         now = game_state.time_ms
 
         if self._queue_index < len(self._spawn_queue):
-            if now - self._last_spawn_time >= self._spawn_interval_ms:
-                enemy_type = self._spawn_queue[self._queue_index]
-                self._queue_index += 1
-                self._count_all_time += 1
-                cls = Tank if enemy_type in TANK_TYPES else Enemy
-                enemies.append(
-                    cls(
-                        self._count_all_time,
-                        enemy_type,
-                        game_state.level,
-                        self._waypoints,
-                        self._assets,
-                    )
-                )
-                self._last_spawn_time = now
-                if self._queue_index == len(self._spawn_queue):
-                    self._level_finish_time = now
-
+            self._spawn_step(enemies, game_state, now)
         # `is not None`: 0 is a real time -- a run continued in a fresh
         # process restores its pending wave end at game time 0.
         elif self._level_finish_time is not None and not enemies:
-            if not self._clear_announced:
-                self._clear_announced = True
-                if self.on_wave_cleared is not None:
-                    self.on_wave_cleared()
-                if not game_state.is_started:
-                    return  # paused by the hook: the next wave waits for start
-            if now - self._level_finish_time >= self.LEVEL_END_DELAY_MS:
-                game_state.advance_level()
+            self._finish_wave_step(game_state, now)
+
+    def _spawn_step(self, enemies: list, game_state: GameState, now: float) -> None:
+        """Spawns the next enemy of the queue once the interval has passed."""
+        if now - self._last_spawn_time < self._spawn_interval_ms:
+            return
+        enemy_type = self._spawn_queue[self._queue_index]
+        self._queue_index += 1
+        self._count_all_time += 1
+        enemies.append(
+            create_enemy(
+                self._count_all_time,
+                enemy_type,
+                game_state.level,
+                self._waypoints,
+                self._assets,
+            )
+        )
+        self._last_spawn_time = now
+        if self._queue_index == len(self._spawn_queue):
+            self._level_finish_time = now
+
+    def _finish_wave_step(self, game_state: GameState, now: float) -> None:
+        """The wave's last enemy is gone: announces the clear once (the hook
+        may pause the run, which holds the next wave until start), then moves
+        on to the next wave after LEVEL_END_DELAY_MS."""
+        if not self._clear_announced:
+            self._clear_announced = True
+            if self.on_wave_cleared is not None:
+                self.on_wave_cleared()
+            if not game_state.is_started:
+                return  # paused by the hook: the next wave waits for start
+        assert self._level_finish_time is not None  # update() checked it
+        if now - self._level_finish_time >= self.LEVEL_END_DELAY_MS:
+            game_state.advance_level()

@@ -3,6 +3,8 @@ from typing import TYPE_CHECKING
 import pygame
 from pygame.math import Vector2
 
+from domain.game_state import MISSILE_TYPE
+from gameplay.combat.shots import discard_shot, is_out_of_bounds
 from gameplay.rotatable_object import RotatableObject
 from pygamine import angle_between_points
 
@@ -26,7 +28,7 @@ class Projectile(RotatableObject):
         self.tower = tower
         self.damage = tower.damage
         self._velocity = Vector2(0, 0)
-        if tower.tower_type == 2:
+        if tower.tower_type == MISSILE_TYPE:
             self._attach_trail_flame(tower)
 
     def _attach_trail_flame(self, tower) -> None:
@@ -64,7 +66,7 @@ class Projectile(RotatableObject):
 
     # Takes the battle's state, unlike GameObject.update() (mypy: override).
     def update(self, ctx: "IGameContext") -> None:  # type: ignore[override]
-        if self._is_out_of_bounds(ctx):
+        if is_out_of_bounds(self.position, ctx):
             self._remove()
             return
 
@@ -87,17 +89,8 @@ class Projectile(RotatableObject):
 
         self._move(distance, ctx.speed)
 
-    def _is_out_of_bounds(self, ctx: "IGameContext") -> bool:
-        return (
-            self.position.x < 0
-            or self.position.x > ctx.map_width
-            or self.position.y < 0
-            or self.position.y > ctx.map_height
-        )
-
     def _remove(self) -> None:
-        if self in self.tower.bullets:
-            self.tower.bullets.remove(self)
+        discard_shot(self.tower.bullets, self)
 
     def _explode(self, ctx: "IGameContext") -> None:
         self._remove()
@@ -157,8 +150,7 @@ class MuzzleFlash(RotatableObject):
             self._damage_dealt = True
 
         if ctx.time_ms - self._created_at > self.FLASH_DURATION_MS:
-            if self in self.tower.bullets:
-                self.tower.bullets.remove(self)
+            discard_shot(self.tower.bullets, self)
 
 
 class Bomb(RotatableObject):
@@ -232,8 +224,7 @@ class Bomb(RotatableObject):
         """Lands: damages every enemy within the splash radius once, right
         now (on game time), then tells the context where, for the explosion
         and its sound (cosmetic, on real time: ui.bomb_impact_feedback)."""
-        if self in self.tower.bullets:
-            self.tower.bullets.remove(self)
+        discard_shot(self.tower.bullets, self)
         for enemy in list(ctx.enemies):
             if (enemy.position - self.position).length() <= self.radius:
                 enemy.decrease_hp(self.damage, ctx, self.tower, self.position)

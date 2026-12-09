@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING
+
 import pygame
 from pygamine import ALPHA_BLIT
 from pygamine import AssetManager
@@ -7,12 +9,15 @@ from pygamine import Camera
 from app.key_bindings import TOWER_ACTIONS, KeyBindings
 from app.key_names import key_label
 from util.constants import TILE_SIZE, HALF_TILE
-from domain.game_state import GameState, TowerConfig
+from domain.game_state import PLANE_TYPE, GameState, TowerConfig
 from gameplay.combat.enemy import Enemy
 from gameplay.towers import BaseTower, PlaneTower, TowerFactory
 from ui.game_cursor import BUY_BUTTON, PLACE, SELECT
 from ui.keycaps import fit_text
 from ui.range_ring import draw_range_ring
+
+if TYPE_CHECKING:
+    from domain.protocols import SfxPlayer
 
 # The number badges on the buy bar (they name the player's keys, 1-4 by default), at
 # the authored layout's size (ui_scale 1); they are HUD, so they follow the UI scale
@@ -47,6 +52,8 @@ def tile_rect(row: int, col: int) -> pygame.Rect:
 
 # Multiplied into the tower preview while the hovered tile can't be built on.
 BLOCKED_TINT = (255, 70, 70)
+# Index of the upgraded plane's picture in `_tower_images` (after the four types' level-1 ones).
+UPGRADED_PLANE_IMAGE = 4
 
 
 def shortcut_overhang(ui_scale: float) -> int:
@@ -67,7 +74,7 @@ class TowerPlacementController:
         towers: list[BaseTower],
         tower_config: TowerConfig,
         assets: AssetManager,
-        audio,
+        audio: "SfxPlayer",
         game_state: GameState,
         camera: Camera,
         panel_manager: PanelManager,
@@ -405,7 +412,7 @@ class TowerPlacementController:
             self._feedback.tower_placed(tower.position)
 
     def _can_afford(self, tower_type: int) -> bool:
-        return self._game_state.money >= self._tower_config.prices[tower_type - 1][0]
+        return self._game_state.money >= self._tower_config.buy_price(tower_type)
 
     def _handle_buy_tower_buttons(self, event, mouse_pos: tuple) -> None:
         for i in range(4):
@@ -478,7 +485,7 @@ class TowerPlacementController:
             surface.blit(label, label.get_rect(center=badge.center))
 
     def _is_placeable(self, row: int | None, col: int | None) -> bool:
-        if self.buying_tower_type == 4:
+        if self.buying_tower_type == PLANE_TYPE:
             return True
         if row is None or col is None:
             return False
@@ -521,8 +528,8 @@ class TowerPlacementController:
 
     def _draw_cursor_preview(self, surface: pygame.Surface, mouse_pos: tuple) -> None:
         index = (
-            4
-            if self.buying_tower_type == 4 and self._game_state.planes_upgraded
+            UPGRADED_PLANE_IMAGE
+            if self.buying_tower_type == PLANE_TYPE and self._game_state.planes_upgraded
             else self.buying_tower_type - 1
         )
         mx, my = mouse_pos
@@ -540,14 +547,9 @@ class TowerPlacementController:
         cell_top_left = self._camera.world_to_screen((col * TILE_SIZE, row * TILE_SIZE))
         surface.blit(scaled_tower, cell_top_left)
 
-        world_range = self._tower_config.ranges[self.buying_tower_type - 1][0]
+        world_range = self._tower_config.range_at(self.buying_tower_type, 1)
         scaled_range = int(world_range * self._camera.scale)
-        min_ranges = self._tower_config.min_ranges
-        world_min_range = (
-            min_ranges[self.buying_tower_type - 1][0]
-            if self.buying_tower_type <= len(min_ranges)
-            else 0
-        )
+        world_min_range = self._tower_config.min_range_at(self.buying_tower_type, 1)
         scaled_min_range = int(world_min_range * self._camera.scale)
         center = self._camera.world_to_screen(
             (
@@ -555,7 +557,7 @@ class TowerPlacementController:
                 row * TILE_SIZE + HALF_TILE,
             )
         )
-        buy_price = self._tower_config.prices[self.buying_tower_type - 1][0]
+        buy_price = self._tower_config.buy_price(self.buying_tower_type)
         cannot_afford = self._game_state.money < buy_price
         blocked = tile_blocked or cannot_afford
         self._blit_range_ring(surface, center, scaled_range, blocked, scaled_min_range)

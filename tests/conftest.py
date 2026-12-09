@@ -64,6 +64,7 @@ class FakeContext:
     def __init__(self, *, map_width=3008, map_height=2176, speed=1):
         self.enemies = []
         self.towers = []
+        self.tower_grid = None  # a context may keep no per-tick grid
         self.speed = speed
         self.time_ms = 0.0
         self.map_width = map_width

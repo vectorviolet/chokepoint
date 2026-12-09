@@ -11,7 +11,7 @@ from domain.game_state import GameState, TowerConfig
 from ui.range_ring import draw_range_ring
 
 if TYPE_CHECKING:
-    from domain.protocols import IGameContext
+    from domain.protocols import IGameContext, SfxPlayer
 
 UPGRADE_BTN_OFFSET = Vector2(-55, -105)
 SELL_BTN_OFFSET = Vector2(20, -110)
@@ -30,7 +30,13 @@ class BaseTower(RotatableObject):
     is_flying = False
 
     def __init__(
-        self, tower_type: int, row: int, col: int, config: TowerConfig, assets, audio
+        self,
+        tower_type: int,
+        row: int,
+        col: int,
+        config: TowerConfig,
+        assets,
+        audio: "SfxPlayer",
     ) -> None:
         super().__init__(
             assets.image_path(f"tower_{tower_type}_lvl1"),
@@ -62,30 +68,30 @@ class BaseTower(RotatableObject):
 
     @property
     def range(self) -> int:
-        return self._config.ranges[self.tower_type - 1][self.level - 1]
+        return self._config.range_at(self.tower_type, self.level)
 
     @property
     def min_range(self) -> int:
         """The blind spot's radius: enemies this close or closer can't be
         targeted. 0 for towers without one."""
-        return _min_range(self._config, self.tower_type - 1, self.level - 1)
+        return self._config.min_range_at(self.tower_type, self.level)
 
     @property
     def damage(self) -> int:
-        return self._config.damages[self.tower_type - 1][self.level - 1]
+        return self._config.damage_at(self.tower_type, self.level)
 
     @property
     def speed(self) -> int:
-        return self._config.speeds[self.tower_type - 1][self.level - 1]
+        return self._config.speed_at(self.tower_type, self.level)
 
     @property
     def max_level(self) -> int:
-        return self._config.max_levels[self.tower_type - 1]
+        return self._config.max_level(self.tower_type)
 
     @property
     def spent(self) -> int:
         """Everything paid for this tower: the purchase plus its upgrades."""
-        return sum(self._config.prices[self.tower_type - 1][: self.level])
+        return self._config.spent_at(self.tower_type, self.level)
 
     @property
     def sell_price(self) -> int:
@@ -93,22 +99,19 @@ class BaseTower(RotatableObject):
 
     @property
     def upgrade_price(self) -> int:
-        return self._config.prices[self.tower_type - 1][self.level]
+        return self._config.price_at(self.tower_type, self.level + 1)
 
     @property
     def buy_price(self) -> int:
-        return self._config.prices[self.tower_type - 1][0]
+        return self._config.buy_price(self.tower_type)
 
     @property
     def shoot_sound(self) -> str | None:
-        return self._config.shoot_sounds[self.tower_type - 1]
+        return self._config.shoot_sound(self.tower_type)
 
     @property
     def max_hp(self) -> int | None:
-        hps = self._config.hps[self.tower_type - 1]
-        if hps is None:
-            return None
-        return hps[self.level - 1]
+        return self._config.hp_at(self.tower_type, self.level)
 
     def is_max_level(self) -> bool:
         return self.level >= self.max_level
@@ -117,14 +120,13 @@ class BaseTower(RotatableObject):
         """Config stats at any level of this tower's type -- the info panel
         previews the next level with it. reload_ms is the `speeds` entry
         (ms between shots for ground towers, movement for planes)."""
-        i, j = self.tower_type - 1, level - 1
-        hps = self._config.hps[i]
+        config, tower_type = self._config, self.tower_type
         return {
-            "range": self._config.ranges[i][j],
-            "min_range": _min_range(self._config, i, j),
-            "damage": self._config.damages[i][j],
-            "reload_ms": self._config.speeds[i][j],
-            "max_hp": None if hps is None else hps[j],
+            "range": config.range_at(tower_type, level),
+            "min_range": config.min_range_at(tower_type, level),
+            "damage": config.damage_at(tower_type, level),
+            "reload_ms": config.speed_at(tower_type, level),
+            "max_hp": config.hp_at(tower_type, level),
         }
 
     def record_kill(self, money: int) -> None:
@@ -288,11 +290,3 @@ class BaseTower(RotatableObject):
 
     def work(self, enemies: list, is_started: bool, enemy_grid=None) -> None:
         raise NotImplementedError
-
-
-def _min_range(config: TowerConfig, i: int, j: int) -> int:
-    """config.min_ranges[i][j], or 0 if the config has none for that tower
-    (a TowerConfig built without min_ranges)."""
-    if i < len(config.min_ranges):
-        return config.min_ranges[i][j]
-    return 0
