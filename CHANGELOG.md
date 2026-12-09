@@ -69,6 +69,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - Docs: the itch.io description ends with a Support section linking to Buy Me a Coffee ([#238](https://github.com/vectorviolet/chokepoint/pull/238)).
 - Refactor: the Settings page's code moves out of `Game` into `SettingsScreen` (`src/app/settings_screen.py`) and `Game.__init__` is split into named steps; nothing changes for players ([#239](https://github.com/vectorviolet/chokepoint/pull/239)).
 - Refactor: tower config lookups are `TowerConfig` methods, the shot helpers, the enemy factory and the tower type constants are shared, `WaveManager.update` is split into a spawn and a finish-wave step, and `IGameContext` names `tower_grid`; nothing changes for players ([#245](https://github.com/vectorviolet/chokepoint/pull/245)).
+- Refactor: the battle's tower update, enemy update and drawing are split into named steps; nothing changes for players ([#246](https://github.com/vectorviolet/chokepoint/pull/246)).
 
 ## [1.1.0] – 2026-11-13
 

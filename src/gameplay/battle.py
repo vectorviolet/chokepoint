@@ -214,6 +214,30 @@ class BattleSimulation:
     def _update_towers(self) -> None:
         if self._escaped_unopposed is not None:
             return  # waves_only(): the towers stand idle
+        self._remove_gone_towers()
+        started = self.game_state.is_started
+        # Orphan shots update where their tower was in the order, so the
+        # same shot as before lands first and takes the kill.
+        groups: dict = {}
+        if started:
+            for orphan in self._orphan_tower_shots:
+                key = None if orphan.after is None else id(orphan.after)
+                groups.setdefault(key, []).append(orphan)
+        landed: set = set()
+        if groups:
+            _update_orphans(groups.pop(None, ()), self, landed)
+        positions = self._update_tower_loop(started, groups, landed)
+        for rest in groups.values():  # their tower left unannounced
+            _update_orphans(rest, self, landed)
+        if landed:
+            self._orphan_tower_shots = [
+                o for o in self._orphan_tower_shots if id(o) not in landed
+            ]
+        self._on_tower_positions(positions)
+
+    def _remove_gone_towers(self) -> None:
+        """Drops the towers that should go (destroyed, or a plane that left
+        the map) from `towers`, reporting each one."""
         kept: list[BaseTower] = []
         for tower in self.towers:
             if tower.should_remove():
@@ -229,17 +253,13 @@ class BattleSimulation:
             else:
                 kept.append(tower)
         self.towers[:] = kept
-        started = self.game_state.is_started
-        # Orphan shots update where their tower was in the order, so the
-        # same shot as before lands first and takes the kill.
-        groups: dict = {}
-        if started:
-            for orphan in self._orphan_tower_shots:
-                key = None if orphan.after is None else id(orphan.after)
-                groups.setdefault(key, []).append(orphan)
-        landed: set = set()
-        if groups:
-            _update_orphans(groups.pop(None, ()), self, landed)
+
+    def _update_tower_loop(
+        self, started: bool, groups: dict, landed: set
+    ) -> set[tuple]:
+        """Updates every tower and, while `started`, its bullets, with each
+        tower's orphan `groups` right after it. Returns the positions the
+        towers block."""
         positions: set[tuple] = set()
         # Enemies don't move while towers update, and kills only remove
         # them, which the grid notices: one grid serves the whole loop.
@@ -254,13 +274,7 @@ class BattleSimulation:
                     bullet.update(self)
             if groups:
                 _update_orphans(groups.pop(id(tower), ()), self, landed)
-        for rest in groups.values():  # their tower left unannounced
-            _update_orphans(rest, self, landed)
-        if landed:
-            self._orphan_tower_shots = [
-                o for o in self._orphan_tower_shots if id(o) not in landed
-            ]
-        self._on_tower_positions(positions)
+        return positions
 
     # ── orphan shots ──────────────────────────────────────────────────────────
 
@@ -345,32 +359,41 @@ class BattleSimulation:
         self.tower_grid = TowerGrid(self.towers)
         try:
             for enemy in list(self.enemies):  # copy: reaching the end removes it
-                if enemy.reached_end():
-                    self.enemies.remove(enemy)
-                    escaped_shells = self._tank_removed(enemy)
-                    if escaped_shells and self.game_state.is_started:
-                        # Adopted after the orphan pass above: they move
-                        # now, on the tick their tank escaped, as it skips
-                        # its own bullet update below.
-                        self._update_tank_shells(escaped_shells)
-                    if self._escaped_unopposed is not None:
-                        self._escaped_unopposed.append(enemy)
-                    else:
-                        self._on_enemy_escaped(enemy)
-                    continue
-                if not self.game_state.is_started:
-                    continue
-                enemy.move(self.game_state.speed)
-                if self._escaped_unopposed is not None:
-                    continue  # waves_only(): no fighting
-                if is_armed(enemy):
-                    enemy.update_combat(self)
-                    for bullet in list(enemy.bullets):
-                        bullet.update(self)
+                self._step_enemy(enemy)
         finally:
             self.tower_grid = None
         if self.game_state.selected_enemy not in self.enemies:
             self.game_state.selected_enemy = None  # it died or escaped
+
+    def _step_enemy(self, enemy) -> None:
+        """One tick for `enemy`: it escapes at the end of the path, else it
+        moves and, if armed, fights."""
+        if enemy.reached_end():
+            self._enemy_escaped(enemy)
+            return
+        if not self.game_state.is_started:
+            return
+        enemy.move(self.game_state.speed)
+        if self._escaped_unopposed is not None:
+            return  # waves_only(): no fighting
+        if is_armed(enemy):
+            enemy.update_combat(self)
+            for bullet in list(enemy.bullets):
+                bullet.update(self)
+
+    def _enemy_escaped(self, enemy) -> None:
+        """`enemy` reached the end of the path: it leaves, its shells fly on
+        and the escape is reported."""
+        self.enemies.remove(enemy)
+        escaped_shells = self._tank_removed(enemy)
+        if escaped_shells and self.game_state.is_started:
+            # Adopted after the orphan pass above: they move now, on the
+            # tick their tank escaped, as it skips its own bullet update.
+            self._update_tank_shells(escaped_shells)
+        if self._escaped_unopposed is not None:
+            self._escaped_unopposed.append(enemy)
+        else:
+            self._on_enemy_escaped(enemy)
 
     # ── rendering ─────────────────────────────────────────────────────────────
 
@@ -398,19 +421,8 @@ class BattleSimulation:
         self.tilemap.draw(surface, camera)
         if self.death_feedback is not None:
             self.death_feedback.draw_decals(surface, camera)
-
-        if self._show_placement_ranges():
-            # Before any tower, so no tower is covered by the area.
-            assert self.range_area is not None
-            self.range_area.draw(
-                surface,
-                camera,
-                [t for t in self.towers if not t.is_flying and not t.is_destroyed()],
-            )
-
-        for tower in self.towers:
-            if not tower.is_flying:  # planes come after the explosions
-                self._draw_tower(tower, surface, camera)
+        self._draw_range_area(surface, camera)
+        self._draw_ground_towers(surface, camera)
 
         # Shots whose tower is gone: drawn where its shots would be. A
         # departed plane's bombs keep their layer, with the planes below.
@@ -423,6 +435,33 @@ class BattleSimulation:
                 ground_orphans.append(orphan)
         self._draw_orphans(surface, camera, ground_orphans)
 
+        self._draw_enemies(surface, camera)
+        self._draw_orphans(surface, camera, self._orphan_tank_shells)
+        self._draw_explosions(surface, camera)
+
+        # Planes fly: bombs of planes that left the map first, then each
+        # plane with its shadow, its falling bombs under it and, if
+        # selected, its splash ring.
+        self._draw_orphans(surface, camera, flying_orphans)
+        self._draw_planes(surface, camera)
+        self._draw_hp_bars(surface, camera)
+
+    def _draw_range_area(self, surface: pygame.Surface, camera) -> None:
+        if self._show_placement_ranges():
+            # Before any tower, so no tower is covered by the area.
+            assert self.range_area is not None
+            self.range_area.draw(
+                surface,
+                camera,
+                [t for t in self.towers if not t.is_flying and not t.is_destroyed()],
+            )
+
+    def _draw_ground_towers(self, surface: pygame.Surface, camera) -> None:
+        for tower in self.towers:
+            if not tower.is_flying:  # planes come after the explosions
+                self._draw_tower(tower, surface, camera)
+
+    def _draw_enemies(self, surface: pygame.Surface, camera) -> None:
         for enemy in self.enemies:
             camera.draw(surface, enemy)
             armed = enemy if is_armed(enemy) else None
@@ -433,8 +472,8 @@ class BattleSimulation:
             if armed is not None:
                 for bullet in armed.bullets:
                     camera.draw(surface, bullet)
-        self._draw_orphans(surface, camera, self._orphan_tank_shells)
 
+    def _draw_explosions(self, surface: pygame.Surface, camera) -> None:
         if self.bomb_impacts is not None:
             self.bomb_impacts.draw(surface, camera)
         if self.death_feedback is not None:
@@ -442,14 +481,12 @@ class BattleSimulation:
         if self.hit_feedback is not None:
             self.hit_feedback.draw_sparks(surface, camera)
 
-        # Planes fly: bombs of planes that left the map first, then each
-        # plane with its shadow, its falling bombs under it and, if
-        # selected, its splash ring.
-        self._draw_orphans(surface, camera, flying_orphans)
+    def _draw_planes(self, surface: pygame.Surface, camera) -> None:
         for tower in self.towers:
             if tower.is_flying:
                 self._draw_tower(tower, surface, camera)
 
+    def _draw_hp_bars(self, surface: pygame.Surface, camera) -> None:
         for tower in self.towers:
             hp_bar.draw(
                 surface,
