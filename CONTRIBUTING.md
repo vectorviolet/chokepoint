@@ -93,7 +93,8 @@ Only ship assets whose license allows bundling them in a distributed game; resol
 
 - **Formatting:** Black-compatible, enforced by `ruff format` (line length 88, double quotes,
   otherwise Black's defaults; see `[tool.ruff.format]` in `pyproject.toml`).
-- **Lint:** `ruff check`, deliberately narrow (pyflakes rules only).
+- **Lint:** `ruff check`, deliberately narrow: pyflakes rules plus a complexity gate (`C901`, `PLR0912`,
+  `PLR0915`, `PLR6301`; see `[tool.ruff.lint]` in `pyproject.toml`; tests and scripts are exempt).
 - **CI:** runs both. The `src/pygamine` submodule is excluded; it has its own setup.
 
 Run both locally before committing:

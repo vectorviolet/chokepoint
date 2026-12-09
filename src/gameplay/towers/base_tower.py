@@ -9,7 +9,8 @@ from domain.game_state import GameState, TowerConfig
 from ui.range_ring import draw_range_ring
 
 if TYPE_CHECKING:
-    from domain.protocols import IGameContext, SfxPlayer
+    from domain.protocols import IGameContext
+    from pygamine.ui_widgets.menu_controller import SfxPlayer
 
 # Share of everything spent on a tower (purchase plus upgrades) refunded on sale.
 SELL_REFUND = 0.7

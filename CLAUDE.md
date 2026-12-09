@@ -27,7 +27,7 @@ Never add an asset whose origin and license you can't state.
 
 **Code style:** run `uv run --group dev ruff format .` and `uv run --group dev ruff check .`
 before every commit. Formatting is Black-compatible (`[tool.ruff.format]` in `pyproject.toml`);
-lint is pyflakes-only (`[tool.ruff.lint]`). CI fails on `ruff format --check .` and on lint
+lint is pyflakes plus a complexity gate (`[tool.ruff.lint]`: functions over 10 branches or 30 statements, and methods that never use `self`, fail; tests and scripts are exempt). CI fails on `ruff format --check .` and on lint
 errors. Keep pure reformatting out of feature commits; a repo-wide reformat goes in its own
 commit, with its hash added to `.git-blame-ignore-revs`.
 
@@ -249,7 +249,7 @@ draws each part (sprite, platform, turret, shadow) alone and compares its box wi
 
 ### Projectiles / IGameContext
 
-`Projectile` and `MuzzleFlash` (in `src/gameplay/combat/projectile.py`) receive an `IGameContext` on `update()`. `Game` satisfies this protocol via `.enemies`, `.towers`, `.tower_grid` (this tick's `TowerGrid` or `None`, which tanks use), `.speed`, `.time_ms`, `.map_width`, `.map_height`, `.increase_money()`, `.bomb_landed()`, `.target_hit()` and `.tower_destroyed()`. This avoids circular imports — projectiles never import `Game`. A shot's shared helpers (`discard_shot`, `is_out_of_bounds`) are in `gameplay/combat/shots.py`; `SfxPlayer` (`play_sfx`) in the same `domain/protocols.py` types the `audio` that towers and the placement controller take.
+`Projectile` and `MuzzleFlash` (in `src/gameplay/combat/projectile.py`) receive an `IGameContext` on `update()`. `Game` satisfies this protocol via `.enemies`, `.towers`, `.tower_grid` (this tick's `TowerGrid` or `None`, which tanks use), `.speed`, `.time_ms`, `.map_width`, `.map_height`, `.increase_money()`, `.bomb_landed()`, `.target_hit()` and `.tower_destroyed()`. This avoids circular imports — projectiles never import `Game`. A shot's shared helpers (`discard_shot`, `is_out_of_bounds`) are in `gameplay/combat/shots.py`; `SfxPlayer` (`play_sfx`, from `pygamine.ui_widgets.menu_controller`) types the `audio` that towers take.
 
 Tower lookups are `TowerConfig` methods taking the 1-based type and level (`range_at(type, level)`, `buy_price(type)`, `price_at`, ...); don't index its lists with `type - 1`. The tower type numbers (`GUN_TYPE`, `MISSILE_TYPE`, `CANNON_TYPE`, `PLANE_TYPE`, `GROUND_TOWER_TYPES`, `MUZZLE_FLASH_TYPES`) are in `domain/game_state.py`. Enemies are created by `create_enemy()` (`gameplay/combat/enemy_factory.py`, which also holds `TANK_TYPES`): the wave manager and the save's restore both use it.
 

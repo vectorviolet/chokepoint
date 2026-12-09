@@ -9,7 +9,7 @@ from gameplay.towers.base_tower import BaseTower
 from util.constants import MAX_GAME_SPEED
 
 if TYPE_CHECKING:
-    from domain.protocols import SfxPlayer
+    from pygamine.ui_widgets.menu_controller import SfxPlayer
 
 BOMB_DROP_INTERVAL_MS = 500
 SHADOW_OFFSET = Vector2(-20, 20)  # world px from the plane's center to its shadow

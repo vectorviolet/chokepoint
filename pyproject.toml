@@ -43,8 +43,28 @@ quote-style = "double"
 
 [tool.ruff.lint]
 # Deliberately narrow, like pygamine's: F (pyflakes -- real bugs such as
-# unused imports or undefined names), not pycodestyle's style rules.
-select = ["F"]
+# unused imports or undefined names), not pycodestyle's style rules, plus
+# a complexity gate that keeps functions small: C901 (McCabe complexity),
+# PLR0912 (branches), PLR0915 (statements) and PLR6301 (a method that never
+# uses `self` should be a staticmethod or a function).
+select = ["F", "C901", "PLR0912", "PLR0915", "PLR6301"]
+# PLR6301 is a preview rule; only the rules named in `select` turn on, no
+# other preview behavior.
+preview = true
+explicit-preview-rules = true
+
+[tool.ruff.lint.per-file-ignores]
+# The gate is for the game's code. Tests have long scenario functions and
+# small fakes whose methods ignore `self`; the dev scripts are one-off tools.
+"tests/**" = ["C901", "PLR0912", "PLR0915", "PLR6301"]
+"scripts/**" = ["C901", "PLR0912", "PLR0915", "PLR6301"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-branches = 10
+max-statements = 30
 
 [tool.codespell]
 # Typos plus British -> American spelling (issue #90: American English

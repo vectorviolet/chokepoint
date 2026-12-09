@@ -6,7 +6,7 @@ from gameplay.towers.ground_tower import GroundTower
 from gameplay.towers.plane_tower import PlaneTower
 
 if TYPE_CHECKING:
-    from domain.protocols import SfxPlayer
+    from pygamine.ui_widgets.menu_controller import SfxPlayer
 
 # PLANE_TYPE and GROUND_TOWER_TYPES live in domain.game_state (the lowest layer,
 # so that TowerConfig can use them); gameplay.towers re-exports them.

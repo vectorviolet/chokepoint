@@ -5,13 +5,6 @@ if TYPE_CHECKING:
     from gameplay.combat.targeting import TowerGrid
 
 
-class SfxPlayer(Protocol):
-    """Plays a sound effect by file path: what towers and the placement
-    controller need of the game's audio. The menu demo passes a silent one."""
-
-    def play_sfx(self, path: Any) -> Any: ...
-
-
 class IGameContext(Protocol):
     """Minimal interface required by enemies and projectiles during gameplay.
 
