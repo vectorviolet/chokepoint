@@ -1,10 +1,14 @@
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from pygame.math import Vector2
 
 from util.config_loader import load_wave_compositions
 from gameplay.combat.enemy_factory import TANK_TYPES, create_enemy
 from domain.game_state import GameState, WaveDef
+
+if TYPE_CHECKING:
+    from gameplay.combat.enemy import Enemy
 
 WAVE_COMPOSITIONS: dict[int, WaveDef] = load_wave_compositions()
 
@@ -49,14 +53,16 @@ class WaveManager:
         entry). Timestamps aren't kept, only whether the wave end is pending."""
         return {
             "current_level": self._current_level,
-            "spawn_queue": self._spawn_queue,
+            "spawn_queue": list(self._spawn_queue),
             "queue_index": self._queue_index,
             "spawn_interval_ms": self._spawn_interval_ms,
             "level_finish_pending": self._level_finish_time is not None,
             "count_all_time": self._count_all_time,
         }
 
-    def restore(self, saved: dict, game_state: GameState, enemies: list) -> None:
+    def restore(
+        self, saved: dict, game_state: GameState, enemies: "list[Enemy]"
+    ) -> None:
         """Loads a `to_save()` dict. `game_state` and `enemies` are already
         restored: the saved wave defaults to the state's level, and the clear
         rule reads the enemies."""

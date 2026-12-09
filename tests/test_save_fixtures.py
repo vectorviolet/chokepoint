@@ -13,14 +13,17 @@ Where each file comes from:
   towers, a heavy and a light tank among the enemies, the wave manager one
   enemy short of the end of its queue (`mid_wave`), and the same run once the
   wave was cleared and no enemy was left (`wave_cleared`, level_finish_pending
-  true). The two releases write the same format, so their files hold the same
-  run.
+  true). The two releases write the same format, so their files are
+  byte-identical: the v1.0.0 ones show that a 1.0.0 save loads, not a
+  different format.
 - hand_made_first_format: the oldest key set in git history, from the commit
   that added saving (ffd2144, 2026-07-08): no has_won (added 2026-07-25) and no
   tower kills / money_earned (added 2026-10-26). Cut down from the v1.1.0 run
   by hand.
 - hand_made_required_keys_only: not a released format. Every key that loading
-  treats as optional is left out, which pins each default.
+  treats as optional is left out, which pins each default, except
+  game_state.level: it is kept so the test can tell the wave manager's
+  current_level default (the restored level) from the new run's level 1.
 """
 
 import json
@@ -114,14 +117,13 @@ EXPECTED["hand_made_first_format"] = dict(
     enemy_types={2: 3, 3: 1},
     enemy_hp_total=99 + 39 + 39 + 536,
     wave=dict(
-        current_level=24,
+        current_level=8,  # the file's own: cut down by hand from the wave-24 run
         queue_length=6,
         queue_index=4,
         count_all_time=30,
         finish_pending=False,
     ),
 )
-EXPECTED["hand_made_first_format"]["wave"]["current_level"] = 8
 EXPECTED["hand_made_required_keys_only"] = dict(
     game_state=dict(
         money=None,  # the new run's starting money, filled in by the test
@@ -369,7 +371,15 @@ def test_a_loaded_run_can_keep_playing(new_game, fake_ticks, name):
     game = new_game()
     load_fixture(game, name)
     game.game_state.is_started = True
+    wm = game.wave_manager
+
+    def progress():
+        enemies = [(e.id, tuple(e.position)) for e in game.enemies]
+        return game.game_state.level, wm._queue_index, enemies
+
+    before = progress()
     for _ in range(300):
         fake_ticks["t"] += 1000 / 60
         game.update()
     assert game.game_state.time_ms > 0
+    assert progress() != before  # the wave moved on: enemies walked or spawned
