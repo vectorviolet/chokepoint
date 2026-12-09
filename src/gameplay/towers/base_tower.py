@@ -174,8 +174,8 @@ class BaseTower(RotatableObject):
         self.hp = self.max_hp
 
     def try_upgrade(self, game_state: GameState) -> bool:
-        """Upgrades one level (refilling its HP), pays the price of the level
-        it had and selects it. Refused (False, nothing changes) for a tower
+        """Upgrades one level (refilling its HP), pays that level's price
+        (`upgrade_price`) and selects it. Refused (False, nothing changes) for a tower
         without actions, one at its max level or when the money doesn't
         cover it."""
         if (
