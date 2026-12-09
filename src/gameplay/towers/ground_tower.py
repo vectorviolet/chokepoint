@@ -19,7 +19,7 @@ from gameplay.towers.base_tower import BaseTower
 from util.constants import TICK_MS
 
 if TYPE_CHECKING:
-    from domain.protocols import SfxPlayer
+    from pygamine.ui_widgets.menu_controller import SfxPlayer
 
 BARREL_FORWARD = 26  # px from tower center to barrel tip along aim direction
 BARREL_SPREAD = 8  # px lateral offset from center for twin-barrel towers
