@@ -27,14 +27,14 @@ def make_tower(tower_config, assets, tower_type=1, row=0, col=0, audio=None):
     )
 
 
-# ── work() targeting ─────────────────────────────────────────────────────────
+# ── _aim_and_fire() targeting ─────────────────────────────────────────────────────────
 
 
 def test_work_does_nothing_when_not_started(tower_config, assets):
     tower = make_tower(tower_config, assets)
     enemy = FakeEnemy(tower.position + Vector2(10, 0))
 
-    tower.work([enemy], is_started=False)
+    tower._aim_and_fire([enemy], is_started=False)
 
     assert tower.is_rotated is False
     assert tower.bullets == []
@@ -43,7 +43,7 @@ def test_work_does_nothing_when_not_started(tower_config, assets):
 def test_work_does_nothing_with_no_enemies(tower_config, assets):
     tower = make_tower(tower_config, assets)
 
-    tower.work([], is_started=True)
+    tower._aim_and_fire([], is_started=True)
 
     assert tower.bullets == []
 
@@ -52,7 +52,7 @@ def test_work_ignores_enemies_out_of_range(tower_config, assets):
     tower = make_tower(tower_config, assets)
     far_enemy = FakeEnemy(tower.position + Vector2(tower.range + 500, 0))
 
-    tower.work([far_enemy], is_started=True)
+    tower._aim_and_fire([far_enemy], is_started=True)
 
     assert tower.is_rotated is False
     assert tower.bullets == []
@@ -63,7 +63,7 @@ def test_work_aims_at_the_nearest_in_range_enemy(tower_config, assets):
     near = FakeEnemy(tower.position + Vector2(0, 20))
     far = FakeEnemy(tower.position + Vector2(tower.range - 5, 0))
 
-    tower.work([far, near], is_started=True)
+    tower._aim_and_fire([far, near], is_started=True)
 
     assert tower.aim_angle == pytest.approx(90)
     assert tower.is_rotated is True
@@ -74,7 +74,7 @@ def test_work_shoots_once_the_cooldown_has_elapsed(tower_config, assets):
     enemy = FakeEnemy(tower.position + Vector2(20, 0))
     tower.now = tower.speed + 1
 
-    tower.work([enemy], is_started=True)
+    tower._aim_and_fire([enemy], is_started=True)
 
     assert len(tower.bullets) == 1
     assert isinstance(tower.bullets[0], Projectile)
@@ -86,7 +86,7 @@ def test_work_does_not_shoot_before_the_cooldown_elapses(tower_config, assets):
     enemy = FakeEnemy(tower.position + Vector2(20, 0))
     tower.now = tower.speed  # not yet > speed
 
-    tower.work([enemy], is_started=True)
+    tower._aim_and_fire([enemy], is_started=True)
 
     assert tower.bullets == []
 

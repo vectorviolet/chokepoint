@@ -47,7 +47,8 @@ The main ones, each an attribute of `Game`:
 | `tilemap` | `Tilemap` | The 47×34 tile map loaded from a Tiled `.tmx` file, pre-rendered once |
 | `wave_manager` | `WaveManager` | Reads `config/waves.yaml`, spawns enemies on a timer and advances the round when a wave clears |
 | `hud` | `GameHUD` | Money, lives, round and tower prices; follows `GameState` through its listeners |
-| `tower_controller` | `TowerPlacementController` | Buying, placing, selecting, upgrading and selling towers |
+| `tower_controller` | `TowerPlacementController` | Input, selection and the rules of buying, placing, selecting, upgrading and selling towers |
+| `placement_overlay`, `tower_actions` | `PlacementOverlay`, `TowerActionButtons` | Drawing for the above: the placement grid, cursor preview and key badges (`src/ui/placement_overlay.py`), and the selected tower's sell and upgrade buttons (`src/ui/tower_actions.py`) |
 | `menu_demo` | `MenuDemo` | A live battle that plays itself behind the menus (see below) |
 | `tower_info`, `buy_tooltip` | `TowerInfoPanel`, `BuyTooltip` | The selected tower's stats and upgrade previews, and the hover tooltip on the buy buttons |
 | feedback objects | `KillFeedback`, `LifeLostFeedback`, `PlaceSellFeedback`, `BombImpactFeedback`, `HitFeedback`, `DeathFeedback` | Cosmetic effects (floating rewards, coins, vignette, dust, explosions, hit flashes). They run on real time, so they play out while the game is paused |

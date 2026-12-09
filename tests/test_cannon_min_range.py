@@ -86,7 +86,7 @@ def test_the_cannon_ignores_an_enemy_just_inside_its_min_range(tower_config, ass
     tower = make_tower(tower_config, assets)
     enemy = FakeEnemy(tower.position + Vector2(MIN_RANGE - 1, 0))
 
-    tower.work([enemy], is_started=True)
+    tower._aim_and_fire([enemy], is_started=True)
 
     assert tower.is_rotated is False
     assert tower.bullets == []
@@ -96,7 +96,7 @@ def test_the_cannon_ignores_an_enemy_right_on_its_min_range(tower_config, assets
     tower = make_tower(tower_config, assets)
     enemy = FakeEnemy(tower.position + Vector2(0, MIN_RANGE))
 
-    tower.work([enemy], is_started=True)
+    tower._aim_and_fire([enemy], is_started=True)
 
     assert tower.bullets == []
 
@@ -105,7 +105,7 @@ def test_the_cannon_shoots_an_enemy_just_outside_its_min_range(tower_config, ass
     tower = make_tower(tower_config, assets)
     enemy = FakeEnemy(tower.position + Vector2(MIN_RANGE + 1, 0))
 
-    tower.work([enemy], is_started=True)
+    tower._aim_and_fire([enemy], is_started=True)
 
     assert tower.bullets and tower.bullets[0].target is enemy
 
@@ -115,7 +115,7 @@ def test_other_towers_still_shoot_up_close(tower_config, assets):
         tower = make_tower(tower_config, assets, tower_type=tower_type)
         enemy = FakeEnemy(tower.position + Vector2(10, 0))
 
-        tower.work([enemy], is_started=True)
+        tower._aim_and_fire([enemy], is_started=True)
 
         assert tower.bullets and tower.bullets[0].target is enemy
 
@@ -125,7 +125,7 @@ def test_the_cannon_skips_a_nearer_enemy_in_its_blind_spot(tower_config, assets)
     close = FakeEnemy(tower.position + Vector2(40, 0))
     far = FakeEnemy(tower.position + Vector2(0, 200))
 
-    tower.work([close, far], is_started=True)
+    tower._aim_and_fire([close, far], is_started=True)
 
     assert tower.bullets and tower.bullets[0].target is far
 
@@ -137,13 +137,13 @@ def test_the_cannon_retargets_when_its_target_walks_into_the_blind_spot(
     walker = FakeEnemy(tower.position + Vector2(150, 0))
     other = FakeEnemy(tower.position + Vector2(0, -220))
 
-    tower.work([walker, other], is_started=True)
+    tower._aim_and_fire([walker, other], is_started=True)
     assert tower.bullets[-1].target is walker
 
     walker.position = tower.position + Vector2(MIN_RANGE - 10, 0)
     tower.bullets.clear()
     tower.now += tower.speed + 1  # reloaded again
-    tower.work([walker, other], is_started=True)
+    tower._aim_and_fire([walker, other], is_started=True)
 
     assert tower.bullets and tower.bullets[-1].target is other
 
@@ -208,7 +208,7 @@ def test_the_placement_preview_shows_the_blind_spot(game):
     surface = pygame.Surface(game.window.get_size(), pygame.SRCALPHA)
     center = game.camera.world_to_screen((5 * 64 + 32, 5 * 64 + 32))
 
-    ctrl._draw_cursor_preview(surface, (int(center.x), int(center.y)))
+    game.placement_overlay._draw_cursor_preview(surface, (int(center.x), int(center.y)))
 
     ring = int(MIN_RANGE * game.camera.scale)
     assert _alpha(surface, center + Vector2(0, ring + 20)) > 0  # shaded

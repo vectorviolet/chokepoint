@@ -13,7 +13,7 @@ from app.game import Game
 from gameplay.combat.enemy import Enemy
 from gameplay.combat.projectile import Bomb, MuzzleFlash, Projectile
 from gameplay.towers import TowerFactory
-from gameplay.towers.base_tower import BTN_SIZE, UPGRADE_BTN_OFFSET
+from ui.tower_actions import BTN_SIZE, UPGRADE_BTN_OFFSET
 from pygamine import SaveStore
 from pygamine.app.application import COMMON_RESOLUTIONS
 from ui.tower_info import ARROW, TOWER_INFO_OBJECTS, fire_rate, stat_texts

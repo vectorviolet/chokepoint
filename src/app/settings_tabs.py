@@ -308,7 +308,8 @@ class SettingsTabs:
         self._dragged_row: str | None = None
         self.select(active)
 
-    def tab(self, key: str) -> SettingsTab:
+    @staticmethod
+    def tab(key: str) -> SettingsTab:
         return next(t for t in SETTINGS_TABS if t.key == key)
 
     def select(self, key: str) -> None:

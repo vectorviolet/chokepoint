@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 """Tower placed / sold: a sound and a short effect on the tile (dust when
 placing, coins when selling), on real time and through the camera. Unit
 tests drive PlaceSellFeedback directly; the rest go through the placement
@@ -14,9 +16,11 @@ from pygame.math import Vector2
 import app.game
 from app.game import Game
 from domain.game_state import GameState
+from ui.tower_actions import TowerActionButtons
 from gameplay.combat.tower_placement import TowerPlacementController
 from gameplay.menu_demo import MenuDemo
-from gameplay.towers.base_tower import BTN_SIZE, SELL_BTN_OFFSET
+from gameplay.towers import TowerFactory
+from ui.tower_actions import BTN_SIZE, SELL_BTN_OFFSET
 from pygamine import Camera, SaveStore
 from ui.place_sell_feedback import (
     COIN_LIFE_MS,
@@ -193,15 +197,18 @@ def controller(tower_config, assets):
     c = TowerPlacementController(
         [],
         tower_config,
-        assets,
-        None,
         gs,
         camera,
         {"game": panel},
-        [[True] * 47 for _ in range(34)],
-        3008,
+        SimpleNamespace(
+            buildable_grid=[[True] * 47 for _ in range(34)], map_width=3008
+        ),
+        lambda t, row, col: TowerFactory.create(
+            t, row, col, tower_config, assets, None, 3008
+        ),
         Rect(GAME_AREA),
         KeyBindings(),
+        TowerActionButtons(assets),
         feedback=spy,
     )
     return c, spy, gs, camera

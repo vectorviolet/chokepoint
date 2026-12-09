@@ -405,7 +405,8 @@ class BattleSimulation:
             for bullet in tower.bullets:
                 camera.draw(surface, bullet)
 
-    def _show_placement_ranges(self) -> bool:
+    # A hook: the game overrides it.
+    def _show_placement_ranges(self) -> bool:  # noqa: PLR6301
         """True while the ground towers' merged range area is shown (the game,
         while a tower is being placed and the setting is on); the menu demo
         never."""
@@ -506,6 +507,7 @@ class BattleSimulation:
                 force=enemy is self.game_state.selected_enemy,
             )
 
-    def _draw_orphans(self, surface, camera, orphans) -> None:
+    @staticmethod
+    def _draw_orphans(surface, camera, orphans) -> None:
         for orphan in orphans:
             camera.draw(surface, orphan.shot)

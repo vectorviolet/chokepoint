@@ -18,7 +18,7 @@ SHADOW_OFFSET = Vector2(-20, 20)  # world px from the plane's center to its shad
 class PlaneTower(BaseTower):
     draws_own_bullets = True  # bombs fall from under the plane, not over it
     # Flies over the map: selected by a click on its sprite (not its tile),
-    # with no sell/upgrade buttons -- planes upgrade together (the plane-upgrade button).
+    # with no sell/upgrade buttons (`has_actions`) -- planes upgrade together (the plane-upgrade button).
     is_flying = True
     bomb_interval_ms = BOMB_DROP_INTERVAL_MS
 
@@ -46,10 +46,7 @@ class PlaneTower(BaseTower):
             self._last_bomb_drop_at = self.now
         new_level = game_state.plane_level
         if new_level != self.level:
-            self.level = new_level
-            self.load(
-                self.assets.image_path(f"tower_{self.tower_type}_lvl{self.level}")
-            )
+            self.set_level(new_level)  # a plane has no HP: only the sprite changes
         if game_state.is_started and not self._is_off_map():
             self.position.x += self.speed * game_state.speed
             self.rect.center = self.position
@@ -94,9 +91,6 @@ class PlaneTower(BaseTower):
             (self.position.x + SHADOW_OFFSET.x, self.position.y + SHADOW_OFFSET.y)
         )
 
-    def work(self, enemies: list, is_started: bool, enemy_grid=None) -> None:
-        pass  # Planes are purely cosmetic; they do not attack
-
     def should_remove(self) -> bool:
         return self._is_off_map()
 
@@ -116,26 +110,8 @@ class PlaneTower(BaseTower):
         rect.center = (round(self.position.x), round(self.position.y))
         return rect
 
-    # No sell or upgrade buttons on a selected plane: it can't be sold, and
-    # every plane upgrades at once through the HUD's plane-upgrade button.
-
-    def hits_action_button(self, mouse_pos: tuple, camera) -> bool:
-        return False
-
-    def upgrade(self, mouse_pos: tuple, game_state: GameState, camera) -> None:
-        pass
-
-    def sell(
-        self, mouse_pos: tuple, game_state: GameState, towers: list, camera
-    ) -> None:
-        pass
-
-    def draw_selected_ui(
-        self, surface: pygame.Surface, game_state: GameState, camera
-    ) -> None:
-        pass
-
-    def get_blocking_position(self) -> tuple | None:
+    # Overrides BaseTower's, which answers with the tower's own tile.
+    def get_blocking_position(self) -> tuple | None:  # noqa: PLR6301
         return None  # Planes fly over the map and never block a build tile
 
     def _bomb_would_land_past_the_edge(self) -> bool:

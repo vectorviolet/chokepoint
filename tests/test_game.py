@@ -651,14 +651,14 @@ def test_draw_on_the_game_panel_calls_draw_game_and_shortcuts():
     game.panel_manager.current_panel = "game"
     game.window = pygame.Surface((100, 100))
     game._draw_game = Spy()
-    game.tower_controller = SimpleNamespace(draw_shortcuts=Spy())
+    game.placement_overlay = SimpleNamespace(draw_shortcuts=Spy())
     game.hud_slide = SimpleNamespace(shifted=contextlib.nullcontext)
     game._draw_kill_coins = Spy()
 
     game.draw()
 
     assert len(game._draw_game.calls) == 1
-    assert len(game.tower_controller.draw_shortcuts.calls) == 1
+    assert len(game.placement_overlay.draw_shortcuts.calls) == 1
     assert len(game._draw_kill_coins.calls) == 1
 
 

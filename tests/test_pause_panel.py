@@ -434,7 +434,7 @@ def test_the_menu_fits_at_every_window_size(game, size):
 def test_hud_extras_are_not_drawn_over_the_open_menu(game, monkeypatch):
     calls = []
     monkeypatch.setattr(
-        game.tower_controller, "draw_shortcuts", lambda s: calls.append("badges")
+        game.placement_overlay, "draw_shortcuts", lambda s: calls.append("badges")
     )
     monkeypatch.setattr(game.tower_info, "draw_hp_fill", lambda s: calls.append("hp"))
 
