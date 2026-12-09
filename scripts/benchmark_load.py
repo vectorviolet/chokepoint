@@ -167,9 +167,7 @@ class LoadScenario:
             game.tilemap.map_width,
         )
         if tower_type in GROUND_TYPES and tower.max_level > 1:
-            tower.level = tower.max_level
-            tower.load(game.assets.image_path(f"tower_{tower_type}_lvl{tower.level}"))
-            tower.hp = tower.max_hp
+            tower.set_level(tower.max_level)
         return tower
 
     def _plane(self, spread: bool):

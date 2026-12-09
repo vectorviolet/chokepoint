@@ -271,5 +271,3 @@ def test_draw_renders_shadow_plane_and_range_when_selected(tower_config, assets)
     surface = pygame.Surface((800, 600))
 
     plane.draw(gs, camera, surface)  # must not raise
-
-    plane.work([], True)  # planes attack only through their bombs

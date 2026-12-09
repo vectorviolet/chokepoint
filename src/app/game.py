@@ -78,6 +78,8 @@ from ui.place_sell_feedback import PlaceSellFeedback
 from ui.buy_tooltip import BuyTooltip
 from ui.enemy_hp_label import EnemyHpLabel
 from ui.tower_info import TowerInfoPanel
+from ui.tower_actions import TowerActionButtons
+from ui.placement_overlay import PlacementOverlay
 from ui.pause_panel import PAUSE_PANEL_OBJECTS, PausePanel
 from ui.keycaps import KeycapRenderer, make_key_caps_factory
 from ui.settings_backdrop import (
@@ -88,7 +90,7 @@ from domain.game_state import GameState
 from pygamine import Transform
 from gameplay.tilemap import Tilemap
 from gameplay.combat.tower_placement import TowerPlacementController
-from gameplay.towers import BaseTower
+from gameplay.towers import BaseTower, TowerFactory
 from gameplay.combat.wave_manager import WaveManager
 from gameplay.battle import BattleSimulation
 from gameplay.menu_demo import MenuDemo
@@ -459,28 +461,50 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         )
 
     def _build_tower_controller(self, saved_settings: dict) -> None:
+        self.tower_actions = TowerActionButtons(self.assets)
         self.tower_controller = TowerPlacementController(
             self.towers,
             self.tower_config,
-            self.assets,
-            self.audio,
             self.game_state,
             self.camera,
             self.panel_manager,
-            self.tilemap.buildable_grid,
-            self.tilemap.map_width,
+            self.tilemap,
+            self._make_tower,
             self.game_area,
+            self.key_bindings,
+            self.tower_actions,
             feedback=self.place_sell_feedback,
             enemies=self.enemies,
             on_tower_sold=self._tower_sold,
             on_denied=self._deny_purchase,
-            key_bindings=self.key_bindings,
+        )
+        self.placement_overlay = PlacementOverlay(
+            self.tower_controller,
+            self.assets,
+            self.camera,
+            self.game_area,
+            self.panel_manager,
+            self.key_bindings,
+            self.tower_config,
+            self.game_state,
             ui_scale=self.ui_scale,
         )
         # Keep placing after a placement (the HUD toggle / a Shift press). A
         # global setting: old settings files without it load as off.
         self.keep_placing = bool(
             saved_settings.get("keep_placing", self._default_keep_placing)
+        )
+
+    def _make_tower(self, tower_type: int, row: int, col: int) -> BaseTower:
+        """A new level-1 tower of `tower_type` on tile (row, col), for a purchase."""
+        return TowerFactory.create(
+            tower_type,
+            row,
+            col,
+            self.tower_config,
+            self.assets,
+            self.audio,
+            self.tilemap.map_width,
         )
 
     def _build_hud_extras(self) -> None:
@@ -1036,7 +1060,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     def _reflow_camera(self, new_size: tuple[int, int]) -> None:
         """game_area IS camera.rect (same Rect object, shared by reference
-        with TowerPlacementController too) -- mutating it in place propagates
+        with TowerPlacementController and PlacementOverlay too) -- mutating it in place propagates
         everywhere it's already shared, no reassignment needed."""
         w, h = new_size
         self.game_area.update(0, 0, w, h)
@@ -1047,8 +1071,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         """Rebuilds every panel object against the new canvas size, reusing
         the existing panel_manager (add_object() overwrites by name, so
         stale objects are simply replaced) rather than replacing it -- that
-        keeps TowerPlacementController's stored panel_manager reference
-        valid. GameHUD is re-bound rather than reconstructed so its
+        keeps the stored panel_manager references of TowerPlacementController
+        and PlacementOverlay valid. GameHUD is re-bound rather than reconstructed so its
         already-registered GameState listeners aren't duplicated (GameState
         has no listener-removal mechanism)."""
         # The rebuilt objects replace the focused one: keep it by name.
@@ -1061,7 +1085,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.hud_slide.rebind(self.panel_manager, new_size, self.ui_scale)
         self.fps_counter.ui_scale = self.ui_scale
         self.spend_feedback.ui_scale = self.ui_scale
-        self.tower_controller.set_ui_scale(self.ui_scale)
+        self.placement_overlay.set_ui_scale(self.ui_scale)
         self.settings_screen.bind()
         self._build_menu_controllers()
         self.settings_screen.build_controller(
@@ -1261,7 +1285,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         ):
             self._toggle_music()
 
-    def _read_window_focus(self) -> bool:
+    # A method so tests can replace it on the instance.
+    def _read_window_focus(self) -> bool:  # noqa: PLR6301
         """The window's real focus: the browser's on the web (pygbag's SDL
         doesn't report it reliably), SDL's on the desktop."""
         return web.is_page_focused() if web.is_web() else pygame.key.get_focused()
@@ -1367,7 +1392,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
                 if id(obj) not in popups:
                     obj.draw(canvas)
             if not self._any_popup_open():  # not over a popup's overlay
-                self.tower_controller.draw_shortcuts(canvas)
+                self.placement_overlay.draw_shortcuts(canvas)
                 self.tower_info.draw_hp_fill(canvas)
         self._draw_kill_coins()
         self._draw_fps_counter(canvas)  # over the HUD, under the popups
@@ -1408,7 +1433,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._draw_battle(canvas, self.camera)
         self.place_sell_feedback.draw(canvas, self.camera)
         self.kill_feedback.draw_texts(canvas, self.camera)
-        self.tower_controller.draw(canvas, self.mouse.position)
+        self.placement_overlay.draw(canvas, self.mouse.position)
         self._draw_selected_tower_ui()
         self.enemy_hp_label.draw(canvas, self.camera, self._selected_enemy())
         if self._show_debug_borders and not self._any_popup_open():
@@ -1454,7 +1479,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         if self.tower_controller.is_construct_mode():
             return
         if selected := self._selected_tower():
-            selected.draw_selected_ui(self.window, self.game_state, self.camera)
+            self.tower_actions.draw(self.window, selected, self.game_state, self.camera)
 
     # ── debug ─────────────────────────────────────────────────────────────────
 

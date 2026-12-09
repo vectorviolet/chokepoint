@@ -38,7 +38,5 @@ class TowerFactory:
         else:
             tower = GroundTower(tower_type, row, col, config, assets, audio)
         if level != 1:
-            tower.level = level
-            tower.load(assets.image_path(f"tower_{tower_type}_lvl{level}"))
-            tower.hp = tower.max_hp
+            tower.set_level(level)
         return tower

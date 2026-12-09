@@ -720,17 +720,17 @@ def test_the_keyboard_camera_reads_the_held_keys_of_the_bindings(held):
 
 
 def test_the_badges_name_the_players_keys_and_follow_every_change(run, monkeypatch):
-    controller = run.tower_controller
+    overlay = run.placement_overlay
     drawn = []
     monkeypatch.setattr(
-        controller,
+        overlay,
         "_shortcut_label",
         lambda text, max_width: drawn.append(text) or pygame.Surface((10, 10)),
     )
 
     def badges():
         drawn.clear()
-        controller.draw_shortcuts(pygame.Surface((1920, 1080)))
+        overlay.draw_shortcuts(pygame.Surface((1920, 1080)))
         return list(drawn)
 
     assert badges() == ["1", "2", "3", "4"]
@@ -753,16 +753,14 @@ def test_a_long_key_name_still_fits_its_badge(run, scale_size):
     run.window = pygame.Surface(scale_size)
     run.set_size(scale_size)
     run.on_canvas_resized(scale_size)
-    controller = run.tower_controller
+    overlay = run.placement_overlay
     run.key_bindings.rebind("tower_1", pygame.K_PRINTSCREEN)
     run.key_bindings.rebind("tower_2", pygame.K_NUMLOCKCLEAR)
     button = run.panel_manager["game"]["buy_tower_1"]
-    label = controller._shortcut_label(
-        "PRINT SCREEN SYSRQ LONG", button.rect.width - 10
-    )
+    label = overlay._shortcut_label("PRINT SCREEN SYSRQ LONG", button.rect.width - 10)
     assert label.get_width() <= button.rect.width - 10
     surface = pygame.Surface(scale_size)
-    controller.draw_shortcuts(surface)  # does not raise
+    overlay.draw_shortcuts(surface)  # does not raise
 
 
 # ── the keycaps and the layout ───────────────────────────────────────────────

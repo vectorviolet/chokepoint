@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 """Clicking an enemy selects it and shows its HP as numbers (issue #7)."""
 
 import pygame
@@ -7,6 +9,7 @@ from pygame.math import Vector2
 from domain.game_state import GameState
 from gameplay.battle import BattleSimulation
 from gameplay.combat.enemy import Enemy
+from ui.tower_actions import TowerActionButtons
 from gameplay.combat.tower_placement import (
     ENEMY_CLICK_PADDING,
     TowerPlacementController,
@@ -62,15 +65,18 @@ def make_controller(tower_config, assets, enemies, towers=None):
     controller = TowerPlacementController(
         towers if towers is not None else [],
         tower_config,
-        assets,
-        None,
         gs,
         make_camera(),
         {"game": panel},
-        [[True] * 47 for _ in range(34)],
-        MAP_WIDTH,
+        SimpleNamespace(
+            buildable_grid=[[True] * 47 for _ in range(34)], map_width=MAP_WIDTH
+        ),
+        lambda t, row, col: TowerFactory.create(
+            t, row, col, tower_config, assets, None, MAP_WIDTH
+        ),
         Rect(GAME_AREA),
         KeyBindings(),
+        TowerActionButtons(assets),
         enemies=enemies,
     )
     return controller, gs

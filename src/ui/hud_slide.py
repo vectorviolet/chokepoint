@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from pygamine import PanelManager
 
 from domain.game_state import GameState
-from gameplay.combat.tower_placement import shortcut_overhang
+from ui.placement_overlay import shortcut_overhang
 from ui.tower_info import TOWER_INFO_OBJECTS
 
 SLIDE_MS = 200

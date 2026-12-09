@@ -3,7 +3,7 @@ the old full scans picked: the same enemy for ground towers and the same
 tower for tanks, ties included.
 
 The old algorithms are kept below as reference implementations, copied
-from GroundTower.work and Tank._nearest_tower before the grid, and every
+from GroundTower._aim_and_fire and Tank._nearest_tower before the grid, and every
 test compares the two on seeded random layouts.
 """
 
@@ -25,7 +25,7 @@ RANGES = (160, 192, 224, 256, 288)  # every ground tower range in towers.yaml
 
 
 def reference_enemy(enemies, position, radius, min_radius=0):
-    """GroundTower.work's old choice: the index of the enemy it aimed at,
+    """GroundTower._aim_and_fire's old choice: the index of the enemy it aimed at,
     or None. With a `min_radius` (the heavy cannon's blind spot, #11),
     enemies at that distance or closer are left out of the same scan first;
     with the default 0 this is the old code unchanged."""
@@ -413,7 +413,7 @@ def test_a_whole_battle_plays_out_exactly_as_before(
     tilemap = Tilemap("assets/maps/tiled_tilemap.tmx")
     with_grid = _run_demo(tilemap, assets, tower_config, seed, 1500)
 
-    monkeypatch.setattr(GroundTower, "work", _reference_work)
+    monkeypatch.setattr(GroundTower, "_aim_and_fire", _reference_work)
     monkeypatch.setattr(Tank, "_nearest_tower", _reference_nearest_tower)
     monkeypatch.setattr(targeting.EnemyGrid, "nearest_in_range", None)
     monkeypatch.setattr(targeting.TowerGrid, "nearest", None)

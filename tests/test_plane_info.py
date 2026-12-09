@@ -14,7 +14,7 @@ from app.game import Game
 from gameplay.combat.enemy import Enemy
 from gameplay.combat.tower_placement import ENEMY_CLICK_PADDING
 from gameplay.towers import TowerFactory
-from gameplay.towers.base_tower import BTN_SIZE, SELL_BTN_OFFSET
+from ui.tower_actions import BTN_SIZE, SELL_BTN_OFFSET
 from gameplay.towers.plane_tower import BOMB_DROP_INTERVAL_MS
 from pygamine import SaveStore
 from ui.tower_info import (

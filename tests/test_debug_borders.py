@@ -470,7 +470,7 @@ def test_object_at_picks_in_click_order_and_changes_nothing(game, tower_config):
 
 
 def test_object_at_is_none_over_the_selected_towers_sell_and_upgrade_buttons(game):
-    from gameplay.towers.base_tower import BTN_SIZE, SELL_BTN_OFFSET, UPGRADE_BTN_OFFSET
+    from ui.tower_actions import BTN_SIZE, SELL_BTN_OFFSET, UPGRADE_BTN_OFFSET
 
     game.camera.center_on((1500, 1000))
     tower = add_tower(game, 2, 15, 25)  # upgradable: it has both buttons
@@ -485,7 +485,7 @@ def test_object_at_is_none_over_the_selected_towers_sell_and_upgrade_buttons(gam
         game.game_state.selected_tower = None
         assert game.tower_controller.object_at(point) is behind  # not selected
         game.game_state.selected_tower = tower
-        assert tower.hits_action_button(point, game.camera)
+        assert game.tower_actions.hits_button(tower, point, game.camera)
         assert game.tower_controller.object_at(point) is None  # a click sells
         game.enemies.remove(behind)
 

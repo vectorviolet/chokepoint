@@ -8,6 +8,7 @@ import pytest
 
 from app.game import Game
 from gameplay.towers import TowerFactory
+from ui.tower_actions import TowerActionButtons
 from ui.game_hud import SPEND_TINT_MS
 from ui.hud_slide import PLACEMENT_HIDDEN, SLIDE_MS
 from ui.spend_feedback import TEXT_LIFE_MS
@@ -178,7 +179,7 @@ def test_the_selected_towers_buttons_are_neither_drawn_nor_clickable(game):
     start_placing(game)
     game.game_state.selected_tower = tower  # (a pick clears it; set it after)
     drawn = []
-    tower.draw_selected_ui = lambda *args: drawn.append(args)
+    game.tower_actions.draw = lambda *args: drawn.append(args)
 
     game._draw_selected_tower_ui()
     sell = tower.position + pygame.Vector2(30, -60)
@@ -309,7 +310,7 @@ def test_upgrading_a_tower_shows_the_effect_once(game):
     )
     game.towers.append(tower)
     game.game_state.selected_tower = tower
-    upgrade_pos = tower._upgrade_hit_rect(game.camera).center
+    upgrade_pos = TowerActionButtons.upgrade_rect(tower, game.camera).center
 
     click(game, upgrade_pos)
 

@@ -19,6 +19,7 @@ from gameplay.combat.tank import Tank, TankBullet
 from gameplay.menu_demo import MenuDemo
 from gameplay.towers import TowerFactory
 from pygamine import SaveStore
+from ui.tower_actions import TowerActionButtons
 
 MISSILE, RAPID = 2, 1
 TANK = 5
@@ -258,7 +259,9 @@ def test_the_last_tanks_shell_moves_on_the_tick_auto_pause_stops_the_run(
 def sell(game, tower):
     game.game_state.selected_tower = tower
     mouse = game.tower_controller  # sold through the real controller
-    assert mouse._handle_tower_actions(tower._sell_hit_rect(game.camera).center)
+    assert mouse._handle_tower_actions(
+        TowerActionButtons.sell_rect(tower, game.camera).center
+    )
     assert tower not in game.towers
 
 

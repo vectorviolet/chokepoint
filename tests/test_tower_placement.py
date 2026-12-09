@@ -3,6 +3,9 @@ from pygame import Rect
 
 from domain.game_state import GameState
 from gameplay.combat.tower_placement import TowerPlacementController
+from ui.placement_overlay import PlacementOverlay
+from ui.tower_actions import TowerActionButtons
+from types import SimpleNamespace
 from gameplay.tilemap import Tilemap
 from pygamine import Camera
 from gameplay.towers import TowerFactory
@@ -62,17 +65,31 @@ def make_controller(
     controller = TowerPlacementController(
         towers if towers is not None else [],
         tower_config,
-        assets,
-        FakeAudio(),
         gs,
         camera,
         {"game": panel},
-        grid,
-        MAP_WIDTH,
+        SimpleNamespace(buildable_grid=grid, map_width=MAP_WIDTH),
+        lambda t, row, col: TowerFactory.create(
+            t, row, col, tower_config, assets, FakeAudio(), MAP_WIDTH
+        ),
         Rect(GAME_AREA),
         KeyBindings(),
+        TowerActionButtons(assets),
     )
     return controller, panel, gs
+
+
+def make_overlay(controller, tower_config, assets):
+    return PlacementOverlay(
+        controller,
+        assets,
+        controller._camera,
+        controller._game_area,
+        controller._panel_manager,
+        controller._key_bindings,
+        tower_config,
+        controller._game_state,
+    )
 
 
 def make_tower(tower_config, assets, *, tower_type=GROUND_TYPE, row=0, col=0):
@@ -193,7 +210,7 @@ def test_is_placeable_plane_type_ignores_the_buildable_grid(tower_config, assets
     )
     controller.buying_tower_type = PLANE_TYPE
 
-    assert controller._is_placeable(0, 0) is True
+    assert controller.is_placeable(0, 0) is True
 
 
 def test_is_placeable_ground_type_requires_a_buildable_cell(tower_config, assets):
@@ -202,8 +219,8 @@ def test_is_placeable_ground_type_requires_a_buildable_cell(tower_config, assets
     controller, _, _ = make_controller(tower_config, assets, buildable_grid=grid)
     controller.buying_tower_type = GROUND_TYPE
 
-    assert controller._is_placeable(5, 5) is False
-    assert controller._is_placeable(5, 6) is True
+    assert controller.is_placeable(5, 5) is False
+    assert controller.is_placeable(5, 6) is True
 
 
 def test_map_obstacles_prevent_ground_tower_placement(tower_config, assets):
@@ -214,8 +231,8 @@ def test_map_obstacles_prevent_ground_tower_placement(tower_config, assets):
     controller.buying_tower_type = GROUND_TYPE
 
     # Tile object 102 occupies the grass cell at row 16, col 11.
-    assert controller._is_placeable(16, 11) is False
-    assert controller._is_placeable(16, 12) is True
+    assert controller.is_placeable(16, 11) is False
+    assert controller.is_placeable(16, 12) is True
 
 
 def test_is_placeable_rejects_a_cell_already_occupied_by_a_blocking_tower(
@@ -225,16 +242,16 @@ def test_is_placeable_rejects_a_cell_already_occupied_by_a_blocking_tower(
     controller.buying_tower_type = GROUND_TYPE
     controller.tower_positions = [(5, 5)]
 
-    assert controller._is_placeable(5, 5) is False
+    assert controller.is_placeable(5, 5) is False
 
 
 def test_is_placeable_rejects_out_of_bounds_cells(tower_config, assets):
     controller, _, _ = make_controller(tower_config, assets)
     controller.buying_tower_type = GROUND_TYPE
 
-    assert controller._is_placeable(None, None) is False
-    assert controller._is_placeable(-1, 0) is False
-    assert controller._is_placeable(0, 999) is False
+    assert controller.is_placeable(None, None) is False
+    assert controller.is_placeable(-1, 0) is False
+    assert controller.is_placeable(0, 999) is False
 
 
 def test_purchase_places_a_tower_and_deducts_its_price(tower_config, assets):
@@ -410,7 +427,7 @@ def test_draw_is_a_no_op_outside_construct_mode(tower_config, assets):
     surface = pygame.Surface((1536, 1080))
     surface.fill((1, 2, 3))
 
-    controller.draw(surface, mouse_pos=(100, 100))
+    make_overlay(controller, tower_config, assets).draw(surface, mouse_pos=(100, 100))
 
     assert surface.get_at((0, 0))[:3] == (1, 2, 3)
 
@@ -421,7 +438,9 @@ def test_draw_in_construct_mode_does_not_raise(tower_config, assets):
     controller.update_cursor((5 * TILE_SIZE, 5 * TILE_SIZE))
     surface = pygame.Surface((1536, 1080))
 
-    controller.draw(surface, mouse_pos=(5 * TILE_SIZE, 5 * TILE_SIZE))
+    make_overlay(controller, tower_config, assets).draw(
+        surface, mouse_pos=(5 * TILE_SIZE, 5 * TILE_SIZE)
+    )
 
 
 def test_draw_cursor_preview_outside_the_game_area_does_not_raise(tower_config, assets):
@@ -429,14 +448,16 @@ def test_draw_cursor_preview_outside_the_game_area_does_not_raise(tower_config, 
     controller.buying_tower_type = GROUND_TYPE
     surface = pygame.Surface((1536, 1080))
 
-    controller.draw(surface, mouse_pos=(GAME_AREA.right + 50, 50))
+    make_overlay(controller, tower_config, assets).draw(
+        surface, mouse_pos=(GAME_AREA.right + 50, 50)
+    )
 
 
 def test_draw_shortcuts_does_not_raise(tower_config, assets):
     controller, _, _ = make_controller(tower_config, assets)
     surface = pygame.Surface((1920, 1080))
 
-    controller.draw_shortcuts(surface)
+    make_overlay(controller, tower_config, assets).draw_shortcuts(surface)
 
 
 # ── right click / planes / grid overlay ─────────────────────────────────────
@@ -485,7 +506,7 @@ def test_grid_overlay_only_draws_the_tiles_inside_the_viewport(tower_config, ass
     controller.buying_tower_type = GROUND_TYPE
     surface = CountingSurface(GAME_AREA.size)
 
-    controller._draw_grid_overlay(surface)
+    make_overlay(controller, tower_config, assets)._draw_grid_overlay(surface)
 
     visible_cols = (
         GAME_AREA.width // TILE_SIZE + 1
@@ -688,7 +709,7 @@ def test_the_tower_being_placed_can_always_be_dropped(tower_config, assets):
 # ── the blocked-tile preview tint (#69) ─────────────────────────────────────
 
 
-def _previewed_image(controller, monkeypatch, col, row):
+def _previewed_image(controller, overlay, monkeypatch, col, row):
     """The (unscaled) tower image the cursor preview draws over (col, row)."""
     scaled = []
     real = controller._camera.scale_image
@@ -699,7 +720,7 @@ def _previewed_image(controller, monkeypatch, col, row):
     )
     pos = _tile_pos(col, row)
     controller.update_cursor(pos)
-    controller._draw_cursor_preview(pygame.Surface(GAME_AREA.size), pos)
+    overlay._draw_cursor_preview(pygame.Surface(GAME_AREA.size), pos)
     return scaled[0]
 
 
@@ -711,10 +732,11 @@ def test_the_preview_is_tinted_red_over_an_unbuildable_tile(
     controller, panel, gs = make_controller(tower_config, assets, buildable_grid=grid)
     controller.buying_tower_type = GROUND_TYPE
 
-    image = _previewed_image(controller, monkeypatch, 5, 5)
+    overlay = make_overlay(controller, tower_config, assets)
+    image = _previewed_image(controller, overlay, monkeypatch, 5, 5)
 
-    assert image is controller._blocked_tower_images[GROUND_TYPE - 1]
-    normal = controller._tower_images[GROUND_TYPE - 1]
+    assert image is overlay._blocked_tower_images[GROUND_TYPE - 1]
+    normal = overlay._tower_images[GROUND_TYPE - 1]
     w, h = normal.get_size()
     opaque = [
         (x, y) for y in range(h) for x in range(w) if normal.get_at((x, y)).a == 255
@@ -734,18 +756,20 @@ def test_the_preview_is_tinted_red_over_an_occupied_tile(
     controller.buying_tower_type = GROUND_TYPE
     controller.tower_positions.add((5, 5))
 
-    image = _previewed_image(controller, monkeypatch, 5, 5)
+    overlay = make_overlay(controller, tower_config, assets)
+    image = _previewed_image(controller, overlay, monkeypatch, 5, 5)
 
-    assert image is controller._blocked_tower_images[GROUND_TYPE - 1]
+    assert image is overlay._blocked_tower_images[GROUND_TYPE - 1]
 
 
 def test_the_preview_is_untinted_over_a_free_tile(tower_config, assets, monkeypatch):
     controller, panel, gs = make_controller(tower_config, assets)
     controller.buying_tower_type = GROUND_TYPE
 
-    image = _previewed_image(controller, monkeypatch, 5, 5)
+    overlay = make_overlay(controller, tower_config, assets)
+    image = _previewed_image(controller, overlay, monkeypatch, 5, 5)
 
-    assert image is controller._tower_images[GROUND_TYPE - 1]
+    assert image is overlay._tower_images[GROUND_TYPE - 1]
 
 
 def test_a_plane_preview_is_never_tinted(tower_config, assets, monkeypatch):
@@ -753,9 +777,10 @@ def test_a_plane_preview_is_never_tinted(tower_config, assets, monkeypatch):
     controller, panel, gs = make_controller(tower_config, assets, buildable_grid=grid)
     controller.buying_tower_type = PLANE_TYPE
 
-    image = _previewed_image(controller, monkeypatch, 5, 5)
+    overlay = make_overlay(controller, tower_config, assets)
+    image = _previewed_image(controller, overlay, monkeypatch, 5, 5)
 
-    assert image is controller._tower_images[PLANE_TYPE - 1]
+    assert image is overlay._tower_images[PLANE_TYPE - 1]
 
 
 def test_a_placement_click_on_the_selected_towers_sell_or_upgrade_button_does_neither(
@@ -770,7 +795,10 @@ def test_a_placement_click_on_the_selected_towers_sell_or_upgrade_button_does_ne
     gs.selected_tower = tower
     start = gs.money
     camera = controller._camera
-    for rect in (tower._sell_hit_rect(camera), tower._upgrade_hit_rect(camera)):
+    for rect in (
+        TowerActionButtons.sell_rect(tower, camera),
+        TowerActionButtons.upgrade_rect(tower, camera),
+    ):
         controller.buying_tower_type = GROUND_TYPE
         pos = rect.center
         controller.update_cursor(pos)
@@ -781,3 +809,67 @@ def test_a_placement_click_on_the_selected_towers_sell_or_upgrade_button_does_ne
         assert gs.selected_tower is tower
     price = tower_config.prices[GROUND_TYPE - 1][0]
     assert start - gs.money == price * (len(controller._towers) - 1)
+
+
+def _click_button(controller, tower, rect_of):
+    pos = rect_of(tower, controller._camera).center
+    controller.update_cursor(pos)
+    controller.handle_event(buy_button_event(), mouse_pos=pos)
+
+
+def test_a_click_on_the_upgrade_button_without_money_still_keeps_the_tower_selected(
+    tower_config, assets
+):
+    controller, _, gs = make_controller(tower_config, assets)
+    other = make_tower(tower_config, assets, tower_type=2, row=10, col=10)
+    tower = make_tower(tower_config, assets, tower_type=2, row=3, col=3)
+    controller._towers.extend([tower, other])
+    gs.selected_tower = tower
+    gs.money = tower.upgrade_price - 1
+
+    _click_button(controller, tower, TowerActionButtons.upgrade_rect)
+
+    assert tower.level == 1
+    assert gs.money == tower.upgrade_price - 1
+    assert gs.selected_tower is tower  # and the click selected nothing else
+
+
+def test_a_click_on_the_upgrade_button_upgrades_and_selects_the_tower(
+    tower_config, assets
+):
+    controller, _, gs = make_controller(tower_config, assets)
+    tower = make_tower(tower_config, assets, tower_type=2, row=3, col=3)
+    controller._towers.append(tower)
+    gs.selected_tower = tower
+    gs.money = tower.upgrade_price
+
+    _click_button(controller, tower, TowerActionButtons.upgrade_rect)
+
+    assert tower.level == 2
+    assert gs.money == 0
+    assert gs.selected_tower is tower
+
+
+def test_a_click_on_the_sell_button_sells_in_order_and_tells_the_game(
+    tower_config, assets
+):
+    controller, _, gs = make_controller(tower_config, assets)
+    tower = make_tower(tower_config, assets, tower_type=2, row=3, col=3)
+    controller._towers.append(tower)
+    gs.selected_tower = tower
+    gs.money = 0
+    events = []
+    controller._on_tower_sold = lambda t, index: events.append(
+        ("sold", t, index, gs.selected_tower, gs.money, t in controller._towers)
+    )
+    controller._feedback = SimpleNamespace(
+        tower_sold=lambda pos: events.append(("feedback", gs.selected_tower))
+    )
+
+    _click_button(controller, tower, TowerActionButtons.sell_rect)
+
+    # Paid and removed, selection cleared, then the hook, then the feedback.
+    assert events == [
+        ("sold", tower, 0, None, tower.sell_price, False),
+        ("feedback", None),
+    ]

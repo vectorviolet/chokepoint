@@ -12,7 +12,7 @@ import app.game
 import app.settings_tabs
 from app import ui_steps
 from app.game import CORNER_ANCHOR, CORNER_PANELS, Game
-from gameplay.combat.tower_placement import SHORTCUT_RADIUS
+from ui.placement_overlay import SHORTCUT_RADIUS
 from pygamine import SaveStore
 from pygamine.util.localization import localization
 from ui.hud_slide import BUY_BUTTONS
@@ -526,7 +526,7 @@ def test_prices_and_badges_stay_in_and_on_the_buy_bar_at_every_step(
             assert bar.contains(button), (i, step, size)
             assert fee.top >= button.bottom - 2, (i, step)  # under its button
         radius = max(1, round(SHORTCUT_RADIUS * game.ui_scale))
-        assert game.tower_controller._shortcut_radius == radius
+        assert game.placement_overlay._shortcut_radius == radius
         # The badges are over the HUD bar's edge by the overhang the slide uses.
         assert game.hud_slide.groups["tower_bar"].margin == round(8 * game.ui_scale)
 

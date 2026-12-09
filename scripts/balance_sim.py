@@ -194,12 +194,9 @@ class Sim:
         price = tower.upgrade_price
         if self.gs.money < price:
             return WAIT
-        # A click on the tower's own upgrade button.
-        camera = self.game.camera
-        level = tower.level
-        tower.upgrade(tower._upgrade_hit_rect(camera).center, self.gs, camera)
-        self.gs.selected_tower = None
-        if tower.level == level:
+        refused = not tower.try_upgrade(self.gs)
+        self.gs.selected_tower = None  # the upgrade selects the tower
+        if refused:
             raise RuntimeError(f"upgrading {tower} was refused")
         self.spent_by_type[step.tower_type] += price
         return DONE

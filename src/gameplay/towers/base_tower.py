@@ -4,18 +4,12 @@ import pygame
 from pygame.math import Vector2
 
 from util.constants import TILE_SIZE, HALF_TILE
-from util.text import money
 from gameplay.rotatable_object import RotatableObject
-from pygamine import StateObject
 from domain.game_state import GameState, TowerConfig
 from ui.range_ring import draw_range_ring
 
 if TYPE_CHECKING:
     from domain.protocols import IGameContext, SfxPlayer
-
-UPGRADE_BTN_OFFSET = Vector2(-55, -105)
-SELL_BTN_OFFSET = Vector2(20, -110)
-BTN_SIZE = (50, 50)
 
 # Share of everything spent on a tower (purchase plus upgrades) refunded on sale.
 SELL_REFUND = 0.7
@@ -26,7 +20,7 @@ class BaseTower(RotatableObject):
     # layers its own (the plane, with bombs under it) sets True.
     draws_own_bullets = False
     # True for a tower that flies (the plane): it's clicked by its sprite,
-    # not its tile, and has no sell/upgrade buttons.
+    # not its tile, and has no sell/upgrade buttons (see `has_actions`).
     is_flying = False
 
     def __init__(
@@ -44,7 +38,6 @@ class BaseTower(RotatableObject):
         )
         self.assets = assets
         self.audio = audio
-        self._price_font = pygame.font.Font(assets.font_path("fira_sans"), 17)
         self.tower_type = tower_type
         self.row = row
         self.col = col
@@ -156,37 +149,7 @@ class BaseTower(RotatableObject):
             self.destruction_reported = True
             ctx.tower_destroyed(self)
 
-    # ── action hit-rects (screen space, zoom-aware) ───────────────────────────
-
-    def _upgrade_hit_rect(self, camera) -> pygame.Rect:
-        screen = camera.world_to_screen(self.position)
-        return pygame.Rect(
-            screen.x + UPGRADE_BTN_OFFSET.x,
-            screen.y + UPGRADE_BTN_OFFSET.y,
-            *BTN_SIZE,
-        )
-
-    def _sell_hit_rect(self, camera) -> pygame.Rect:
-        screen = camera.world_to_screen(self.position)
-        return pygame.Rect(
-            screen.x + SELL_BTN_OFFSET.x,
-            screen.y + SELL_BTN_OFFSET.y,
-            *BTN_SIZE,
-        )
-
     # ── shared actions ────────────────────────────────────────────────────────
-
-    def hits_action_button(self, mouse_pos: tuple, camera) -> bool:
-        """Whether mouse_pos is on this tower's upgrade (below max level) or
-        sell button -- the buttons shown while it's selected. A destroyed
-        tower shows and takes neither."""
-        if self.is_destroyed():
-            return False
-        if self._sell_hit_rect(camera).collidepoint(mouse_pos):
-            return True
-        return not self.is_max_level() and self._upgrade_hit_rect(camera).collidepoint(
-            mouse_pos
-        )
 
     def is_destroyed(self) -> bool:
         """Its HP has run out (a tank's hit took it to 0 or below) but the
@@ -196,33 +159,47 @@ class BaseTower(RotatableObject):
         the map, this is only about HP."""
         return self.hp is not None and self.hp <= 0
 
-    def upgrade(self, mouse_pos: tuple, game_state: GameState, camera) -> None:
+    @property
+    def has_actions(self) -> bool:
+        """Whether it can be sold and upgraded by the player (and shows the
+        buttons for it): a ground tower that is still standing. A plane is
+        never sold (all planes upgrade together, through the HUD) and a
+        destroyed tower is gone on the battle's next tick."""
+        return not self.is_flying and not self.is_destroyed()
+
+    def set_level(self, level: int) -> None:
+        """Puts the tower at `level`: that level's sprite and full HP."""
+        self.level = level
+        self.load(self.assets.image_path(f"tower_{self.tower_type}_lvl{level}"))
+        self.hp = self.max_hp
+
+    def try_upgrade(self, game_state: GameState) -> bool:
+        """Upgrades one level (refilling its HP), pays the price of the level
+        it had and selects it. Refused (False, nothing changes) for a tower
+        without actions, one at its max level or when the money doesn't
+        cover it."""
         if (
-            self.is_destroyed()
+            not self.has_actions
             or self.is_max_level()
             or game_state.money < self.upgrade_price
         ):
-            return
-        if not self._upgrade_hit_rect(camera).collidepoint(mouse_pos):
-            return
+            return False
         price = self.upgrade_price
-        self.level += 1
-        self.load(self.assets.image_path(f"tower_{self.tower_type}_lvl{self.level}"))
-        self.hp = self.max_hp  # refill on upgrade
+        self.set_level(self.level + 1)
         game_state.decrease_money(price)
         game_state.selected_tower = self
+        return True
 
-    def sell(
-        self, mouse_pos: tuple, game_state: GameState, towers: list, camera
-    ) -> None:
-        """Sells the selected tower on a click on its sell button. A destroyed
-        tower (`is_destroyed()`) can't be sold and pays no refund; its
-        destruction effect plays as the battle removes it."""
-        if game_state.selected_tower != self or self.is_destroyed():
-            return
-        if self._sell_hit_rect(camera).collidepoint(mouse_pos):
-            game_state.increase_money(self.sell_price)
-            towers.remove(self)
+    def sell(self, game_state: GameState, towers: list) -> bool:
+        """Sells the selected tower: pays `sell_price` and removes it from
+        `towers`. Refused (False, nothing changes) unless it is the selected
+        one and has actions; a destroyed tower pays no refund (its
+        destruction effect plays as the battle removes it)."""
+        if game_state.selected_tower != self or not self.has_actions:
+            return False
+        game_state.increase_money(self.sell_price)
+        towers.remove(self)
+        return True
 
     # ── shared rendering helpers ──────────────────────────────────────────────
 
@@ -233,42 +210,6 @@ class BaseTower(RotatableObject):
         center = camera.world_to_screen(self.position)
         min_radius = int(self.min_range * camera.scale)
         draw_range_ring(surface, center, radius, (0, 200, 0, 120), 2, min_radius)
-
-    def draw_selected_ui(
-        self, surface: pygame.Surface, game_state: GameState, camera
-    ) -> None:
-        if self.is_destroyed():
-            return  # no refund or upgrade price on a dead tower
-        screen = camera.world_to_screen(self.position)
-
-        sell_btn = StateObject(
-            None, screen + SELL_BTN_OFFSET, BTN_SIZE, self.assets.image_path("btn_sell")
-        )
-        sell_text = self._price_font.render(money(self.sell_price), True, "white")
-
-        if self.is_max_level():
-            StateObject(
-                None,
-                screen + Vector2(-60, -85),
-                (50, 25),
-                self.assets.image_path("btn_max"),
-            ).draw(surface)
-        else:
-            upgrade_btn = StateObject(
-                None,
-                screen + UPGRADE_BTN_OFFSET,
-                BTN_SIZE,
-                self.assets.image_path("btn_upgrade"),
-            )
-            upgrade_color = "green" if game_state.money >= self.upgrade_price else "red"
-            upgrade_text = self._price_font.render(
-                money(self.upgrade_price), True, upgrade_color
-            )
-            surface.blit(upgrade_text, screen + Vector2(-50, -60))
-            upgrade_btn.draw(surface)
-
-        surface.blit(sell_text, screen + Vector2(30, -60))
-        sell_btn.draw(surface)
 
     # ── polymorphic interface ─────────────────────────────────────────────────
 
@@ -286,7 +227,4 @@ class BaseTower(RotatableObject):
 
     # Draws through the camera, unlike GameObject.draw() (mypy: override).
     def draw(self, game_state: GameState, camera, surface: pygame.Surface) -> None:  # type: ignore[override]
-        raise NotImplementedError
-
-    def work(self, enemies: list, is_started: bool, enemy_grid=None) -> None:
         raise NotImplementedError

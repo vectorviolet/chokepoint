@@ -73,7 +73,7 @@ class GroundTower(BaseTower):
             max(0.0, game_state.time_ms - self.now), TICK_MS * game_state.speed
         )
         self.now = game_state.time_ms
-        self.work(enemies, game_state.is_started, enemy_grid, elapsed_ms)
+        self._aim_and_fire(enemies, game_state.is_started, enemy_grid, elapsed_ms)
 
     # Draws through the camera, unlike GameObject.draw() (mypy: override).
     def draw(self, game_state: GameState, camera, surface: pygame.Surface) -> None:  # type: ignore[override]
@@ -84,7 +84,7 @@ class GroundTower(BaseTower):
 
         camera.draw(surface, self)
 
-    def work(
+    def _aim_and_fire(
         self,
         enemies: list,
         is_started: bool,
