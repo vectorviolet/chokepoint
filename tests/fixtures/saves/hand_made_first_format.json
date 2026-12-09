@@ -1,0 +1,124 @@
+{
+  "game_state": {
+    "money": 420,
+    "lives": 9,
+    "level": 8,
+    "speed": 2,
+    "is_started": true,
+    "plane_level": 2
+  },
+  "towers": [
+    {
+      "tower_type": 2,
+      "row": 0,
+      "col": 42,
+      "level": 1,
+      "hp": 25,
+      "position": [
+        2720.0,
+        32.0
+      ]
+    },
+    {
+      "tower_type": 2,
+      "row": 2,
+      "col": 39,
+      "level": 2,
+      "hp": 60,
+      "position": [
+        2528.0,
+        160.0
+      ]
+    },
+    {
+      "tower_type": 2,
+      "row": 2,
+      "col": 42,
+      "level": 3,
+      "hp": 180,
+      "position": [
+        2720.0,
+        160.0
+      ]
+    },
+    {
+      "tower_type": 3,
+      "row": 4,
+      "col": 39,
+      "level": 1,
+      "hp": 120,
+      "position": [
+        2528.0,
+        288.0
+      ]
+    },
+    {
+      "tower_type": 3,
+      "row": 4,
+      "col": 42,
+      "level": 2,
+      "hp": 200,
+      "position": [
+        2720.0,
+        288.0
+      ]
+    }
+  ],
+  "enemies": [
+    {
+      "id": 9,
+      "enemy_type": 2,
+      "position": [
+        2854.400000000007,
+        1984.0
+      ],
+      "hp": 99,
+      "waypoint_index": 20
+    },
+    {
+      "id": 12,
+      "enemy_type": 2,
+      "position": [
+        2368.0,
+        1664.0000000000084
+      ],
+      "hp": 39,
+      "waypoint_index": 19
+    },
+    {
+      "id": 16,
+      "enemy_type": 2,
+      "position": [
+        2124.800000000001,
+        832.0
+      ],
+      "hp": 39,
+      "waypoint_index": 18
+    },
+    {
+      "id": 17,
+      "enemy_type": 3,
+      "position": [
+        512.0,
+        1461.9999999999902
+      ],
+      "hp": 536,
+      "waypoint_index": 10
+    }
+  ],
+  "wave_manager": {
+    "current_level": 8,
+    "spawn_queue": [
+      1,
+      1,
+      1,
+      2,
+      2,
+      3
+    ],
+    "queue_index": 4,
+    "spawn_interval_ms": 1000,
+    "level_finish_pending": false,
+    "count_all_time": 30
+  }
+}

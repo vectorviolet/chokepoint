@@ -103,6 +103,27 @@ class Enemy(RotatableObject):
 
         self.rect.center = self.position
 
+    def to_save(self) -> dict:
+        """What a save file keeps of this enemy (one `enemies` entry)."""
+        return {
+            "id": self.id,
+            "enemy_type": self.enemy_type,
+            "position": [self.position.x, self.position.y],
+            "hp": self.hp,
+            "waypoint_index": self.waypoint_index,
+        }
+
+    def restore(self, saved: dict) -> None:
+        """Loads the rest of a `to_save()` dict onto an enemy built with the
+        saved id, type and the run's level: where it is, its HP, and facing its
+        next waypoint unless it has reached the end."""
+        self.position = Vector2(saved["position"])
+        self.waypoint_index = saved["waypoint_index"]
+        self.hp = saved["hp"]
+        self.rect.center = self.position
+        if not self.reached_end():
+            self._face_toward(self.waypoints[self.waypoint_index])
+
     def _face_toward(self, target: Vector2) -> None:
         delta = target - self.position
         self.rotate_to_delta(delta)

@@ -1,0 +1,42 @@
+{
+  "game_state": {
+    "level": 3
+  },
+  "towers": [
+    {
+      "tower_type": 2,
+      "row": 0,
+      "col": 42,
+      "level": 2,
+      "hp": 120,
+      "position": [
+        2720.0,
+        32.0
+      ]
+    },
+    {
+      "tower_type": 4,
+      "row": 4,
+      "col": 0,
+      "level": 1,
+      "hp": null,
+      "position": [
+        300.0,
+        288.0
+      ]
+    }
+  ],
+  "enemies": [
+    {
+      "id": 9,
+      "enemy_type": 2,
+      "position": [
+        2854.400000000007,
+        1984.0
+      ],
+      "hp": 99,
+      "waypoint_index": 20
+    }
+  ],
+  "wave_manager": {}
+}

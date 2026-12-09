@@ -72,6 +72,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - Refactor: the battle's tower update, enemy update and drawing are split into named steps; nothing changes for players ([#246](https://github.com/vectorviolet/chokepoint/pull/246)).
 - Refactor: the selected tower's sell and upgrade buttons (`TowerActionButtons`) and the placement mode's drawing (`PlacementOverlay`) are split out of the tower and the placement controller, which keep the rules; nothing changes for players ([#247](https://github.com/vectorviolet/chokepoint/pull/247)).
 - Refactor: the pause menu and the victory and game over popups are three `OverlayPanel`s, every way out of a run to the main menu and the start of a run share one step each, and the outlined texts share `render_outlined`; nothing changes for players ([#248](https://github.com/vectorviolet/chokepoint/pull/248)).
+- Refactor: `GameState`, towers, enemies and `WaveManager` write and read their own part of the save (`to_save()` / `restore()`) instead of `GameSaveMixin` reaching into their private fields; the save file is byte-identical and old saves load as before, with real saves from v1.0.0 and v1.1.0 as test fixtures; nothing changes for players.
 
 ## [1.1.0] – 2026-11-13
 

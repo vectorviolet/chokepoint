@@ -138,6 +138,32 @@ class GameState:
         self.selected_tower = None
         self.selected_enemy = None
 
+    def to_save(self) -> dict:
+        """The part of the run a save file keeps (the `game_state` entry)."""
+        return {
+            "money": self.money,
+            "lives": self.lives,
+            "level": self.level,
+            "speed": self.speed,
+            "is_started": self.is_started,
+            "plane_level": self.plane_level,
+            "has_won": self.has_won,
+        }
+
+    def restore(self, saved: dict) -> None:
+        """Loads a `to_save()` dict. A key an older save lacks keeps the current
+        money, lives, level and speed, or takes the new-run value (not started,
+        plane level 1, not won). Nothing stays selected."""
+        self.money = saved.get("money", self.money)
+        self.lives = saved.get("lives", self.lives)
+        self.level = saved.get("level", self.level)
+        self.speed = saved.get("speed", self.speed)
+        self.is_started = saved.get("is_started", False)
+        self.plane_level = saved.get("plane_level", 1)
+        self.has_won = saved.get("has_won", False)
+        self.selected_tower = None
+        self.selected_enemy = None
+
     @property
     def planes_upgraded(self) -> bool:
         """True once the global plane upgrade is bought (the max level)."""

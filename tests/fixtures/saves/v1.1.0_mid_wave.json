@@ -1,0 +1,470 @@
+{
+  "game_state": {
+    "money": 5670,
+    "lives": 17,
+    "level": 24,
+    "speed": 4,
+    "is_started": true,
+    "plane_level": 2,
+    "has_won": false
+  },
+  "towers": [
+    {
+      "tower_type": 2,
+      "row": 0,
+      "col": 42,
+      "level": 1,
+      "hp": 25,
+      "kills": 0,
+      "money_earned": 0,
+      "position": [
+        2720.0,
+        32.0
+      ]
+    },
+    {
+      "tower_type": 2,
+      "row": 2,
+      "col": 39,
+      "level": 2,
+      "hp": 60,
+      "kills": 3,
+      "money_earned": 201,
+      "position": [
+        2528.0,
+        160.0
+      ]
+    },
+    {
+      "tower_type": 2,
+      "row": 2,
+      "col": 42,
+      "level": 3,
+      "hp": 180,
+      "kills": 0,
+      "money_earned": 0,
+      "position": [
+        2720.0,
+        160.0
+      ]
+    },
+    {
+      "tower_type": 3,
+      "row": 4,
+      "col": 39,
+      "level": 1,
+      "hp": 120,
+      "kills": 1,
+      "money_earned": 67,
+      "position": [
+        2528.0,
+        288.0
+      ]
+    },
+    {
+      "tower_type": 3,
+      "row": 4,
+      "col": 42,
+      "level": 2,
+      "hp": 200,
+      "kills": 5,
+      "money_earned": 335,
+      "position": [
+        2720.0,
+        288.0
+      ]
+    },
+    {
+      "tower_type": 4,
+      "row": 4,
+      "col": 0,
+      "level": 2,
+      "hp": null,
+      "kills": 0,
+      "money_earned": 0,
+      "position": [
+        192.0,
+        288.0
+      ]
+    },
+    {
+      "tower_type": 1,
+      "row": 0,
+      "col": 39,
+      "level": 1,
+      "hp": 50,
+      "kills": 0,
+      "money_earned": 0,
+      "position": [
+        2528.0,
+        32.0
+      ]
+    }
+  ],
+  "enemies": [
+    {
+      "id": 9,
+      "enemy_type": 2,
+      "position": [
+        2854.400000000007,
+        1984.0
+      ],
+      "hp": 99,
+      "waypoint_index": 20
+    },
+    {
+      "id": 12,
+      "enemy_type": 2,
+      "position": [
+        2368.0,
+        1664.0000000000084
+      ],
+      "hp": 39,
+      "waypoint_index": 19
+    },
+    {
+      "id": 16,
+      "enemy_type": 2,
+      "position": [
+        2124.800000000001,
+        832.0
+      ],
+      "hp": 39,
+      "waypoint_index": 18
+    },
+    {
+      "id": 17,
+      "enemy_type": 3,
+      "position": [
+        512.0,
+        1461.9999999999902
+      ],
+      "hp": 536,
+      "waypoint_index": 10
+    },
+    {
+      "id": 18,
+      "enemy_type": 3,
+      "position": [
+        512.0,
+        1310.799999999994
+      ],
+      "hp": 566,
+      "waypoint_index": 10
+    },
+    {
+      "id": 19,
+      "enemy_type": 3,
+      "position": [
+        512.0,
+        1159.5999999999979
+      ],
+      "hp": 826,
+      "waypoint_index": 10
+    },
+    {
+      "id": 20,
+      "enemy_type": 3,
+      "position": [
+        512.0,
+        1008.4000000000011
+      ],
+      "hp": 578,
+      "waypoint_index": 10
+    },
+    {
+      "id": 21,
+      "enemy_type": 3,
+      "position": [
+        512.0,
+        857.2000000000002
+      ],
+      "hp": 696,
+      "waypoint_index": 10
+    },
+    {
+      "id": 22,
+      "enemy_type": 3,
+      "position": [
+        635.999999999998,
+        832.0
+      ],
+      "hp": 736,
+      "waypoint_index": 9
+    },
+    {
+      "id": 23,
+      "enemy_type": 3,
+      "position": [
+        787.1999999999989,
+        832.0
+      ],
+      "hp": 668,
+      "waypoint_index": 9
+    },
+    {
+      "id": 24,
+      "enemy_type": 3,
+      "position": [
+        938.3999999999999,
+        832.0
+      ],
+      "hp": 616,
+      "waypoint_index": 9
+    },
+    {
+      "id": 25,
+      "enemy_type": 3,
+      "position": [
+        960.0,
+        702.8000000000012
+      ],
+      "hp": 656,
+      "waypoint_index": 8
+    },
+    {
+      "id": 26,
+      "enemy_type": 3,
+      "position": [
+        960.0,
+        551.6000000000003
+      ],
+      "hp": 748,
+      "waypoint_index": 8
+    },
+    {
+      "id": 27,
+      "enemy_type": 3,
+      "position": [
+        1069.200000000002,
+        512.0
+      ],
+      "hp": 696,
+      "waypoint_index": 7
+    },
+    {
+      "id": 28,
+      "enemy_type": 3,
+      "position": [
+        1152.0,
+        446.8000000000012
+      ],
+      "hp": 566,
+      "waypoint_index": 6
+    },
+    {
+      "id": 29,
+      "enemy_type": 3,
+      "position": [
+        1152.0,
+        295.60000000000025
+      ],
+      "hp": 838,
+      "waypoint_index": 6
+    },
+    {
+      "id": 30,
+      "enemy_type": 4,
+      "position": [
+        1440.4000000000099,
+        576.0
+      ],
+      "hp": 2321,
+      "waypoint_index": 3
+    },
+    {
+      "id": 31,
+      "enemy_type": 4,
+      "position": [
+        1558.000000000008,
+        576.0
+      ],
+      "hp": 2291,
+      "waypoint_index": 3
+    },
+    {
+      "id": 32,
+      "enemy_type": 4,
+      "position": [
+        1675.600000000006,
+        576.0
+      ],
+      "hp": 2503,
+      "waypoint_index": 3
+    },
+    {
+      "id": 33,
+      "enemy_type": 4,
+      "position": [
+        1793.2000000000041,
+        576.0
+      ],
+      "hp": 2451,
+      "waypoint_index": 3
+    },
+    {
+      "id": 34,
+      "enemy_type": 4,
+      "position": [
+        1910.8000000000022,
+        576.0
+      ],
+      "hp": 2491,
+      "waypoint_index": 3
+    },
+    {
+      "id": 35,
+      "enemy_type": 4,
+      "position": [
+        2028.4000000000003,
+        576.0
+      ],
+      "hp": 2423,
+      "waypoint_index": 3
+    },
+    {
+      "id": 36,
+      "enemy_type": 4,
+      "position": [
+        2145.199999999969,
+        576.0
+      ],
+      "hp": 2581,
+      "waypoint_index": 2
+    },
+    {
+      "id": 37,
+      "enemy_type": 4,
+      "position": [
+        2262.7999999999765,
+        576.0
+      ],
+      "hp": 2321,
+      "waypoint_index": 2
+    },
+    {
+      "id": 38,
+      "enemy_type": 4,
+      "position": [
+        2380.399999999984,
+        576.0
+      ],
+      "hp": 2593,
+      "waypoint_index": 2
+    },
+    {
+      "id": 39,
+      "enemy_type": 4,
+      "position": [
+        2497.999999999992,
+        576.0
+      ],
+      "hp": 2241,
+      "waypoint_index": 2
+    },
+    {
+      "id": 40,
+      "enemy_type": 5,
+      "position": [
+        2624.0,
+        418.0
+      ],
+      "hp": 4816,
+      "waypoint_index": 1
+    },
+    {
+      "id": 41,
+      "enemy_type": 5,
+      "position": [
+        2624.0,
+        334.0
+      ],
+      "hp": 4988,
+      "waypoint_index": 1
+    },
+    {
+      "id": 42,
+      "enemy_type": 5,
+      "position": [
+        2624.0,
+        250.0
+      ],
+      "hp": 5158,
+      "waypoint_index": 1
+    },
+    {
+      "id": 43,
+      "enemy_type": 5,
+      "position": [
+        2624.0,
+        166.0
+      ],
+      "hp": 5240,
+      "waypoint_index": 1
+    },
+    {
+      "id": 44,
+      "enemy_type": 6,
+      "position": [
+        2624.0,
+        65.60000000000002
+      ],
+      "hp": 10125,
+      "waypoint_index": 1
+    }
+  ],
+  "wave_manager": {
+    "current_level": 24,
+    "spawn_queue": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      5,
+      5,
+      5,
+      5,
+      6,
+      6
+    ],
+    "queue_index": 44,
+    "spawn_interval_ms": 1000,
+    "level_finish_pending": false,
+    "count_all_time": 44
+  }
+}

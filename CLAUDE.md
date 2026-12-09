@@ -253,6 +253,10 @@ draws each part (sprite, platform, turret, shadow) alone and compares its box wi
 
 Tower lookups are `TowerConfig` methods taking the 1-based type and level (`range_at(type, level)`, `buy_price(type)`, `price_at`, ...); don't index its lists with `type - 1`. The tower type numbers (`GUN_TYPE`, `MISSILE_TYPE`, `CANNON_TYPE`, `PLANE_TYPE`, `GROUND_TOWER_TYPES`, `MUZZLE_FLASH_TYPES`) are in `domain/game_state.py`. Enemies are created by `create_enemy()` (`gameplay/combat/enemy_factory.py`, which also holds `TANK_TYPES`): the wave manager and the save's restore both use it.
 
+### Saves
+
+`SaveStore("save")` holds one `save.json`: `game_state`, `towers`, `enemies`, `wave_manager`. Each part is written and read by the class that owns it: `GameState.to_save()` / `restore()`, `BaseTower.to_save()` / `restore()` (after `TowerFactory.create(..., level=)` built the tower), `Enemy.to_save()` / `restore()` (after `create_enemy()`), `WaveManager.to_save()` / `restore(saved, game_state, enemies)`. `GameSaveMixin` (`src/app/game_save.py`) only calls them in order (game state, towers, enemies, wave manager: the enemies are built with the restored level, and the wave manager's defaults and its clear rule read the game state and the enemies), refunds towers standing on cells the map now blocks, and runs `_enter_run()`. Players' old saves must keep loading: a key an older save lacks takes the default `restore()` names, a required key stays required, and the bytes a save writes (keys and their order) don't change without a deliberate format change. `tests/test_save_fixtures.py` loads real save files from the released versions and two hand-made older formats (`tests/fixtures/saves/`, inputs that tests never regenerate; the test's docstring says where each came from). A format change updates that test's expected values and, if old saves must still load, adds a fixture. Shots in flight aren't saved.
+
 ### Config files
 
 `docs/stats/` (the stats reference) is generated from `towers.yaml`, `enemies.yaml`, `waves.yaml`

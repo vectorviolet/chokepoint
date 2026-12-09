@@ -1,7 +1,5 @@
 import logging
 
-from pygame.math import Vector2
-
 from app.game_events import SPEED_BUTTON_STATES
 from gameplay.combat.enemy_factory import create_enemy
 from gameplay.towers import TowerFactory
@@ -20,6 +18,13 @@ class GameSaveMixin:
     tower/enemy target (not stable ids), and reconstructing them would need
     an id->object remap for a save that's invisible again one frame after
     load. Towers/enemies just resume firing/aiming fresh next frame.
+
+    The classes that own the data write and read it: `GameState`, `BaseTower`,
+    `Enemy` and `WaveManager` each have `to_save()` (the dict that goes into
+    the file) and `restore(saved)`. This mixin only orchestrates: the order
+    (game state, towers, enemies, then the wave manager, which reads both),
+    building each tower and enemy from its saved type and level, refunding a
+    tower on a cell the map now blocks, and `_enter_run()`.
     """
 
     def _has_saved_game(self) -> bool:
@@ -30,50 +35,10 @@ class GameSaveMixin:
     def _save_game(self) -> None:
         self.save_store.save(
             {
-                "game_state": {
-                    "money": self.game_state.money,
-                    "lives": self.game_state.lives,
-                    "level": self.game_state.level,
-                    "speed": self.game_state.speed,
-                    "is_started": self.game_state.is_started,
-                    "plane_level": self.game_state.plane_level,
-                    "has_won": self.game_state.has_won,
-                },
-                "towers": [
-                    {
-                        "tower_type": t.tower_type,
-                        "row": t.row,
-                        "col": t.col,
-                        "level": t.level,
-                        "hp": t.hp,
-                        "kills": t.kills,
-                        "money_earned": t.money_earned,
-                        "position": [
-                            t.position.x,
-                            t.position.y,
-                        ],  # only ever drifts for planes; harmless to store for all
-                    }
-                    for t in self.towers
-                ],
-                "enemies": [
-                    {
-                        "id": e.id,
-                        "enemy_type": e.enemy_type,
-                        "position": [e.position.x, e.position.y],
-                        "hp": e.hp,
-                        "waypoint_index": e.waypoint_index,
-                    }
-                    for e in self.enemies
-                ],
-                "wave_manager": {
-                    "current_level": self.wave_manager._current_level,
-                    "spawn_queue": self.wave_manager._spawn_queue,
-                    "queue_index": self.wave_manager._queue_index,
-                    "spawn_interval_ms": self.wave_manager._spawn_interval_ms,
-                    "level_finish_pending": self.wave_manager._level_finish_time
-                    is not None,
-                    "count_all_time": self.wave_manager._count_all_time,
-                },
+                "game_state": self.game_state.to_save(),
+                "towers": [t.to_save() for t in self.towers],
+                "enemies": [e.to_save() for e in self.enemies],
+                "wave_manager": self.wave_manager.to_save(),
             }
         )
 
@@ -85,24 +50,14 @@ class GameSaveMixin:
             self._start_new_game()
             return
 
-        self._restore_game_state(data.get("game_state", {}))
+        self.game_state.restore(data.get("game_state", {}))
         self._restore_towers(data.get("towers", []))
         self._restore_enemies(data.get("enemies", []))
-        self._restore_wave_manager(data.get("wave_manager", {}))
+        self.wave_manager.restore(
+            data.get("wave_manager", {}), self.game_state, self.enemies
+        )
 
         self._enter_run()
-
-    def _restore_game_state(self, saved: dict) -> None:
-        gs = self.game_state
-        gs.money = saved.get("money", gs.money)
-        gs.lives = saved.get("lives", gs.lives)
-        gs.level = saved.get("level", gs.level)
-        gs.speed = saved.get("speed", gs.speed)
-        gs.is_started = saved.get("is_started", False)
-        gs.plane_level = saved.get("plane_level", 1)
-        gs.has_won = saved.get("has_won", False)
-        gs.selected_tower = None
-        gs.selected_enemy = None
 
     def _restore_towers(self, saved: list) -> None:
         self.towers.clear()
@@ -129,12 +84,7 @@ class GameSaveMixin:
                 refunded += 1
                 refunded_total += tower.spent
                 continue
-            tower.hp = t["hp"]
-            # Saves from before the tower info panel have no record: start at 0.
-            tower.kills = t.get("kills", 0)
-            tower.money_earned = t.get("money_earned", 0)
-            tower.position = Vector2(t["position"])
-            tower.rect.center = tower.position
+            tower.restore(t)
             self.towers.append(tower)
         if refunded:
             logger.warning(
@@ -158,31 +108,8 @@ class GameSaveMixin:
                 self.tilemap.waypoints,
                 self.assets,
             )
-            enemy.position = Vector2(e["position"])
-            enemy.waypoint_index = e["waypoint_index"]
-            enemy.hp = e["hp"]
-            enemy.rect.center = enemy.position
-            if not enemy.reached_end():
-                enemy._face_toward(enemy.waypoints[enemy.waypoint_index])
+            enemy.restore(e)
             self.enemies.append(enemy)
-
-    def _restore_wave_manager(self, saved: dict) -> None:
-        wm = self.wave_manager
-        wm._current_level = saved.get("current_level", self.game_state.level)
-        wm._spawn_queue = saved.get("spawn_queue", [])
-        wm._queue_index = saved.get("queue_index", 0)
-        wm._spawn_interval_ms = saved.get("spawn_interval_ms", wm.SPAWN_INTERVAL_MS)
-        wm._count_all_time = saved.get("count_all_time", 0)
-        # Game time restarts from 0 with every process, so any saved timestamp
-        # is meaningless after a restart -- rebase both to "now" rather than
-        # restoring the literal saved values.
-        now = self.game_state.time_ms
-        wm._last_spawn_time = now
-        wm._level_finish_time = now if saved.get("level_finish_pending") else None
-        # A run saved after its wave was cleared continues paused at that
-        # point already: the wave-cleared hook (auto-pause, and the victory
-        # check, which _load_game makes itself) mustn't fire again for it.
-        wm._clear_announced = wm._level_finish_time is not None and not self.enemies
 
     # ── new game ─────────────────────────────────────────────────────────────
 
