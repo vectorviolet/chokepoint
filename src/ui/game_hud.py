@@ -74,25 +74,14 @@ class GameHUD:
         )
         self._odometer = Odometer(roll_ms)
 
-        self.live_text = panel_manager["game"]["live_text"]
-        self.live_text.set_text(str(game_state.lives))
-        self.coin_text = panel_manager["game"]["coin_text"]
-        self.coin_text.set_text(str(game_state.money))
         self._shown_money = game_state.money
-        self._bind_odometer()
-        self.level_text = panel_manager["game"]["level_text"]
         self._flash_left_ms = 0.0
         self._tint_left_ms = 0.0
-        self._bind_buy_buttons(panel_manager)
-
-        self.fee_texts = [panel_manager["game"][f"fee_text_{i + 1}"] for i in range(4)]
-        self._set_fee_texts()
-        self._bind_plane_upgrade(panel_manager)
+        self.rebind_panel(panel_manager)
 
         game_state.add_money_listener(self._on_money_changed)
         game_state.add_level_listener(self._on_level_changed)
         game_state.add_lives_listener(self._on_lives_changed)
-        self._check_purchasing_power(game_state.money)
 
     def _bind_plane_upgrade(self, panel_manager: PanelManager) -> None:
         """The plane-upgrade button and its icon each get a grayed copy of
@@ -315,9 +304,9 @@ class GameHUD:
         self._on_lives_changed(self._game_state.lives)
 
     def rebind_panel(self, panel_manager: PanelManager) -> None:
-        """Re-fetch this HUD's text objects from a freshly (re)built
-        panel_manager -- e.g. after a canvas resize rebuilds the game panel's
-        objects from scratch. Keeps this same GameHUD instance (and its
+        """Bind this HUD to the game panel's objects: the constructor's first
+        step, and again with a freshly (re)built panel_manager -- e.g. after a
+        canvas resize rebuilds the game panel's objects from scratch. Keeps this same GameHUD instance (and its
         already-registered GameState listeners) rather than constructing a
         new one, which would leak the old listeners: GameState has no
         listener-removal mechanism, so a fresh GameHUD per resize would pile

@@ -737,14 +737,15 @@ def test_it_does_nothing_while_a_popup_is_open(game, keys, fake_ticks, popup):
     if popup == "pause":
         game._open_pause_menu()
     elif popup == "victory":
-        game._victory_popup_open = True
+        game.victory_panel.open()
     else:
-        game._gameover_popup_open = True
+        game.game_over_panel.open()
     assert close(scrolled(game, fake_ticks), Vector2(0, 0))
     if popup == "pause":
         game._close_pause_menu()
     else:
-        game._victory_popup_open = game._gameover_popup_open = False
+        game.victory_panel.close()
+        game.game_over_panel.close()
     assert scrolled(game, fake_ticks).length() == pytest.approx(STEP_PX)
 
 
@@ -1067,15 +1068,15 @@ def test_the_camera_is_not_reset_every_frame_without_a_held_right_button(
 # ── edge scroll behind the victory and game-over popups ─────────────────────
 
 
-@pytest.mark.parametrize("popup", ["_victory_popup_open", "_gameover_popup_open"])
+@pytest.mark.parametrize("popup", ["victory_panel", "game_over_panel"])
 def test_edge_scroll_stops_behind_the_victory_and_game_over_popups(
     game, mouse, fake_ticks, popup
 ):
     move_mouse(game, mouse, right_edge(game))
     assert scrolled(game, fake_ticks).x < 0
-    setattr(game, popup, True)
+    getattr(game, popup).open()
     assert close(scrolled(game, fake_ticks), (0, 0))
-    setattr(game, popup, False)
+    getattr(game, popup).close()
     assert scrolled(game, fake_ticks).x < 0
 
 

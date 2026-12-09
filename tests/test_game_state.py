@@ -110,3 +110,28 @@ def test_tick_advances_game_time_by_one_tick_scaled_by_speed():
     gs.speed = 4
     gs.tick()
     assert gs.time_ms == pytest.approx(5 * TICK_MS)
+
+
+def test_reset_starts_a_new_run_but_keeps_game_time_and_listeners():
+    gs = GameState(start_money=500, start_lives=10)
+    seen = []
+    gs.add_money_listener(seen.append)
+    gs.money, gs.lives, gs.level, gs.speed = 7, 1, 9, 4
+    gs.is_started = True
+    gs.plane_level = 2
+    gs.has_won = True
+    gs.selected_tower = object()
+    gs.selected_enemy = object()
+    gs.time_ms = 1234.0
+
+    gs.reset(300, 4)
+
+    assert (gs.money, gs.lives, gs.level, gs.speed) == (300, 4, 1, 1)
+    assert gs.is_started is False
+    assert gs.plane_level == 1
+    assert gs.has_won is False
+    assert gs.selected_tower is None and gs.selected_enemy is None
+    assert gs.time_ms == 1234.0  # not part of a run's reset, as before
+    assert seen == []  # no listener is told: the game syncs the HUD itself
+    gs.increase_money(1)
+    assert seen == [301]  # but they stay registered

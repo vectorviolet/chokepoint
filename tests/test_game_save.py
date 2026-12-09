@@ -2,7 +2,7 @@
 FakeGame subclasses GameSaveMixin directly so _load_game()/_start_new_game()
 (which call _sync_game_ui(), also defined on this mixin) resolve normally,
 and only the methods Game/Application/GameEventsMixin would otherwise
-provide (_init_wave_manager, _set_*_popup_active, ...) are stubbed."""
+provide (_init_wave_manager, _open_victory_if_won, ...) are stubbed."""
 
 import logging
 from types import SimpleNamespace
@@ -57,6 +57,14 @@ class FakeHud:
         self.refreshed = True
 
 
+class FakeOverlayPanel:
+    def __init__(self, *, is_open=False):
+        self.is_open = is_open
+
+    def close(self) -> None:
+        self.is_open = False
+
+
 class FakePanelManager(dict):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -98,8 +106,9 @@ class FakeGame(GameSaveMixin):
         self.wave_manager = WaveManager(WAYPOINTS, assets)
         self._starting_money = money
         self._starting_lives = lives
-        self._victory_popup_open = True  # deliberately "dirty" so tests can
-        self._gameover_popup_open = True  # observe these actually reset to False
+        # Deliberately "dirty" (open) so tests can observe them being closed.
+        self.victory_panel = FakeOverlayPanel(is_open=True)
+        self.game_over_panel = FakeOverlayPanel(is_open=True)
         self.tower_controller = SimpleNamespace(buying_tower_type=1)
         self.spend_feedback = SimpleNamespace(
             clear=lambda: self.calls.append("spend_feedback.clear")
@@ -132,12 +141,6 @@ class FakeGame(GameSaveMixin):
     def _open_victory_if_won(self) -> bool:
         self.calls.append("_open_victory_if_won")
         return False
-
-    def _set_victory_popup_active(self, active) -> None:
-        self.calls.append(("_set_victory_popup_active", active))
-
-    def _set_gameover_popup_active(self, active) -> None:
-        self.calls.append(("_set_gameover_popup_active", active))
 
     def _show_path_entrance(self) -> None:
         self.calls.append("_show_path_entrance")
@@ -318,8 +321,8 @@ def test_load_game_restores_full_state(tower_config, assets):
         game.wave_manager._level_finish_time is not None
     )  # pending -> rebased to "now"
 
-    assert game._victory_popup_open is False
-    assert game._gameover_popup_open is False
+    assert not game.victory_panel.is_open
+    assert not game.game_over_panel.is_open
     assert game.tower_controller.buying_tower_type == 0
     assert game.panel_manager.current_panel == "game"
     assert game.hud.refreshed is True
@@ -329,6 +332,61 @@ def test_load_game_restores_full_state(tower_config, assets):
     assert "bomb_impacts.clear" in game.calls
     assert "hit_feedback.clear" in game.calls
     assert "death_feedback.clear" in game.calls
+
+
+def test_load_game_asks_for_the_victory_popup_only_for_a_cleared_wave(
+    tower_config, assets
+):
+    saved = {"game_state": {"money": 1}, "wave_manager": {}}
+    game = FakeGame(tower_config, assets, saved_data=saved)
+
+    game._load_game()
+    assert "_open_victory_if_won" not in game.calls  # nothing was announced as cleared
+
+    game = FakeGame(tower_config, assets, saved_data=saved)
+    game._restore_wave_manager = lambda saved: setattr(
+        game.wave_manager, "_clear_announced", True
+    )
+    game._load_game()
+    # After the popups were closed, before the rest of the run starts.
+    assert not game.victory_panel.is_open
+    assert game.calls.index("_open_victory_if_won") < game.calls.index(
+        "kill_feedback.clear"
+    )
+
+
+def test_a_new_game_never_asks_for_the_victory_popup(tower_config, assets):
+    game = FakeGame(tower_config, assets)
+
+    game._start_new_game()
+
+    assert "_open_victory_if_won" not in game.calls
+
+
+def test_load_and_new_game_share_the_start_of_a_run_in_the_same_order(
+    tower_config, assets
+):
+    expected = [
+        "kill_feedback.clear",
+        "spend_feedback.clear",
+        "place_sell_feedback.clear",
+        "bomb_impacts.clear",
+        "hit_feedback.clear",
+        "death_feedback.clear",
+        "_clear_orphan_shots",
+        "life_lost_feedback.clear",
+    ]
+    for start in ("_load_game", "_start_new_game"):
+        game = FakeGame(
+            tower_config, assets, saved_data={"game_state": {}, "wave_manager": {}}
+        )
+        getattr(game, start)()
+        first = game.calls.index(expected[0])
+        assert game.calls[first : first + len(expected)] == expected
+        assert game.calls[-1] == "_show_path_entrance"
+        assert game.panel_manager.current_panel == "game"
+        assert game.tower_controller.buying_tower_type == 0
+        assert not game.victory_panel.is_open and not game.game_over_panel.is_open
 
 
 def test_restore_towers_only_reloads_the_image_above_level_one(tower_config, assets):
@@ -417,8 +475,8 @@ def test_start_new_game_resets_everything_to_starting_values(tower_config, asset
     assert game.towers == []
     assert game.enemies == []
     assert "_init_wave_manager" in game.calls
-    assert game._victory_popup_open is False
-    assert game._gameover_popup_open is False
+    assert not game.victory_panel.is_open
+    assert not game.game_over_panel.is_open
     assert game.tower_controller.buying_tower_type == 0
     assert game.panel_manager.current_panel == "game"
     assert game.hud.refreshed is True
@@ -445,8 +503,6 @@ def test_sync_game_ui_reflects_started_and_speed_and_plane_state(tower_config, a
     assert panel["start_pause_button_icon"].state == "pause"
     assert panel["speed_toggle_button"].state == "x4_active"
     assert "_refresh_keep_placing_button" in game.calls
-    assert ("_set_victory_popup_active", True) in game.calls
-    assert ("_set_gameover_popup_active", True) in game.calls
     assert game.hud.refreshed is True
 
 
@@ -454,8 +510,6 @@ def test_sync_game_ui_reflects_paused_speed_1_and_no_plane_upgrade(
     tower_config, assets
 ):
     game = FakeGame(tower_config, assets)
-    game._victory_popup_open = False
-    game._gameover_popup_open = False
     game.game_state.is_started = False
     game.game_state.speed = 1
     game.game_state.plane_level = 1
@@ -466,8 +520,6 @@ def test_sync_game_ui_reflects_paused_speed_1_and_no_plane_upgrade(
     assert panel["start_pause_button_icon"].state is None
     assert panel["speed_toggle_button"].state is None
     assert game.hud.refreshed is True  # the HUD shows the plane buy button's look
-    assert ("_set_victory_popup_active", False) in game.calls
-    assert ("_set_gameover_popup_active", False) in game.calls
 
 
 # ── test isolation ──────────────────────────────────────────────────────────

@@ -112,10 +112,10 @@ class GameEventsMixin:
         return ((raw[0] - offset_x) * scale_x, (raw[1] - offset_y) * scale_y)
 
     def _handle_game_event(self, event) -> None:
-        if self._victory_popup_open:
+        if self.victory_panel.is_open:
             self._handle_victory_popup_event(event)
             return
-        if self._gameover_popup_open:
+        if self.game_over_panel.is_open:
             self._handle_gameover_popup_event(event)
             return
         if self.pause_panel.is_open:
@@ -193,8 +193,17 @@ class GameEventsMixin:
         self.pause_panel.close()
         self._paused_by_focus_loss = False
         self._resume_on_unpause = False
-        self.game_state.is_started = False
-        self._save_game()
+        self._leave_run_for_main_menu(save=True)
+
+    def _leave_run_for_main_menu(self, *, save: bool) -> None:
+        """Every way out of a run to the main menu: stop it, save it unless
+        `save` is False (a lost run isn't continuable), show the main menu.
+        What a path closes first (the pause menu, the victory popup) is its
+        own; Esc on an open popup leaves it open, and the next Continue or
+        New game closes it."""
+        self._set_started(False)
+        if save:
+            self._save_game()
         self.panel_manager.current_panel = "main_menu"
 
     def _set_started(self, started: bool) -> None:
@@ -206,26 +215,23 @@ class GameEventsMixin:
     def _handle_victory_popup_event(self, event) -> None:
         panel = self.panel_manager["game"]
         if self.activate(panel["victory_continue"], event):
-            self._close_victory_popup()
-            self.game_state.is_started = True
-            panel["start_pause_button_icon"].set_state("pause")
+            self.victory_panel.close()
+            self._set_started(True)
         elif self.activate(panel["victory_play_again"], event):
-            self._close_victory_popup()
+            self.victory_panel.close()
             self._start_new_game()
         elif self.activate(panel["victory_main_menu"], event):
-            self._close_victory_popup()
-            self.game_state.is_started = False
-            self._save_game()
-            self.panel_manager.current_panel = "main_menu"
+            self.victory_panel.close()
+            self._leave_run_for_main_menu(save=True)
 
     def _handle_gameover_popup_event(self, event) -> None:
         panel = self.panel_manager["game"]
         if self.activate(panel["gameover_play_again"], event):
-            self._close_gameover_popup()
+            self.game_over_panel.close()
             self._start_new_game()
         elif self.activate(panel["gameover_main_menu"], event):
-            self._close_gameover_popup()
-            self.panel_manager.current_panel = "main_menu"
+            self.game_over_panel.close()
+            self._leave_run_for_main_menu(save=False)
 
     def _is_plain_press(self, event, action: str) -> bool:
         """A fresh press of a key of `action` (Settings > KEYS): not a key
@@ -291,10 +297,7 @@ class GameEventsMixin:
             return
         if is_hotkey:
             self._play_click(button)
-        self.game_state.is_started = not self.game_state.is_started
-        panel["start_pause_button_icon"].set_state(
-            "pause" if self.game_state.is_started else None
-        )
+        self._set_started(not self.game_state.is_started)
 
     def _handle_auto_pause_toggle(self, event) -> None:
         """The HUD's hourglass: auto-pause between waves on/off, a global

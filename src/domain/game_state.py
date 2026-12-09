@@ -124,6 +124,20 @@ class GameState:
         self._level_cbs: list[Callable[[int], None]] = []
         self._spend_cbs: list[Callable[[int], None]] = []
 
+    def reset(self, money: int, lives: int) -> None:
+        """A new run: the starting `money` and `lives`, round 1 at speed x1,
+        stopped, planes at level 1, not won, nothing selected. Game time and
+        the listeners stay."""
+        self.money = money
+        self.lives = lives
+        self.level = 1
+        self.speed = 1
+        self.is_started = False
+        self.plane_level = 1
+        self.has_won = False
+        self.selected_tower = None
+        self.selected_enemy = None
+
     @property
     def planes_upgraded(self) -> bool:
         """True once the global plane upgrade is bought (the max level)."""

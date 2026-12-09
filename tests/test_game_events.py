@@ -137,7 +137,7 @@ class FakeAssets:
         return f"assets/sfx/{key}.ogg"
 
 
-class FakePausePanel:
+class FakeOverlayPanel:
     def __init__(self):
         self.is_open = False
 
@@ -256,10 +256,10 @@ class FakeGame(GameEventsMixin):
         self.hud_slide = FakeHudSlide()
         self.assets = FakeAssets()
         self.keep_placing = False
-        self.pause_panel = FakePausePanel()
+        self.pause_panel = FakeOverlayPanel()
+        self.victory_panel = FakeOverlayPanel()
+        self.game_over_panel = FakeOverlayPanel()
         self._resume_on_unpause = False
-        self._victory_popup_open = False
-        self._gameover_popup_open = False
         self._has_saved_game_value = has_saved_game
         self.life_lost_feedback = FakeLifeLostFeedback()
         self.calls: list = []
@@ -306,14 +306,6 @@ class FakeGame(GameEventsMixin):
 
     def on_exit_request(self) -> None:
         self.calls.append("on_exit_request")
-
-    def _close_victory_popup(self) -> None:
-        self._victory_popup_open = False
-        self.calls.append("_close_victory_popup")
-
-    def _close_gameover_popup(self) -> None:
-        self._gameover_popup_open = False
-        self.calls.append("_close_gameover_popup")
 
 
 def click_up():
@@ -620,24 +612,24 @@ def test_game_event_space_bar_still_starts_the_game():
 
 def test_game_event_routes_to_victory_popup_when_open():
     game = FakeGame()
-    game._victory_popup_open = True
+    game.victory_panel.open()
     game.panel_manager["game"]["victory_play_again"].clicked = True
 
     game._handle_game_event(click_up())
 
-    assert game._victory_popup_open is False
+    assert not game.victory_panel.is_open
     assert "_start_new_game" in game.calls
     assert game.camera.events == []  # never reached the normal game-panel path
 
 
 def test_game_event_routes_to_gameover_popup_when_open():
     game = FakeGame()
-    game._gameover_popup_open = True
+    game.game_over_panel.open()
     game.panel_manager["game"]["gameover_play_again"].clicked = True
 
     game._handle_game_event(click_up())
 
-    assert game._gameover_popup_open is False
+    assert not game.game_over_panel.is_open
     assert "_start_new_game" in game.calls
 
 
@@ -646,24 +638,24 @@ def test_game_event_routes_to_gameover_popup_when_open():
 
 def test_victory_continue_resumes_the_game():
     game = FakeGame()
-    game._victory_popup_open = True
+    game.victory_panel.open()
     game.panel_manager["game"]["victory_continue"].clicked = True
 
     game._handle_victory_popup_event(click_up())
 
-    assert game._victory_popup_open is False
+    assert not game.victory_panel.is_open
     assert game.game_state.is_started is True
     assert game.panel_manager["game"]["start_pause_button_icon"].state == "pause"
 
 
 def test_victory_main_menu_saves_and_exits_to_menu():
     game = FakeGame()
-    game._victory_popup_open = True
+    game.victory_panel.open()
     game.panel_manager["game"]["victory_main_menu"].clicked = True
 
     game._handle_victory_popup_event(click_up())
 
-    assert game._victory_popup_open is False
+    assert not game.victory_panel.is_open
     assert game.game_state.is_started is False
     assert "_save_game" in game.calls
     assert game.panel_manager.current_panel == "main_menu"
@@ -674,13 +666,51 @@ def test_victory_main_menu_saves_and_exits_to_menu():
 
 def test_gameover_main_menu_returns_to_menu():
     game = FakeGame()
-    game._gameover_popup_open = True
+    game.game_over_panel.open()
     game.panel_manager["game"]["gameover_main_menu"].clicked = True
 
     game._handle_gameover_popup_event(click_up())
 
-    assert game._gameover_popup_open is False
+    assert not game.game_over_panel.is_open
     assert game.panel_manager.current_panel == "main_menu"
+
+
+def test_gameover_main_menu_does_not_save_a_lost_run():
+    game = FakeGame()
+    game.game_over_panel.open()
+    game.panel_manager["game"]["gameover_main_menu"].clicked = True
+
+    game._handle_gameover_popup_event(click_up())
+
+    assert "_save_game" not in game.calls
+
+
+@pytest.mark.parametrize("save", [True, False])
+def test_leaving_a_run_stops_it_and_saves_only_when_asked(save):
+    game = FakeGame()
+    game.panel_manager.current_panel = "game"
+    game._set_started(True)
+
+    game._leave_run_for_main_menu(save=save)
+
+    assert game.game_state.is_started is False
+    assert game.panel_manager["game"]["start_pause_button_icon"].state is None
+    assert game.calls.count("_save_game") == int(save)
+    assert game.panel_manager.current_panel == "main_menu"
+
+
+def test_pause_menu_main_menu_clears_the_focus_loss_pause_and_the_resume_flag():
+    game = FakeGame()
+    game._paused_by_focus_loss = True
+    game._open_pause_menu()
+    game._resume_on_unpause = True
+
+    game._leave_game_for_main_menu()
+
+    assert game._paused_by_focus_loss is False
+    assert game._resume_on_unpause is False
+    assert not game.pause_panel.is_open
+    assert "_save_game" in game.calls
 
 
 # ── plane upgrade ────────────────────────────────────────────────────────────

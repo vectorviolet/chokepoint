@@ -14,7 +14,8 @@ import math
 
 import pygame
 
-from ui.kill_feedback import render_outlined_label
+from ui.kill_feedback import OUTLINE_THICKNESS, TEXT_OUTLINE
+from ui.outlined_text import render_outlined
 
 REFRESH_MS = 250  # real time between samples of the measured rate
 TEXT_SIZE = 26  # at ui_scale 1
@@ -76,7 +77,9 @@ class FpsCounter:
         text = "-- FPS" if fps is None else f"{round(fps)} FPS"
         if text != self._text or self._label is None:
             self._text = text
-            self._label = render_outlined_label(self._font, text, TEXT_COLOR)
+            self._label = render_outlined(
+                self._font, text, TEXT_COLOR, TEXT_OUTLINE, OUTLINE_THICKNESS
+            )
 
     def reset(self) -> None:
         """Forgets the last sample, so the counter starts fresh when shown again."""

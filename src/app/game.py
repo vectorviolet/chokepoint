@@ -80,7 +80,12 @@ from ui.enemy_hp_label import EnemyHpLabel
 from ui.tower_info import TowerInfoPanel
 from ui.tower_actions import TowerActionButtons
 from ui.placement_overlay import PlacementOverlay
-from ui.pause_panel import PAUSE_PANEL_OBJECTS, PausePanel
+from ui.overlay_panel import (
+    GAMEOVER_POPUP_OBJECTS,
+    PAUSE_PANEL_OBJECTS,
+    VICTORY_POPUP_OBJECTS,
+    OverlayPanel,
+)
 from ui.keycaps import KeycapRenderer, make_key_caps_factory
 from ui.settings_backdrop import (
     make_settings_backdrop_factory,
@@ -103,33 +108,6 @@ from gameplay.menu_demo import MenuDemo
 # let it drift away from the corner.
 CORNER_ANCHOR = "ui_corner"
 CORNER_PANELS = ("main_menu", "play_menu", "credits", "settings", "game")
-
-# Toggled together via _set_victory_popup_active() -- the panel/GuiObject
-# system has no group-visibility concept, so each object's .active is set
-# individually (see config/panels.yaml's victory_* objects).
-_VICTORY_POPUP_OBJECTS = (
-    "victory_overlay",
-    "victory_panel_bg",
-    "victory_title_text",
-    "victory_subtitle_text",
-    "victory_continue",
-    "victory_continue_text",
-    "victory_play_again",
-    "victory_play_again_text",
-    "victory_main_menu",
-    "victory_main_menu_text",
-)
-
-_GAMEOVER_POPUP_OBJECTS = (
-    "gameover_overlay",
-    "gameover_panel_bg",
-    "gameover_title_text",
-    "gameover_subtitle_text",
-    "gameover_play_again",
-    "gameover_play_again_text",
-    "gameover_main_menu",
-    "gameover_main_menu_text",
-)
 
 
 def _seeded_rng(seed: int | None) -> Callable[[], random.Random | None]:
@@ -383,8 +361,6 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             start_money=gameplay["starting_money"],
             start_lives=gameplay["starting_lives"],
         )
-        self._victory_popup_open = False
-        self._gameover_popup_open = False
         self._last_frame_ticks: int | None = None  # wall clock of the previous update()
         self._tick_backlog_ms = 0.0  # real time not yet simulated as whole ticks
         self.assets = AssetManager()
@@ -527,7 +503,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self.panel_manager, self.size, self.game_state, self.ui_scale
         )
         self.tower_info = TowerInfoPanel(self.panel_manager)
-        self.pause_panel = PausePanel(self.panel_manager)
+        self.pause_panel = OverlayPanel(self.panel_manager, PAUSE_PANEL_OBJECTS)
+        self.victory_panel = OverlayPanel(self.panel_manager, VICTORY_POPUP_OBJECTS)
+        self.game_over_panel = OverlayPanel(self.panel_manager, GAMEOVER_POPUP_OBJECTS)
         self._resume_on_unpause = False  # was the run going when the menu opened?
         self.itch_url = self.settings["links"]["itch_page"]
         # Web: Reset wants windowed but a fullscreen request was still pending
@@ -704,8 +682,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         panel = self.panel_manager["game"]
         names = (
             *PAUSE_PANEL_OBJECTS,
-            *_VICTORY_POPUP_OBJECTS,
-            *_GAMEOVER_POPUP_OBJECTS,
+            *VICTORY_POPUP_OBJECTS,
+            *GAMEOVER_POPUP_OBJECTS,
         )
         self._popup_object_ids = {id(panel[name]) for name in names}
 
@@ -949,7 +927,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         super()._on_enemy_escaped(enemy)
         if self.game_state.lives == 0:
             # The last life: the game-over screen takes over, no pulse.
-            if not self._gameover_popup_open:
+            if not self.game_over_panel.is_open:
                 self.save_store.delete()  # a lost run isn't continuable
                 self._trigger_game_over()
             return
@@ -990,36 +968,14 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     def _trigger_victory(self) -> None:
         self.game_state.has_won = True
-        self.game_state.is_started = False
-        self.panel_manager["game"]["start_pause_button_icon"].set_state(None)
-        self._victory_popup_open = True
-        self._set_victory_popup_active(True)
-
-    def _close_victory_popup(self) -> None:
-        self._victory_popup_open = False
-        self._set_victory_popup_active(False)
-
-    def _set_victory_popup_active(self, active: bool) -> None:
-        panel = self.panel_manager["game"]
-        for name in _VICTORY_POPUP_OBJECTS:
-            panel[name].active = active
+        self._set_started(False)
+        self.victory_panel.open()
 
     # ── game over popup ──────────────────────────────────────────────────────
 
     def _trigger_game_over(self) -> None:
-        self.game_state.is_started = False
-        self.panel_manager["game"]["start_pause_button_icon"].set_state(None)
-        self._gameover_popup_open = True
-        self._set_gameover_popup_active(True)
-
-    def _close_gameover_popup(self) -> None:
-        self._gameover_popup_open = False
-        self._set_gameover_popup_active(False)
-
-    def _set_gameover_popup_active(self, active: bool) -> None:
-        panel = self.panel_manager["game"]
-        for name in _GAMEOVER_POPUP_OBJECTS:
-            panel[name].active = active
+        self._set_started(False)
+        self.game_over_panel.open()
 
     # ── window mode changes ──────────────────────────────────────────────────
     #
@@ -1081,6 +1037,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.hud.rebind_panel(self.panel_manager)
         self.tower_info.rebind(self.panel_manager)
         self.pause_panel.rebind(self.panel_manager)
+        self.victory_panel.rebind(self.panel_manager)
+        self.game_over_panel.rebind(self.panel_manager)
         self.buy_tooltip.rebind(self.panel_manager, new_size, self.ui_scale)
         self.hud_slide.rebind(self.panel_manager, new_size, self.ui_scale)
         self.fps_counter.ui_scale = self.ui_scale
@@ -1239,30 +1197,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self._right_dragged = False  # whoever got this release: the press is over
 
     def _route_event(self, event) -> None:
-        if event.type == pygame.MOUSEBUTTONDOWN:
-            self._held_buttons.add(event.button)
-            if event.button == 3:
-                self._right_dragged = False  # a new press, not yet a drag
-        elif event.type == pygame.MOUSEBUTTONUP:
-            self._held_buttons.discard(event.button)
-        if web.is_web():
-            # The browser's page state is the only truth there (web.py); stray
-            # SDL focus events must not clear the flag or arm the swallow.
-            if event.type in (pygame.WINDOWFOCUSLOST, pygame.WINDOWFOCUSGAINED):
-                return
-            # Events are handled before update(): a click that refocuses the
-            # page must be swallowed here, not a frame later.
-            if not self._window_focused and web.is_page_focused():
-                self._window_focused = True
-                self._on_focus_gained()
-        elif event.type == pygame.WINDOWFOCUSLOST:
-            self._window_focused = False
-            self._focus_lost_pending = True  # acted on in update(): _sync_focus
-            return
-        elif event.type == pygame.WINDOWFOCUSGAINED:
-            self._window_focused = True
-            self._focus_lost_pending = False
-            self._on_focus_gained()
+        self._track_held_buttons(event)
+        if self._handle_focus_event(event):
             return
         if self._swallow_input(event):
             return
@@ -1278,7 +1214,42 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             handler(event)
         if was_asking:
             return  # nothing behind the swap question takes input
-        # The menus' music toggle (the game's is on the pause menu instead).
+        self._handle_music_toggle(event)
+
+    def _track_held_buttons(self, event) -> None:
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            self._held_buttons.add(event.button)
+            if event.button == 3:
+                self._right_dragged = False  # a new press, not yet a drag
+        elif event.type == pygame.MOUSEBUTTONUP:
+            self._held_buttons.discard(event.button)
+
+    def _handle_focus_event(self, event) -> bool:
+        """Window focus bookkeeping for `event`; True when it ends the routing
+        (a focus event on the web, any focus change on the desktop)."""
+        if web.is_web():
+            # The browser's page state is the only truth there (web.py); stray
+            # SDL focus events must not clear the flag or arm the swallow.
+            if event.type in (pygame.WINDOWFOCUSLOST, pygame.WINDOWFOCUSGAINED):
+                return True
+            # Events are handled before update(): a click that refocuses the
+            # page must be swallowed here, not a frame later.
+            if not self._window_focused and web.is_page_focused():
+                self._window_focused = True
+                self._on_focus_gained()
+        elif event.type == pygame.WINDOWFOCUSLOST:
+            self._window_focused = False
+            self._focus_lost_pending = True  # acted on in update(): _sync_focus
+            return True
+        elif event.type == pygame.WINDOWFOCUSGAINED:
+            self._window_focused = True
+            self._focus_lost_pending = False
+            self._on_focus_gained()
+            return True
+        return False
+
+    def _handle_music_toggle(self, event) -> None:
+        """The menus' music toggle (the game's is on the pause menu instead)."""
         panel = self.panel_manager[self.panel_manager.current_panel]
         if "music_toggle_button" in panel and self.activate(
             panel["music_toggle_button"], event
@@ -1422,8 +1393,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
     def _any_popup_open(self) -> bool:
         return (
             self.pause_panel.is_open
-            or self._victory_popup_open
-            or self._gameover_popup_open
+            or self.victory_panel.is_open
+            or self.game_over_panel.is_open
         )
 
     def _draw_game(self) -> None:
@@ -1529,12 +1500,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             if not self.settings_screen.cancel_binding():
                 self.settings_screen.leave()
         elif panel == "game":
-            if self._victory_popup_open or self._gameover_popup_open:
+            if self.victory_panel.is_open or self.game_over_panel.is_open:
                 # As before the pause menu: the popup's run ends here.
-                self.game_state.is_started = False
-                if not self._gameover_popup_open:
-                    self._save_game()  # a lost run isn't continuable -- nothing to save
-                self.panel_manager.current_panel = "main_menu"
+                self._leave_run_for_main_menu(save=not self.game_over_panel.is_open)
             elif self.pause_panel.is_open:
                 self._close_pause_menu()
             else:

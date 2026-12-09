@@ -226,7 +226,7 @@ def test_the_pause_menu_over_a_battle_never_draws_the_label(game):
 def test_the_game_over_popup_over_a_battle_never_draws_the_label(game):
     start_battle(game)
     game._trigger_game_over()
-    assert game._gameover_popup_open
+    assert game.game_over_panel.is_open
     shown, hidden = drawn_with_and_without(game)
     assert shown == hidden
 
@@ -234,7 +234,7 @@ def test_the_game_over_popup_over_a_battle_never_draws_the_label(game):
 def test_the_victory_popup_over_a_battle_never_draws_the_label(game):
     start_battle(game)
     game._trigger_victory()
-    assert game._victory_popup_open
+    assert game.victory_panel.is_open
     shown, hidden = drawn_with_and_without(game)
     assert shown == hidden
 

@@ -90,26 +90,7 @@ class GameSaveMixin:
         self._restore_enemies(data.get("enemies", []))
         self._restore_wave_manager(data.get("wave_manager", {}))
 
-        self._victory_popup_open = False
-        self._gameover_popup_open = False
-        if self.wave_manager._clear_announced:
-            # Saved with its wave already cleared, so the wave-cleared hook
-            # won't fire for it: if that was round WIN_WAVE and the run isn't
-            # won yet (a save from before the popup moved to the clear), the
-            # popup opens now, before the next round can start.
-            self._open_victory_if_won()
-        self.tower_controller.buying_tower_type = 0
-        self.kill_feedback.clear()
-        self.spend_feedback.clear()
-        self.place_sell_feedback.clear()
-        self.bomb_impacts.clear()
-        self.hit_feedback.clear()
-        self.death_feedback.clear()
-        self._clear_orphan_shots()  # shots in flight aren't saved
-        self.life_lost_feedback.clear()
-        self._sync_game_ui()
-        self._show_path_entrance()
-        self.panel_manager.current_panel = "game"
+        self._enter_run()
 
     def _restore_game_state(self, saved: dict) -> None:
         gs = self.game_state
@@ -208,19 +189,23 @@ class GameSaveMixin:
     def _start_new_game(self) -> None:
         self.towers.clear()
         self.enemies.clear()
-        gs = self.game_state
-        gs.money = self._starting_money
-        gs.lives = self._starting_lives
-        gs.level = 1
-        gs.speed = 1
-        gs.is_started = False
-        gs.plane_level = 1
-        gs.has_won = False
-        gs.selected_tower = None
-        gs.selected_enemy = None
+        self.game_state.reset(self._starting_money, self._starting_lives)
         self._init_wave_manager()
-        self._victory_popup_open = False
-        self._gameover_popup_open = False
+        self._enter_run()
+
+    def _enter_run(self) -> None:
+        """What a loaded or a new run starts with: no popups, nothing being
+        bought, no feedback or shots left from the run before, the HUD synced,
+        the camera on the path entrance and the game panel showing."""
+        self.victory_panel.close()
+        self.game_over_panel.close()
+        if self.wave_manager._clear_announced:
+            # Saved with its wave already cleared, so the wave-cleared hook
+            # won't fire for it: if that was round WIN_WAVE and the run isn't
+            # won yet (a save from before the popup moved to the clear), the
+            # popup opens now, before the next round can start. (A new run's
+            # wave manager has announced nothing.)
+            self._open_victory_if_won()
         self.tower_controller.buying_tower_type = 0
         self.kill_feedback.clear()
         self.spend_feedback.clear()
@@ -230,7 +215,6 @@ class GameSaveMixin:
         self.death_feedback.clear()
         self._clear_orphan_shots()  # shots in flight aren't saved
         self.life_lost_feedback.clear()
-
         self._sync_game_ui()
         self._show_path_entrance()
         self.panel_manager.current_panel = "game"
@@ -251,6 +235,4 @@ class GameSaveMixin:
         )
         self._refresh_auto_pause_button()
         self._refresh_keep_placing_button()
-        self._set_victory_popup_active(self._victory_popup_open)
-        self._set_gameover_popup_active(self._gameover_popup_open)
         self.hud.refresh()

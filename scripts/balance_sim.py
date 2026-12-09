@@ -329,10 +329,10 @@ class StrategyRun:
         game, gs, result = self.game, self.gs, self.result
         game.game_tick()
         result.ticks += 1
-        if game._victory_popup_open:  # wave 25 cleared: Continue
-            game._close_victory_popup()
+        if game.victory_panel.is_open:  # wave 25 cleared: Continue
+            game.victory_panel.close()
             game._set_started(True)
-        if game._gameover_popup_open:
+        if game.game_over_panel.is_open:
             result.died_at = gs.level
             self._record(gs.level, cleared=False)
             return

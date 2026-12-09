@@ -201,7 +201,7 @@ def test_every_screen_and_game_overlay_draws(make_game, fake_ticks):
     game.draw()
     game._trigger_victory()
     game.draw()
-    game._close_victory_popup()
+    game.victory_panel.close()
     game._trigger_game_over()
     game.draw()
 

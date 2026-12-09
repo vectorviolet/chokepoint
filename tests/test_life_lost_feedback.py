@@ -251,7 +251,7 @@ def test_the_last_life_shows_game_over_instead(game, channels):
     escape(game, damage=5)
 
     assert game.game_state.lives == 0
-    assert game._gameover_popup_open
+    assert game.game_over_panel.is_open
     assert not game.life_lost_feedback.is_active
     assert channels == []
 
