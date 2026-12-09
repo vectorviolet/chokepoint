@@ -45,7 +45,8 @@ def make_game(*, is_started=False):
         game_state=SimpleNamespace(is_started=is_started),
         key_bindings=KeyBindings(),
     )
-    # _handle_start_pause calls self.activate(...) and self._play_click(...),
+    # _handle_start_pause calls self.activate(...), self._play_click(...) and
+    # self._set_started(...),
     # other mixin methods -- a bare SimpleNamespace has no class relationship
     # to GameEventsMixin, so bind the real implementations directly rather
     # than reimplementing them.
@@ -53,6 +54,7 @@ def make_game(*, is_started=False):
         game, button, event, **kw
     )
     game._play_click = lambda button: GameEventsMixin._play_click(game, button)
+    game._set_started = lambda started: GameEventsMixin._set_started(game, started)
     return game, button
 
 

@@ -661,7 +661,7 @@ def test_u_waits_while_the_pause_menu_is_open(game):
 
 def test_u_waits_while_a_popup_is_open(game):
     set_money(game, game.tower_config.plane_upgrade_price + 50)
-    game._victory_popup_open = True
+    game.victory_panel.open()
 
     key(game, pygame.K_u)
 

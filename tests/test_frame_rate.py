@@ -491,10 +491,10 @@ def test_the_counter_says_so_before_the_first_measurement(game):
 
 def test_the_counter_renders_its_text_only_when_the_number_changes(game, monkeypatch):
     renders = []
-    real = fps_counter.render_outlined_label
+    real = fps_counter.render_outlined
     monkeypatch.setattr(
         fps_counter,
-        "render_outlined_label",
+        "render_outlined",
         lambda *args: renders.append(args[1]) or real(*args),
     )
     counter = game.fps_counter

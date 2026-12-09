@@ -380,6 +380,26 @@ class SettingsTabs:
         row_names = tab.visible_row_names
         rows = [self.panel[f"{name}_row"].rect for name in row_names]
         shown = [t for t in SETTINGS_TABS if t.shown]
+        hot_tab, hot_row = self._hot_under_mouse(tab, row_names, rows, shown)
+        if hot_tab is None and hot_row is None:
+            hot_tab, hot_row = self._hot_at_focus(tab, row_names, shown)
+        looks = []
+        for t in shown:
+            look = OPEN if t.key == self.active else HOT if t.key == hot_tab else IDLE
+            self.panel[f"{t.button}_text"].set_color(TAB_TEXT_COLORS[look])
+            looks.append((self.panel[t.button].rect, look))
+        self.backdrop.show(looks, rows, hot_row)
+
+    def _hot_under_mouse(
+        self,
+        tab: SettingsTab,
+        row_names: tuple[str, ...],
+        rows: list[pygame.Rect],
+        shown,
+    ) -> tuple[str | None, int | None]:
+        """The tab key and the row index lit by the mouse: the row of a held
+        slider, else (when the mouse moved last) the tab and the row under it.
+        None for each that isn't lit."""
         hot_tab: str | None = None
         hot_row: int | None = None
         mouse = self._mouse_position
@@ -396,20 +416,23 @@ class SettingsTabs:
             if hot_row is not None and row_names[hot_row] in tab.static_rows:
                 hot_row = None  # nothing to click there
             self._release_focus_from_other_rows(tab, row_names, hot_row)
-        if hot_tab is None and hot_row is None:
-            focused = next((b for b in self.focus_order() if b.focused), None)
-            if focused is not None:
-                name = self.name_of(focused)
-                hot_tab = next((t.key for t in shown if t.button == name), None)
-                row = next((r for r in tab.visible_rows if r.button == name), None)
-                if row is not None:
-                    hot_row = row_names.index(row.name)
-        looks = []
-        for t in shown:
-            look = OPEN if t.key == self.active else HOT if t.key == hot_tab else IDLE
-            self.panel[f"{t.button}_text"].set_color(TAB_TEXT_COLORS[look])
-            looks.append((self.panel[t.button].rect, look))
-        self.backdrop.show(looks, rows, hot_row)
+        return hot_tab, hot_row
+
+    def _hot_at_focus(
+        self, tab: SettingsTab, row_names: tuple[str, ...], shown
+    ) -> tuple[str | None, int | None]:
+        """The tab key and the row index of the keyboard-focused button (None
+        for each it isn't on)."""
+        hot_tab: str | None = None
+        hot_row: int | None = None
+        focused = next((b for b in self.focus_order() if b.focused), None)
+        if focused is not None:
+            name = self.name_of(focused)
+            hot_tab = next((t.key for t in shown if t.button == name), None)
+            row = next((r for r in tab.visible_rows if r.button == name), None)
+            if row is not None:
+                hot_row = row_names.index(row.name)
+        return hot_tab, hot_row
 
     def checkbox_under(self, mouse_position: tuple[float, float]):
         """The box of the open tab's checkbox row whose click area (the whole

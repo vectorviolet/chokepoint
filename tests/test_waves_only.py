@@ -32,7 +32,7 @@ def test_waves_only_runs_the_waves_without_defense_or_lives():
     assert escaped == [runner]
     assert runner not in game.enemies
     assert gs.lives == lives  # no lives lost, no game over
-    assert not game._gameover_popup_open
+    assert not game.game_over_panel.is_open
     assert tower.now == 0  # the tower never updated
 
     # Outside it, the game's own rules are back.

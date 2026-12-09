@@ -5,7 +5,7 @@ Instead these build a bare Game instance via object.__new__(Game), which
 skips __init__ entirely, then attach only the attributes the method under
 test actually touches. Because it's a real Game (not a re-implemented
 fake), every inherited method -- GameEventsMixin.activate, GameSaveMixin's
-_sync_game_ui, Game's own _close_victory_popup, etc. -- resolves normally
+_sync_game_ui, Game's own _trigger_victory, etc. -- resolves normally
 through the real MRO with no manual rebinding needed.
 """
 
@@ -16,15 +16,15 @@ import pygame
 import pytest
 from pygame import Rect
 
-from ui.pause_panel import PAUSE_PANEL_OBJECTS
+from ui.overlay_panel import (
+    GAMEOVER_POPUP_OBJECTS,
+    PAUSE_PANEL_OBJECTS,
+    VICTORY_POPUP_OBJECTS,
+    OverlayPanel,
+)
 from app.key_bindings import KeyBindings
 from app.settings_screen import SettingsScreen
-from app.game import (
-    Game,
-    WIN_WAVE,
-    _VICTORY_POPUP_OBJECTS,
-    _GAMEOVER_POPUP_OBJECTS,
-)
+from app.game import Game, WIN_WAVE
 from util.constants import TICK_MS, MAX_FRAME_MS
 from domain.game_state import GameState
 from pygamine import Application, Camera
@@ -58,17 +58,6 @@ class FakePanel(dict):
     pass
 
 
-class FakePausePanel:
-    def __init__(self):
-        self.is_open = False
-
-    def open(self) -> None:
-        self.is_open = True
-
-    def close(self) -> None:
-        self.is_open = False
-
-
 class FakePanelManager(dict):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -90,9 +79,9 @@ class FakePanelManager(dict):
 def make_game_panel():
     panel = FakePanel()
     panel["start_pause_button_icon"] = FakeGuiObject()
-    for name in _VICTORY_POPUP_OBJECTS:
+    for name in VICTORY_POPUP_OBJECTS:
         panel[name] = FakeGuiObject()
-    for name in _GAMEOVER_POPUP_OBJECTS:
+    for name in GAMEOVER_POPUP_OBJECTS:
         panel[name] = FakeGuiObject()
     for name in PAUSE_PANEL_OBJECTS:
         panel[name] = FakeGuiObject()
@@ -111,9 +100,9 @@ def make_game(**overrides):
     game.game_state = GameState(start_money=500, start_lives=10)
     game.panel_manager = FakePanelManager({"game": make_game_panel()})
     game._bind_popup_objects()
-    game._victory_popup_open = False
-    game._gameover_popup_open = False
-    game.pause_panel = FakePausePanel()
+    game.pause_panel = OverlayPanel(game.panel_manager, PAUSE_PANEL_OBJECTS)
+    game.victory_panel = OverlayPanel(game.panel_manager, VICTORY_POPUP_OBJECTS)
+    game.game_over_panel = OverlayPanel(game.panel_manager, GAMEOVER_POPUP_OBJECTS)
     game._resume_on_unpause = False
     game.ui_scale_step = game._applied_ui_step = 100
     game._ui_scale_wait_ms = None
@@ -180,8 +169,8 @@ def test_clearing_the_win_wave_triggers_victory():
     assert game.game_state.has_won is True
     assert game.game_state.is_started is False
     assert game.panel_manager["game"]["start_pause_button_icon"].state is None
-    assert game._victory_popup_open is True
-    assert all(game.panel_manager["game"][n].active for n in _VICTORY_POPUP_OBJECTS)
+    assert game.victory_panel.is_open is True
+    assert all(game.panel_manager["game"][n].active for n in VICTORY_POPUP_OBJECTS)
     # Before the next round: the counter still shows the round just cleared.
     assert game.game_state.level == WIN_WAVE
 
@@ -195,7 +184,7 @@ def test_clearing_another_wave_does_not_trigger_victory(level):
     game._on_wave_cleared()
 
     assert game.game_state.has_won is False
-    assert game._victory_popup_open is False
+    assert game.victory_panel.is_open is False
     assert game.game_state.is_started is True
 
 
@@ -206,7 +195,7 @@ def test_already_won_does_not_retrigger_victory():
 
     game._on_wave_cleared()  # should be a no-op, not re-open the popup
 
-    assert game._victory_popup_open is False
+    assert game.victory_panel.is_open is False
 
 
 def test_with_auto_pause_on_clearing_the_win_wave_still_opens_the_popup():
@@ -216,7 +205,7 @@ def test_with_auto_pause_on_clearing_the_win_wave_still_opens_the_popup():
 
     game._on_wave_cleared()
 
-    assert game._victory_popup_open is True
+    assert game.victory_panel.is_open is True
     assert game.game_state.is_started is False
 
 
@@ -228,7 +217,7 @@ def test_reaching_the_round_after_the_win_wave_does_not_trigger_victory():
 
     game.game_state.advance_level()  # no level listener opens it
 
-    assert game._victory_popup_open is False
+    assert game.victory_panel.is_open is False
     assert game.game_state.has_won is False
 
 
@@ -236,10 +225,10 @@ def test_close_victory_popup_deactivates_every_victory_object():
     game = make_game()
     game._trigger_victory()
 
-    game._close_victory_popup()
+    game.victory_panel.close()
 
-    assert game._victory_popup_open is False
-    assert all(not game.panel_manager["game"][n].active for n in _VICTORY_POPUP_OBJECTS)
+    assert game.victory_panel.is_open is False
+    assert all(not game.panel_manager["game"][n].active for n in VICTORY_POPUP_OBJECTS)
 
 
 # ── game over popup ──────────────────────────────────────────────────────────
@@ -252,20 +241,18 @@ def test_trigger_game_over_activates_every_gameover_object():
 
     assert game.game_state.is_started is False
     assert game.panel_manager["game"]["start_pause_button_icon"].state is None
-    assert game._gameover_popup_open is True
-    assert all(game.panel_manager["game"][n].active for n in _GAMEOVER_POPUP_OBJECTS)
+    assert game.game_over_panel.is_open is True
+    assert all(game.panel_manager["game"][n].active for n in GAMEOVER_POPUP_OBJECTS)
 
 
 def test_close_gameover_popup_deactivates_every_gameover_object():
     game = make_game()
     game._trigger_game_over()
 
-    game._close_gameover_popup()
+    game.game_over_panel.close()
 
-    assert game._gameover_popup_open is False
-    assert all(
-        not game.panel_manager["game"][n].active for n in _GAMEOVER_POPUP_OBJECTS
-    )
+    assert game.game_over_panel.is_open is False
+    assert all(not game.panel_manager["game"][n].active for n in GAMEOVER_POPUP_OBJECTS)
 
 
 # ── canvas resize ─────────────────────────────────────────────────────────────
@@ -757,7 +744,7 @@ def test_on_exit_request_from_settings_opened_in_a_run_returns_to_it():
 def test_on_exit_request_with_the_victory_popup_open_saves_and_leaves():
     game = make_game()
     game.panel_manager.current_panel = "game"
-    game._victory_popup_open = True
+    game.victory_panel.open()
     game._save_game = Spy()
 
     game.on_exit_request()
@@ -765,18 +752,21 @@ def test_on_exit_request_with_the_victory_popup_open_saves_and_leaves():
     assert not game.pause_panel.is_open
     assert len(game._save_game.calls) == 1
     assert game.panel_manager.current_panel == "main_menu"
+    assert game.victory_panel.is_open  # Esc leaves it open: Continue closes it later
+    assert game.game_state.is_started is False
 
 
 def test_on_exit_request_from_game_skips_saving_after_a_lost_run():
     game = make_game()
     game.panel_manager.current_panel = "game"
-    game._gameover_popup_open = True
+    game.game_over_panel.open()
     game._save_game = Spy()
 
     game.on_exit_request()
 
     assert game._save_game.calls == []
     assert game.panel_manager.current_panel == "main_menu"
+    assert game.game_over_panel.is_open
 
 
 def test_exit_saves_settings_before_delegating_to_the_base_application(monkeypatch):

@@ -129,7 +129,7 @@ def test_clearing_the_win_wave_opens_the_popup_before_the_next_round(
 ):
     game = win_the_run(new_game, fake_ticks)
 
-    assert game._victory_popup_open
+    assert game.victory_panel.is_open
     assert not game.game_state.is_started
     assert game.game_state.level == WIN_WAVE
     assert game.hud.level_text.text == f"Round {WIN_WAVE}"
@@ -144,14 +144,14 @@ def test_clearing_the_win_wave_opens_the_popup_before_the_next_round(
 def test_continue_on_the_victory_popup_starts_the_next_round(new_game, fake_ticks):
     game = win_the_run(new_game, fake_ticks)
 
-    game._close_victory_popup()  # what CONTINUE (ENDLESS) does
+    game.victory_panel.close()  # what CONTINUE (ENDLESS) does
     game._set_started(True)
     play(game, fake_ticks, NEXT_WAVE_MS)
 
     assert game.game_state.level == WIN_WAVE + 1
     assert game.hud.level_text.text == f"Round {WIN_WAVE + 1}"
     assert game.enemies
-    assert not game._victory_popup_open
+    assert not game.victory_panel.is_open
 
 
 def test_continuing_after_victory_goes_on_into_endless_mode(new_game, fake_ticks):
@@ -162,12 +162,12 @@ def test_continuing_after_victory_goes_on_into_endless_mode(new_game, fake_ticks
     game = continue_in_a_new_game(new_game, fake_ticks, before)
     assert game.game_state.has_won
     assert game.game_state.level == WIN_WAVE
-    assert not game._victory_popup_open
+    assert not game.victory_panel.is_open
     play(game, fake_ticks, NEXT_WAVE_MS)
 
     assert game.game_state.level == WIN_WAVE + 1
     assert game.enemies
-    assert not game._victory_popup_open
+    assert not game.victory_panel.is_open
 
 
 def test_a_save_with_the_win_wave_cleared_but_not_won_opens_the_popup_on_load(
@@ -185,19 +185,19 @@ def test_a_save_with_the_win_wave_cleared_but_not_won_opens_the_popup_on_load(
     game = new_game()
     game._load_game()
 
-    assert game._victory_popup_open
+    assert game.victory_panel.is_open
     assert game.game_state.has_won
     assert not game.game_state.is_started
     assert game.game_state.level == WIN_WAVE
     assert game.hud.level_text.text == f"Round {WIN_WAVE}"
 
-    game._close_victory_popup()  # what CONTINUE (ENDLESS) does
+    game.victory_panel.close()  # what CONTINUE (ENDLESS) does
     game._set_started(True)
     play(game, fake_ticks, NEXT_WAVE_MS)
 
     assert game.game_state.level == WIN_WAVE + 1
     assert game.enemies
-    assert not game._victory_popup_open
+    assert not game.victory_panel.is_open
 
 
 def test_the_victory_subtitle_is_built_from_win_wave(new_game):

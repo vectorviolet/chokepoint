@@ -184,7 +184,7 @@ class Watcher:
         """Once, as the run is first seen to have ended: the summary
         replaces the game-over popup (whose buttons do nothing here), and
         there is nothing left to pause or fast-forward."""
-        self.game._set_gameover_popup_active(False)
+        self.game.game_over_panel.close()
         self.paused = self.fast_forward = False
         self._refresh_title()
         self._summary_panel = self._render_summary()

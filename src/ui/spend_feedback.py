@@ -17,7 +17,8 @@ from dataclasses import dataclass
 import pygame
 from pygamine import clamp01
 
-from ui.kill_feedback import TEXT_SIZE, render_outlined_label
+from ui.kill_feedback import OUTLINE_THICKNESS, TEXT_OUTLINE, TEXT_SIZE
+from ui.outlined_text import render_outlined
 from util.text import spend
 
 TEXT_LIFE_MS = 800  # real time, as the kill reward's text
@@ -55,7 +56,9 @@ class SpendFeedback:
 
     def add_spend(self, amount: int) -> None:
         """`amount` coins were spent: a "-$amount" starts rising."""
-        label = render_outlined_label(self._font, spend(amount), TEXT_COLOR)
+        label = render_outlined(
+            self._font, spend(amount), TEXT_COLOR, TEXT_OUTLINE, OUTLINE_THICKNESS
+        )
         self.texts.append(_Text(label))
         del self.texts[:-MAX_TEXTS]  # the oldest goes first
 

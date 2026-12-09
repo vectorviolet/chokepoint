@@ -25,12 +25,14 @@ import pygame
 from pygame.math import Vector2
 from pygamine import clamp01
 
+from ui.outlined_text import render_outlined
 from util.text import reward
 
 TEXT_LIFE_MS = 800  # real time
 TEXT_RISE = 48  # world px over the text's life
 TEXT_COLOR = (255, 159, 0)  # the coin sprite's gold
 TEXT_OUTLINE = (24, 14, 14)  # and its dark outline
+OUTLINE_THICKNESS = 2  # px; the spend feedback and the FPS counter use it too
 TEXT_SIZE = 26
 COIN_FLIGHT_MS = 500  # real time
 COIN_SIZE = 12
@@ -44,22 +46,6 @@ MAX_EFFECTS = 60  # texts + coins alive at once
 
 def _ease_in(t: float) -> float:
     return t * t * t
-
-
-def render_outlined_label(
-    font: pygame.font.Font, text: str, color: tuple[int, int, int]
-) -> pygame.Surface:
-    """`text` in `color` with the floating texts' dark outline (the kill rewards'
-    "+$N", and the spend feedback's "-$N")."""
-    fill = font.render(text, True, color)
-    outline = font.render(text, True, TEXT_OUTLINE)
-    label = pygame.Surface(
-        (fill.get_width() + 4, fill.get_height() + 4), pygame.SRCALPHA
-    )
-    for dx, dy in ((0, 2), (4, 2), (2, 0), (2, 4), (0, 0), (4, 4), (0, 4), (4, 0)):
-        label.blit(outline, (dx, dy))
-    label.blit(fill, (2, 2))
-    return label
 
 
 @dataclass
@@ -201,4 +187,6 @@ class KillFeedback:
         return self._pop_ms < POP_MS
 
     def _render_label(self, amount: int) -> pygame.Surface:
-        return render_outlined_label(self._font, reward(amount), TEXT_COLOR)
+        return render_outlined(
+            self._font, reward(amount), TEXT_COLOR, TEXT_OUTLINE, OUTLINE_THICKNESS
+        )

@@ -14,7 +14,11 @@ from app.game import Game
 from pygamine import SaveStore
 from pygamine.app.application import COMMON_RESOLUTIONS
 from ui.hud_slide import GROUPS
-from ui.pause_panel import PAUSE_PANEL_OBJECTS
+from ui.overlay_panel import (
+    GAMEOVER_POPUP_OBJECTS,
+    PAUSE_PANEL_OBJECTS,
+    VICTORY_POPUP_OBJECTS,
+)
 
 MENU_PANELS = ("main_menu", "play_menu", "credits", "settings")
 
@@ -445,3 +449,25 @@ def test_hud_extras_are_not_drawn_over_the_open_menu(game, monkeypatch):
     calls.clear()
     game.draw()
     assert calls == []
+
+
+# ── a rebuild of the panels with a popup open ─────────────────────
+
+
+@pytest.mark.parametrize("popup", ["victory_panel", "game_over_panel", "pause_panel"])
+def test_a_popup_stays_open_through_a_rebuild_of_the_panels(game, popup):
+    """Resizing the window rebuilds every panel: each popup comes back as it was
+    (open ones shown, closed ones hidden)."""
+    names = {
+        "victory_panel": VICTORY_POPUP_OBJECTS,
+        "game_over_panel": GAMEOVER_POPUP_OBJECTS,
+        "pause_panel": PAUSE_PANEL_OBJECTS,
+    }
+    getattr(game, popup).open()
+
+    game._reflow_panels((1280, 720))
+
+    panel = game.panel_manager["game"]
+    assert getattr(game, popup).is_open
+    for key, group in names.items():
+        assert [panel[n].active for n in group] == [key == popup] * len(group)

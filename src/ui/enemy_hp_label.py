@@ -9,6 +9,7 @@ a dark outline over the map, like the kill reward's "+$N".
 import pygame
 
 from ui import hp_bar
+from ui.outlined_text import render_outlined
 
 FONT_SIZE = 16
 TEXT_COLOR = (255, 255, 255)
@@ -39,20 +40,8 @@ class EnemyHpLabel:
     def _render(self, text: str) -> pygame.Surface:
         if text != self._text:
             self._text = text
-            self._label = _outlined(self._font, text)
+            self._label = render_outlined(
+                self._font, text, TEXT_COLOR, OUTLINE_COLOR, 1
+            )
         assert self._label is not None  # rendered on the first call (text was None)
         return self._label
-
-
-def _outlined(font: pygame.font.Font, text: str) -> pygame.Surface:
-    fill = font.render(text, True, TEXT_COLOR)
-    outline = font.render(text, True, OUTLINE_COLOR)
-    label = pygame.Surface(
-        (fill.get_width() + 2, fill.get_height() + 2), pygame.SRCALPHA
-    )
-    for dx in (0, 1, 2):
-        for dy in (0, 1, 2):
-            if (dx, dy) != (1, 1):
-                label.blit(outline, (dx, dy))
-    label.blit(fill, (1, 1))
-    return label
