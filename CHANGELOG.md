@@ -71,6 +71,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - Refactor: tower config lookups are `TowerConfig` methods, the shot helpers, the enemy factory and the tower type constants are shared, `WaveManager.update` is split into a spawn and a finish-wave step, and `IGameContext` names `tower_grid`; nothing changes for players ([#245](https://github.com/vectorviolet/chokepoint/pull/245)).
 - Refactor: the battle's tower update, enemy update and drawing are split into named steps; nothing changes for players ([#246](https://github.com/vectorviolet/chokepoint/pull/246)).
 - Refactor: the selected tower's sell and upgrade buttons (`TowerActionButtons`) and the placement mode's drawing (`PlacementOverlay`) are split out of the tower and the placement controller, which keep the rules; nothing changes for players ([#247](https://github.com/vectorviolet/chokepoint/pull/247)).
+- Refactor: the pause menu and the victory and game over popups are three `OverlayPanel`s, every way out of a run to the main menu and the start of a run share one step each, and the outlined texts share `render_outlined`; nothing changes for players ([#248](https://github.com/vectorviolet/chokepoint/pull/248)).
 
 ## [1.1.0] – 2026-11-13
 
