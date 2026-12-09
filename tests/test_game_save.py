@@ -344,7 +344,7 @@ def test_load_game_asks_for_the_victory_popup_only_for_a_cleared_wave(
     assert "_open_victory_if_won" not in game.calls  # nothing was announced as cleared
 
     game = FakeGame(tower_config, assets, saved_data=saved)
-    game._restore_wave_manager = lambda saved: setattr(
+    game.wave_manager.restore = lambda saved, game_state, enemies: setattr(
         game.wave_manager, "_clear_announced", True
     )
     game._load_game()
@@ -438,7 +438,7 @@ def test_restore_wave_manager_rebases_timestamps_to_now(tower_config, assets):
     game = FakeGame(tower_config, assets)
     game.game_state.time_ms = 5000
 
-    game._restore_wave_manager(
+    game.wave_manager.restore(
         {
             "current_level": 2,
             "spawn_queue": [],
@@ -446,7 +446,9 @@ def test_restore_wave_manager_rebases_timestamps_to_now(tower_config, assets):
             "spawn_interval_ms": 800,
             "level_finish_pending": False,
             "count_all_time": 7,
-        }
+        },
+        game.game_state,
+        game.enemies,
     )
 
     assert game.wave_manager._last_spawn_time == 5000

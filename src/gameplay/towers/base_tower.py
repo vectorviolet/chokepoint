@@ -122,6 +122,30 @@ class BaseTower(RotatableObject):
             "max_hp": config.hp_at(tower_type, level),
         }
 
+    def to_save(self) -> dict:
+        """What a save file keeps of this tower (one `towers` entry). The
+        position only ever drifts for a plane; it is stored for all."""
+        return {
+            "tower_type": self.tower_type,
+            "row": self.row,
+            "col": self.col,
+            "level": self.level,
+            "hp": self.hp,
+            "kills": self.kills,
+            "money_earned": self.money_earned,
+            "position": [self.position.x, self.position.y],
+        }
+
+    def restore(self, saved: dict) -> None:
+        """Loads the rest of a `to_save()` dict onto a tower the factory built
+        at the saved type, cell and level: HP, record and position. Saves from
+        before the tower info panel have no record: it starts at 0."""
+        self.hp = saved["hp"]
+        self.kills = saved.get("kills", 0)
+        self.money_earned = saved.get("money_earned", 0)
+        self.position = Vector2(saved["position"])
+        self.rect.center = self.position
+
     def record_kill(self, money: int) -> None:
         """This tower's shot/bomb killed an enemy that paid `money`."""
         self.kills += 1

@@ -1,10 +1,14 @@
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from pygame.math import Vector2
 
 from util.config_loader import load_wave_compositions
 from gameplay.combat.enemy_factory import TANK_TYPES, create_enemy
 from domain.game_state import GameState, WaveDef
+
+if TYPE_CHECKING:
+    from gameplay.combat.enemy import Enemy
 
 WAVE_COMPOSITIONS: dict[int, WaveDef] = load_wave_compositions()
 
@@ -43,6 +47,40 @@ class WaveManager:
     def wave_size(self) -> int:
         """Enemies in the current wave (0 before its first update)."""
         return len(self._spawn_queue)
+
+    def to_save(self) -> dict:
+        """What a save file keeps of the wave in progress (the `wave_manager`
+        entry). Timestamps aren't kept, only whether the wave end is pending."""
+        return {
+            "current_level": self._current_level,
+            "spawn_queue": list(self._spawn_queue),
+            "queue_index": self._queue_index,
+            "spawn_interval_ms": self._spawn_interval_ms,
+            "level_finish_pending": self._level_finish_time is not None,
+            "count_all_time": self._count_all_time,
+        }
+
+    def restore(
+        self, saved: dict, game_state: GameState, enemies: "list[Enemy]"
+    ) -> None:
+        """Loads a `to_save()` dict. `game_state` and `enemies` are already
+        restored: the saved wave defaults to the state's level, and the clear
+        rule reads the enemies."""
+        self._current_level = saved.get("current_level", game_state.level)
+        self._spawn_queue = saved.get("spawn_queue", [])
+        self._queue_index = saved.get("queue_index", 0)
+        self._spawn_interval_ms = saved.get("spawn_interval_ms", self.SPAWN_INTERVAL_MS)
+        self._count_all_time = saved.get("count_all_time", 0)
+        # Game time restarts from 0 with every process, so any saved timestamp
+        # is meaningless after a restart -- rebase both to "now" rather than
+        # restoring the literal saved values.
+        now = game_state.time_ms
+        self._last_spawn_time = now
+        self._level_finish_time = now if saved.get("level_finish_pending") else None
+        # A run saved after its wave was cleared continues paused at that
+        # point already: the wave-cleared hook (auto-pause, and the victory
+        # check, which Game._load_game makes itself) mustn't fire again for it.
+        self._clear_announced = self._level_finish_time is not None and not enemies
 
     def _build_queue(self, level: int) -> None:
         wave = WAVE_COMPOSITIONS.get(level) or self._wave_for(level)
