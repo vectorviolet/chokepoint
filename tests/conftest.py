@@ -43,6 +43,25 @@ def language_reset():
     localization.set_language(DEFAULT_LANGUAGE)
 
 
+def _fake_screen(monkeypatch, size):
+    monkeypatch.setattr("pygamine.app.display.query_screen_size", lambda: size)
+
+
+@pytest.fixture(autouse=True)
+def desktop_screen_size(monkeypatch):
+    """Make the screen look like a real 1080p desktop. The set_mode((1, 1)) above
+    makes pygame.display.Info() report a ~1x1 screen, and pygamine ignores a saved
+    or picked window size that doesn't fit the screen by WINDOW_MARGIN."""
+    _fake_screen(monkeypatch, (1920, 1080))
+
+
+@pytest.fixture
+def big_screen(monkeypatch):
+    """A 2560x1440 desktop, for tests that pick or save a window size of 1920x1080
+    or more (it must fit by WINDOW_MARGIN). Request it before the Game is built."""
+    _fake_screen(monkeypatch, (2560, 1440))
+
+
 @pytest.fixture(scope="session")
 def assets() -> AssetManager:
     manager = AssetManager()

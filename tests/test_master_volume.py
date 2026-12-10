@@ -128,6 +128,7 @@ def test_reset_to_defaults_sets_it_back_to_100_percent(game):
     assert game.settings_store.load()["master_volume"] == 1.0
 
 
+@pytest.mark.usefixtures("big_screen")  # 1920x1080 and up must fit the screen
 @pytest.mark.parametrize(
     "size", [(1024, 576), (1280, 800), (1366, 768), (1920, 1080), (1920, 1200)]
 )

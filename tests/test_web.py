@@ -405,7 +405,12 @@ def test_desktop_restores_and_saves_the_window_settings(
     assert restored == [1]
     game.save_settings()
     saved = game.settings_store.load()
-    assert "window_mode" in saved and "window_size" in saved
+    # An unpicked size is not saved, so the automatic size isn't frozen (pygamine #113).
+    assert "window_mode" in saved and "window_size" not in saved
+
+    game.set_resolution((1280, 720))
+    game.save_settings()
+    assert game.settings_store.load()["window_size"] == [1280, 720]
 
 
 def test_the_web_fullscreen_label_polls_the_browser_every_few_frames(

@@ -170,7 +170,7 @@ compares the public page (weekly workflow, pygamine's reusable one). See `docs/s
 
 ### Panel / UI system
 
-Panels are defined in `config/panels.yaml` and loaded by `PanelLoaderExt` (in `src/pygamine/pygamine/panels/panel_loader_ext.py`, the engine submodule), which extends the base `PanelLoader` with **object-level template inheritance** via `object_templates:`.
+Panels are defined in `config/panels.yaml` and loaded by pygamine's `PanelLoader` (in `src/pygamine/pygamine/panels/panel_loader.py`, the engine submodule), which has **object-level template inheritance** via `object_templates:`.
 
 YAML keys for image objects: `position`, `size`, `asset`, `hover`, `states`, `nine_slice`, `extends`.  
 YAML keys for text objects: `type: text`, `position`, `text_key` (a key in `config/lang`; with `text_params` for `{placeholders}`) or a literal `text` for text that is never translated (numbers, `<` `>`, the credits' names), `font`, `font_size`, `color`.
