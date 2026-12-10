@@ -22,7 +22,7 @@ from pygamine import AssetManager
 from pygamine import MenuController
 from pygamine import Mouse
 from pygamine import PanelManager
-from pygamine import PanelLoaderExt
+from pygamine import PanelLoader
 
 from pygamine import (
     make_factory,
@@ -123,7 +123,7 @@ def _seeded_rng(seed: int | None) -> Callable[[], random.Random | None]:
     return rng
 
 
-class _PanelLoader(PanelLoaderExt):
+class _PanelLoader(PanelLoader):
     """The panel loader, with the text padding scaled like everything else
     (pygamine's loader scales only size, font size, speed and position) and the
     browser's Settings layout: the rows the web hides (Window size, Frame rate,

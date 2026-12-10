@@ -15,7 +15,7 @@ src/gameplay/          Battle simulation, combat, tilemap, menu demo
 src/gameplay/towers/   Tower hierarchy and factory
 src/ui/                HUD, info panels, pause menu, tooltips, feedback effects
 src/util/              Config loaders, constants
-src/pygamine/          Pinned engine submodule (Application, Animator, PanelLoaderExt, ...)
+src/pygamine/          Pinned engine submodule (Application, Animator, PanelLoader, ...)
 config/                YAML: assets, panels, towers, enemies, waves
 assets/                Images, sounds, fonts, Tiled map
 scripts/               Smoke checks, play-test saves, media and documentation generators
@@ -84,7 +84,7 @@ is running, then updates towers and enemies.
 
 ## Panels and localization
 
-UI panels are defined in YAML (`config/panels.yaml`) and loaded by pygamine's `PanelLoaderExt`,
+UI panels are defined in YAML (`config/panels.yaml`) and loaded by pygamine's `PanelLoader`,
 which adds template inheritance (`object_templates:`). Three object kinds are registered in
 `game.py`: images (with hover states and nine-slice scaling), text, and animated sprites.
 
@@ -120,7 +120,7 @@ straightforward algorithms. Projectiles never import `Game`: they talk to it thr
 | `config/enemies.yaml` | `config_loader.load_enemy_stats()` | HP, speed, kill money and damage per enemy type |
 | `config/waves.yaml` | `config_loader.load_wave_compositions()` | What each wave spawns |
 | `config/lang/<code>.yaml` | pygamine localization | Every player-visible string |
-| `config/panels.yaml` | `PanelLoaderExt.load()` | Panels, groups and object templates |
+| `config/panels.yaml` | `PanelLoader.load()` | Panels, groups and object templates |
 
 The [stats reference](stats/README.md) in `docs/stats/` is generated from these files by
 `scripts/gen_stats.py`.

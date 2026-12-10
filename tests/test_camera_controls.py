@@ -1118,11 +1118,11 @@ def test_a_press_on_the_hud_drops_a_drag_the_camera_still_held(game):
 def test_a_drag_that_starts_on_the_map_may_pass_over_the_hud(game):
     game.tower_controller.buying_tower_type = 2
     end = hud_point(game)
-    start = (end[0], end[1] + 300)
+    start = (end[0] - 300, end[1])
     assert not game.tower_controller.is_over_ui(start), start
     before = offset(game)
     right_press(game, start)
     right_move(game, end)
     right_release(game, end)
-    assert close(offset(game) - before, (0, -300))
+    assert close(offset(game) - before, (300, 0))
     assert game.tower_controller.buying_tower_type == 2
