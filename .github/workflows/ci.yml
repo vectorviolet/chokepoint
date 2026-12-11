@@ -144,11 +144,15 @@ jobs:
 
       # -m "" runs the tests marked slow too (the default run skips them);
       # -n auto spreads the tests over the runner's cores (pytest-xdist).
+      # COVERAGE_CORE=sysmon makes coverage.py use sys.monitoring (Python 3.12+,
+      # coverage 7.x) instead of the line tracer: same numbers, about half the
+      # run time. --durations=25 lists the slowest tests in the log.
       - name: Run pytest with coverage
         env:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
-        run: uv run --group dev pytest -q -m "" -n auto --cov --cov-report=json --cov-report=term
+          COVERAGE_CORE: sysmon
+        run: uv run --group dev pytest -q -m "" -n auto --durations=25 --cov --cov-report=json --cov-report=term
 
       # Only on a push to main -- never on PRs or merge_group runs. The badge
       # lives on the orphan `badges` branch, not on main: main's ruleset

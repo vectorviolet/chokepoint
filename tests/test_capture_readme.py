@@ -10,6 +10,7 @@ settings and save out of it."""
 
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image
@@ -82,8 +83,11 @@ def _capture(out: Path, watched_saves: Path) -> None:
 def test_capture_is_complete_reproducible_and_keeps_out_of_real_saves(tmp_path):
     watched_saves = tmp_path / "real_saves"
     runs = [tmp_path / "first", tmp_path / "second"]
-    for out in runs:
-        _capture(out, watched_saves)
+    # Two independent processes (own output folders; the watched folder is
+    # only read), so they run side by side: the test takes one capture's time.
+    with ThreadPoolExecutor(max_workers=len(runs)) as pool:
+        for future in [pool.submit(_capture, out, watched_saves) for out in runs]:
+            future.result()
 
     assert not watched_saves.exists(), "the capture wrote into the real saves"
     for name in NAMES:
