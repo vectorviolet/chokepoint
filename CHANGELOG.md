@@ -14,6 +14,8 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 
 ## [Unreleased]
 
+## [1.2.0] – 2026-12-11
+
 ### Added
 
 - A Windows installer, `chokepoint-windows-setup.exe` (English or Turkish setup, you pick the folder; Start Menu shortcut, optional desktop shortcut), next to the zips on the GitHub Release ([#197](https://github.com/vectorviolet/chokepoint/pull/197), [devlog](docs/devlog/2026-11-17-user-data-and-installer.md)).

@@ -12,7 +12,7 @@ run `uv run python scripts/gen_store.py gen`, then paste. The reasoning behind t
 | Short description or tagline | Hold the line through 25 rounds of tower defense, then go endless. |
 | Classification | Games |
 | Kind of project | HTML |
-| Release status | Released (as of 1.1.0) |
+| Release status | Released (as of 1.2.0) |
 | Platforms | Windows, macOS, Linux, Web |
 | Genre | Strategy, Survival |
 | Tags (max 10) | 2D, Endless, Military, Open Source, Singleplayer, Top-Down, Tower Defense |
