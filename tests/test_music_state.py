@@ -47,12 +47,29 @@ def make_game(monkeypatch, tmp_path, fake_ticks):
 def start(make_game, splash: str) -> Game:
     """Builds a Game and runs its startup splash, played or skipped."""
     game = make_game()
+    game.background_starts = watch_background_music(game)
     if splash == "played":
         game.splash = PlayedSplash(game.audio, str(game.assets.sound_path("click")))
     else:
         game.splash = SkippedSplash()
     game.show_splash()
     return game
+
+
+def watch_background_music(game: Game) -> list[str]:
+    """Records every start of the background track on `game.audio` (the real
+    audio still runs), so a test can see whether and when it was started."""
+    track = str(game.assets.sound_path("bg_music"))
+    starts: list[str] = []
+    real_play = game.audio.play_music
+
+    def play_music(path, loops=-1) -> None:
+        if str(path) == track:
+            starts.append(str(path))
+        real_play(path, loops)
+
+    game.audio.play_music = play_music
+    return starts
 
 
 def save_music_on(make_game, music_on: bool) -> None:
@@ -114,3 +131,45 @@ def test_toggling_after_startup_keeps_icon_and_audio_in_sync(make_game, music_on
     game._toggle_music()
     assert_music_shows(game, on=music_on)
     assert game.settings_store.load()["music_on"] is music_on
+
+
+# ── a muted start never starts the track (#255) ──────────────────────────────
+# In the browser a track starts asynchronously: a pause right after play() came
+# first and was lost, so the music played while the button showed it off.
+
+
+@pytest.mark.parametrize("splash", ["played", "skipped"])
+def test_a_muted_start_does_not_start_the_track(make_game, splash):
+    save_music_on(make_game, False)
+
+    game = start(make_game, splash)
+
+    assert game.background_starts == []
+    assert_music_shows(game, on=False)
+
+
+@pytest.mark.parametrize("splash", ["played", "skipped"])
+def test_an_unmuted_start_starts_the_track_once(make_game, splash):
+    save_music_on(make_game, True)
+
+    game = start(make_game, splash)
+
+    assert len(game.background_starts) == 1
+    assert_music_shows(game, on=True)
+
+
+def test_the_first_switch_on_after_a_muted_start_starts_the_track(make_game):
+    save_music_on(make_game, False)
+    game = start(make_game, "played")
+
+    game._toggle_music()
+
+    assert len(game.background_starts) == 1
+    assert_music_shows(game, on=True)
+    assert pygame.mixer.music.get_busy()
+
+    game._toggle_music()  # off: a pause now, not a restart
+    game._toggle_music()  # on again: a resume
+
+    assert len(game.background_starts) == 1
+    assert_music_shows(game, on=True)

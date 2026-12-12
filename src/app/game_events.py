@@ -356,8 +356,12 @@ class GameEventsMixin:
 
     def _toggle_music(self) -> None:
         """The menus' music button and the pause menu's Music: one switch,
-        shown the same everywhere and saved with the settings at once."""
-        self.audio.toggle_music()
+        shown the same everywhere and saved with the settings at once. After a
+        muted start the track was never started: the first switch on starts it."""
+        if self.audio.is_music_paused and not self._music_started:
+            self._start_music()
+        else:
+            self.audio.toggle_music()
         self.refresh_music_toggles()
         self.save_settings()
 

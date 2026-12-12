@@ -14,6 +14,10 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 
 ## [Unreleased]
 
+### Fixed
+
+- The web build no longer plays music while the music button shows it off: with the music turned off the background track is not started at startup (the browser starts a track asynchronously, so pausing it right after starting it was lost), and turning the music on starts it.
+
 ## [1.2.0] – 2026-12-11
 
 ### Added

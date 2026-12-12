@@ -393,6 +393,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             getattr(self.audio, volume.setter)(audio[volume.key])
         if not saved_settings.get("music_on", True):
             self.audio.pause_music()  # muted last session; kept by show_splash()
+        # Whether the background track was ever started (a muted start leaves it
+        # off until the player turns the music on, see _toggle_music).
+        self._music_started = False
 
     def _build_hud(self) -> None:
         hud = hud_settings(self.settings)
@@ -582,10 +585,20 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         # GameAudio, and play_music()/stop_music() clear the paused flag.
         muted = self.audio.is_music_paused
         super().show_splash()
-        self.audio.play_music(str(self.assets.sound_path("bg_music")))
         if muted:  # the music toggle was off when the settings were saved
+            # The track is not started at all: in the browser a track starts
+            # asynchronously, so a pause right after play() came first and was
+            # lost, and the music played while the button showed it off (#255).
+            # The splash's own play/stop cleared the flag; set it again.
             self.audio.pause_music()
+        else:
+            self._start_music()
         self.refresh_music_toggles()  # icons and labels follow the audio
+
+    def _start_music(self) -> None:
+        """Starts the background track (looped, playing)."""
+        self.audio.play_music(str(self.assets.sound_path("bg_music")))
+        self._music_started = True
 
     def menu_controller(self, buttons: list) -> MenuController:
         """Keyboard navigation over `buttons` with the menus' switch sounds."""
