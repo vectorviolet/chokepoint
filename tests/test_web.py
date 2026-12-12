@@ -749,3 +749,75 @@ def test_the_desktop_display_rows_keep_their_places(desktop_game):
     )
     tops = _row_tops(desktop_game, rows)
     assert _evenly(tops, 7) and tops[0] == 0
+
+
+# ── the music switched off while its track is still starting (#255) ──────────
+
+
+@pytest.fixture
+def music_pauses(monkeypatch, web_game):
+    """The pygame.mixer.music.pause() calls (the real mixer still runs), counted
+    from a game that started muted: its track is not started yet."""
+    web_game.audio.pause_music()
+    calls: list[int] = []
+    real_pause = pygame.mixer.music.pause
+    monkeypatch.setattr(
+        pygame.mixer.music, "pause", lambda: (calls.append(1), real_pause())[1]
+    )
+    return calls
+
+
+def test_a_switch_off_is_repeated_on_the_web_until_the_track_has_started(
+    web_game, fake_ticks, music_pauses
+):
+    """pygbag's pause does nothing to a track that is not playing yet, and the
+    track then starts by itself: switching on and straight off again left the
+    music playing with the button off."""
+    web_game._toggle_music()  # on: the first switch starts the track
+    web_game._toggle_music()  # off again at once
+    first = len(music_pauses)
+
+    fake_ticks["t"] += 300
+    web_game.update()
+    fake_ticks["t"] += 5000
+    web_game.update()
+
+    assert web_game.audio.is_music_paused
+    assert len(music_pauses) > first
+
+
+def test_the_repeated_pause_stops_after_its_time_and_when_music_is_on_again(
+    web_game, fake_ticks, music_pauses
+):
+    web_game._toggle_music()
+    web_game._toggle_music()
+    fake_ticks["t"] += 20_000
+    web_game.update()  # past its time: no more pauses
+    after_time = len(music_pauses)
+    fake_ticks["t"] += 1000
+    web_game.update()
+    assert len(music_pauses) == after_time
+
+    web_game._toggle_music()  # on
+    fake_ticks["t"] += 300
+    web_game.update()
+
+    assert not web_game.audio.is_music_paused
+    assert len(music_pauses) == after_time
+
+
+def test_desktop_does_not_repeat_the_pause(desktop_game, fake_ticks, monkeypatch):
+    desktop_game.audio.pause_music()  # muted start
+    music_pauses: list[int] = []
+    real_pause = pygame.mixer.music.pause
+    monkeypatch.setattr(
+        pygame.mixer.music, "pause", lambda: (music_pauses.append(1), real_pause())[1]
+    )
+    desktop_game._toggle_music()
+    desktop_game._toggle_music()
+    first = len(music_pauses)
+
+    fake_ticks["t"] += 5000
+    desktop_game.update()
+
+    assert len(music_pauses) == first

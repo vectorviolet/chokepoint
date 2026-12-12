@@ -1074,6 +1074,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         if self._web_windowed_wanted:
             self._request_web_windowed()
         self._sync_focus()
+        self._hold_music_paused()
         self._end_drag_without_release()
         frame_ms = self._elapsed_frame_ms()
         self._tick_ui_scale(frame_ms)
