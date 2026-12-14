@@ -107,6 +107,7 @@ def make_game(**overrides):
     game.ui_scale_step = game._applied_ui_step = 100
     game._ui_scale_wait_ms = None
     game._held_buttons = set()
+    game.save_settings_if_changed = Spy()  # tests/test_settings_autosave.py
     game.towers = []
     game.enemies = []
     game.wave_manager = None

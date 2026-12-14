@@ -285,6 +285,16 @@ class FakeGame(GameEventsMixin):
     def save_settings(self) -> None:
         self.calls.append("save_settings")
 
+    left_button_down = False
+
+    def note_saved_settings(
+        self,
+    ) -> None:  # Settings' own saving: test_settings_autosave
+        pass
+
+    def save_settings_if_changed(self) -> None:
+        pass
+
     def _show_settings_tab(self, key, *, focus_tab=False) -> None:
         self.calls.append(("_show_settings_tab", key))
 
