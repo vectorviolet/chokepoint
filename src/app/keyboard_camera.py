@@ -15,17 +15,12 @@ from pygamine import Camera
 
 from app.key_bindings import KeyBindings
 
-# Held with one of these, a key is a shortcut (or Alt+Shift, a layout switch),
-# not a scroll.
-CHORD_MODS = pygame.KMOD_CTRL | pygame.KMOD_ALT | pygame.KMOD_META
-
 
 def direction(bindings: KeyBindings) -> tuple[int, int]:
     """The way the held keys point, each axis -1, 0 or 1 (+x right, +y down):
     opposite keys cancel out, and two keys of one direction (W and Up) count
-    once. (0, 0) while Ctrl, Alt or Meta is held."""
-    if pygame.key.get_mods() & CHORD_MODS:
-        return 0, 0
+    once. Modifiers are ignored: a Ctrl, Alt or Meta that SDL wrongly reports as
+    held (its key-up never arrived) must not stop the camera (#254)."""
     pressed = pygame.key.get_pressed()
 
     def held(action: str) -> int:

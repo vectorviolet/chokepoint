@@ -788,11 +788,13 @@ def test_it_does_nothing_while_a_right_drag_is_in_progress(game, keys, fake_tick
         pygame.KMOD_LCTRL | pygame.KMOD_LSHIFT,
     ],
 )
-def test_a_key_held_with_ctrl_alt_or_meta_does_not_scroll(game, keys, fake_ticks, mod):
+def test_the_keys_scroll_with_ctrl_alt_or_meta_reported_as_held(
+    game, keys, fake_ticks, mod
+):
+    """A modifier whose key-up never arrived stays "held" in SDL (#254): it must
+    not stop the camera keys."""
     keys.held = {D, W}
     keys.mods = mod
-    assert close(scrolled(game, fake_ticks), Vector2(0, 0))
-    keys.mods = pygame.KMOD_LSHIFT  # Shift is no chord
     assert scrolled(game, fake_ticks).length() == pytest.approx(STEP_PX)
 
 
@@ -908,7 +910,7 @@ def test_direction_reads_the_key_state(keys):
     keys.held = {LEFT, DOWN}
     assert keyboard_camera.direction(KeyBindings()) == (-1, 1)
     keys.mods = pygame.KMOD_LALT
-    assert keyboard_camera.direction(KeyBindings()) == (0, 0)
+    assert keyboard_camera.direction(KeyBindings()) == (-1, 1)  # modifiers ignored
 
 
 # ── review round: events carry their own position ────────────────────────────
