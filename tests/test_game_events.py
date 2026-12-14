@@ -283,7 +283,7 @@ class FakeGame(GameEventsMixin):
     def save_settings(self) -> None:
         self.calls.append("save_settings")
 
-    mouse_buttons_held = False
+    left_button_down = False
 
     def note_saved_settings(
         self,

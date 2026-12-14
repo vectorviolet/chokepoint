@@ -75,7 +75,7 @@ class SettingsScreen:
     `window_mode`, `cycle_resolution`, `cycle_window_mode`), and the methods
     `activate`, `menu_controller`, `refresh_music_toggles`, `set_toggle`,
     `set_language`, `set_camera_speed`, `set_frame_rate`, `update_frame_rate`,
-    `choose_ui_scale`, `apply_ui_scale`, `mouse_buttons_held`,
+    `choose_ui_scale`, `apply_ui_scale`, `left_button_down`,
     `note_saved_settings`, `save_settings` and `save_settings_if_changed`, and its
     `key_bindings` (the KEYS tab's rows).
     """
@@ -189,11 +189,12 @@ class SettingsScreen:
         """Once per frame while Settings is the open page: refreshes the tabs and
         saves any change. This is the page's one place that saves after a
         change, so no handler needs its own save call, and the browser (where
-        the tab can close at any moment) never loses one. A change waits while a
-        mouse button is down (a slider saves once, when released) and while a
+        the tab can close at any moment) never loses one. A change waits while the
+        left mouse button is really down (a slider saves once, when released;
+        a release that got lost doesn't block it) and while a
         KEYS row waits for a key or the swap question is open (it saves once the
         question is answered)."""
-        if not self.game.mouse_buttons_held and not self.rebinder.busy:
+        if not self.game.left_button_down and not self.rebinder.busy:
             self.game.save_settings_if_changed()
         self.tabs.refresh(self.game.mouse.position)
         # Picks up F11-triggered mode changes. In the browser this asks

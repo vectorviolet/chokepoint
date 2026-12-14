@@ -744,9 +744,12 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         )
 
     @property
-    def mouse_buttons_held(self) -> bool:
-        """A mouse button is down (a slider drag, a press not yet released)."""
-        return bool(self._held_buttons)
+    def left_button_down(self) -> bool:
+        """The left button is down: a slider may be dragging. Needs both the
+        press record (`_held_buttons`) and the real state (`get_pressed()`), so a
+        release that never arrived (the button let go outside the window) can't
+        leave it "down" for good."""
+        return 1 in self._held_buttons and pygame.mouse.get_pressed()[0]
 
     def _tick_ui_scale(self, frame_ms: float) -> None:
         """Called every frame with the measured frame time: counts the wait down

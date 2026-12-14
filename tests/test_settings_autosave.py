@@ -40,6 +40,20 @@ def writes(game):
     return calls
 
 
+mouse_state = {"left": False}
+
+
+@pytest.fixture(autouse=True)
+def fake_mouse_state(monkeypatch):
+    """What `pygame.mouse.get_pressed()` reports: the helpers below press and
+    release the left button in it, a test can also let go "behind the game's
+    back" (no MOUSEBUTTONUP)."""
+    mouse_state["left"] = False
+    monkeypatch.setattr(
+        pygame.mouse, "get_pressed", lambda *a, **k: (mouse_state["left"], False, False)
+    )
+
+
 def panel(game):
     return game.panel_manager["settings"]
 
@@ -50,6 +64,7 @@ def event(kind, pos, **fields):
 
 def press(game, pos):
     game.mouse.position = pos
+    mouse_state["left"] = True
     game.handle_event(event(pygame.MOUSEBUTTONDOWN, pos, button=1))
 
 
@@ -61,6 +76,7 @@ def move(game, pos):
 
 def release(game, pos):
     game.mouse.position = pos
+    mouse_state["left"] = False
     game.handle_event(event(pygame.MOUSEBUTTONUP, pos, button=1))
     game.update()
 
@@ -211,4 +227,29 @@ def test_answering_no_changes_and_writes_nothing(game, writes):
 
 def test_leaving_still_saves(game, writes):
     game.settings_screen.leave()
+    assert len(writes) == 1
+
+
+def test_a_stale_right_button_record_does_not_block_the_save(game, writes):
+    game._held_buttons.add(3)  # a right release that never arrived
+    click(game, "show_fps_row_button")
+    assert saved(game)["show_fps"] is True
+    assert len(writes) == 1
+
+
+def test_a_lost_left_release_does_not_block_the_save_once_the_button_is_up(
+    game, writes
+):
+    game.settings_screen.show_tab("audio")
+    rect = panel(game)["sfx_volume_slider"].rect
+    y = rect.centery
+    press(game, (rect.right - 2, y))
+    move(game, (rect.centerx, y))
+    assert writes == []  # still dragging
+    mouse_state["left"] = False  # let go outside the window: no MOUSEBUTTONUP
+    game.update()
+    assert 1 in game._held_buttons  # the stale record is still there
+    assert len(writes) == 1
+    assert saved(game)["sfx_volume"] == pytest.approx(0.5, abs=0.02)
+    game.update()
     assert len(writes) == 1
