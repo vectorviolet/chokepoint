@@ -188,6 +188,8 @@ PLANE_UPGRADE_PRICE = load_tower_config().plane_upgrade_price
 
 
 class FakeGame(GameEventsMixin):
+    _music_started = True  # the track plays: the switch only pauses and resumes
+
     def update_frame_rate(self):  # the refresh rate is read again on opening Settings
         pass
 

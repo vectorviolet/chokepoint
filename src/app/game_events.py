@@ -5,6 +5,12 @@ from pygamine.util.localization import tr
 from pygamine import web
 from util.constants import GAME_SPEEDS
 
+# After switching the music off in the browser, how long (ms) and how often (ms) the
+# pause is repeated: a track that is still starting plays on despite a pause that came
+# before it was ready (see GameEventsMixin._hold_music_paused).
+WEB_REPAUSE_MS = 10_000
+WEB_REPAUSE_INTERVAL_MS = 250
+
 # A position outside the map, for a press the camera must not take.
 OUTSIDE_MAP = (-1, -1)
 
@@ -21,6 +27,11 @@ class GameEventsMixin:
     method on this mixin. Each handler reads from `self.panel_manager`
     and mutates game state via the surrounding Game.
     """
+
+    # Web only: until when the pause is repeated after a switch off (None: not
+    # repeating), and when the next one is due (see _hold_music_paused).
+    _repause_until: int | None = None
+    _next_repause: int = 0
 
     def activate(self, button, event, *, sound: bool = True) -> bool:
         """True when the button was activated (click or focused-Space/Enter).
@@ -356,10 +367,33 @@ class GameEventsMixin:
 
     def _toggle_music(self) -> None:
         """The menus' music button and the pause menu's Music: one switch,
-        shown the same everywhere and saved with the settings at once."""
-        self.audio.toggle_music()
+        shown the same everywhere and saved with the settings at once. After a
+        muted start the track was never started: the first switch on starts it."""
+        if self.audio.is_music_paused and not self._music_started:
+            self._start_music()
+        else:
+            self.audio.toggle_music()
+        if web.is_web() and self.audio.is_music_paused:
+            now = pygame.time.get_ticks()
+            self._repause_until = now + WEB_REPAUSE_MS
+            self._next_repause = now + WEB_REPAUSE_INTERVAL_MS
         self.refresh_music_toggles()
         self.save_settings()
+
+    def _hold_music_paused(self) -> None:
+        """Each update(). In the browser a track that was started a moment ago
+        (the first switch on) starts playing by itself once it is ready, even if
+        the music was switched off meanwhile: pygbag's pause only reaches a track
+        that is playing. So for WEB_REPAUSE_MS after a switch off the pause is
+        repeated, until the music is switched on again."""
+        if self._repause_until is None:
+            return
+        now = pygame.time.get_ticks()
+        if not self.audio.is_music_paused or now >= self._repause_until:
+            self._repause_until = None
+        elif now >= self._next_repause:
+            pygame.mixer.music.pause()
+            self._next_repause = now + WEB_REPAUSE_INTERVAL_MS
 
     def refresh_music_toggles(self) -> None:
         paused = self.audio.is_music_paused
