@@ -75,7 +75,8 @@ class SettingsScreen:
     `window_mode`, `cycle_resolution`, `cycle_window_mode`), and the methods
     `activate`, `menu_controller`, `refresh_music_toggles`, `set_toggle`,
     `set_language`, `set_camera_speed`, `set_frame_rate`, `update_frame_rate`,
-    `choose_ui_scale`, `apply_ui_scale` and `save_settings`, and its
+    `choose_ui_scale`, `apply_ui_scale`, `mouse_buttons_held`,
+    `note_saved_settings`, `save_settings` and `save_settings_if_changed`, and its
     `key_bindings` (the KEYS tab's rows).
     """
 
@@ -169,13 +170,15 @@ class SettingsScreen:
         """Opens Settings on its first tab; Back leads to `return_panel`."""
         self.return_panel = return_panel
         self.cancel_binding(everything=True)
+        self.game.note_saved_settings()  # only a change made here is saved
         self.game.panel_manager.current_panel = "settings"
         self.game.update_frame_rate()  # the window may have moved to another monitor
         self.show_tab(DEFAULT_TAB, focus_tab=True)
 
     def leave(self) -> None:
-        """Settings' Back (and Esc there): save, then return to where the
-        screen was opened from -- the main menu, or the pause menu."""
+        """Settings' Back (and Esc there): save (a last time; the page already
+        saves each change, see `update`), then return to where the screen was
+        opened from -- the main menu, or the pause menu."""
         self.game.apply_ui_scale()  # a rebuild still waiting happens now
         self.cancel_binding(everything=True)
         self.game.save_settings()
@@ -183,7 +186,15 @@ class SettingsScreen:
         self.return_panel = "main_menu"
 
     def update(self) -> None:
-        """Once per frame while Settings is the open page."""
+        """Once per frame while Settings is the open page: refreshes the tabs and
+        saves any change. This is the page's one place that saves after a
+        change, so no handler needs its own save call, and the browser (where
+        the tab can close at any moment) never loses one. A change waits while a
+        mouse button is down (a slider saves once, when released) and while a
+        KEYS row waits for a key or the swap question is open (it saves once the
+        question is answered)."""
+        if not self.game.mouse_buttons_held and not self.rebinder.busy:
+            self.game.save_settings_if_changed()
         self.tabs.refresh(self.game.mouse.position)
         # Picks up F11-triggered mode changes. In the browser this asks
         # the page, so it polls (a click refreshes at once; Esc out of

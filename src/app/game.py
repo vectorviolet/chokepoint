@@ -336,6 +336,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._applied_ui_step = self.ui_scale_step
         self._ui_scale_wait_ms: float | None = None  # None: nothing pending
         self._held_buttons: set[int] = set()  # mouse buttons currently down
+        # What the settings file holds (`save_settings`); None until Settings
+        # first opens (`note_saved_settings`).
+        self._saved_settings: dict | None = None
         # The right button press being held has panned the map (a drag): its
         # release is then no right-click. Set when a camera event leaves the
         # camera dragging, cleared by the next right press and by every right
@@ -728,8 +731,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self._reflow_panels(self.size)
 
     def choose_ui_scale(self, step: ui_steps.UiScaleStep) -> None:
-        """The UI scale row's click: the row shows (and Back saves) the chosen step
-        at once, but the panels are rebuilt `ui_steps.APPLY_DELAY_MS` after the
+        """The UI scale row's click: the row shows (and the page saves) the chosen
+        step at once, but the panels are rebuilt `ui_steps.APPLY_DELAY_MS` after the
         *last* choice (`_tick_ui_scale`), so the `>` under the mouse can be clicked
         again where it is. Each choice restarts the wait; choosing the step the
         panels already have leaves nothing to rebuild."""
@@ -739,6 +742,11 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._ui_scale_wait_ms = (
             None if step == self._applied_ui_step else float(ui_steps.APPLY_DELAY_MS)
         )
+
+    @property
+    def mouse_buttons_held(self) -> bool:
+        """A mouse button is down (a slider drag, a press not yet released)."""
+        return bool(self._held_buttons)
 
     def _tick_ui_scale(self, frame_ms: float) -> None:
         """Called every frame with the measured frame time: counts the wait down
@@ -828,25 +836,43 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self._apply_camera_settings()
         self.settings_screen.refresh_toggle_boxes()
 
+    def settings_snapshot(self) -> dict:
+        """Everything the settings file holds, as it is right now."""
+        return {
+            **({} if web.is_web() else self.window_settings()),
+            **{
+                volume.key: getattr(self.audio, volume.getter)()
+                for volume in VOLUME_SETTINGS
+            },
+            "music_on": not self.audio.is_music_paused,
+            "auto_pause_between_waves": self.auto_pause,
+            "keep_placing": self.keep_placing,
+            "language": localization.language,
+            "frame_rate": self.frame_rate,
+            "ui_scale": self.ui_scale_step,
+            SAVE_KEY: self.key_bindings.to_dict(),
+            **self.toggles,
+            **self.camera_speeds,
+        }
+
     def save_settings(self) -> None:
-        self.settings_store.save(
-            {
-                **({} if web.is_web() else self.window_settings()),
-                **{
-                    volume.key: getattr(self.audio, volume.getter)()
-                    for volume in VOLUME_SETTINGS
-                },
-                "music_on": not self.audio.is_music_paused,
-                "auto_pause_between_waves": self.auto_pause,
-                "keep_placing": self.keep_placing,
-                "language": localization.language,
-                "frame_rate": self.frame_rate,
-                "ui_scale": self.ui_scale_step,
-                SAVE_KEY: self.key_bindings.to_dict(),
-                **self.toggles,
-                **self.camera_speeds,
-            }
-        )
+        """Writes the settings file and remembers what it holds."""
+        snapshot = self.settings_snapshot()
+        self.settings_store.save(snapshot)
+        self._saved_settings = snapshot
+
+    def save_settings_if_changed(self) -> None:
+        """Writes the settings file only if a setting differs from what was last
+        saved (or first seen by `note_saved_settings`). The Settings page calls
+        this once per frame, so every change is saved once, by any route."""
+        if self.settings_snapshot() != self._saved_settings:
+            self.save_settings()
+
+    def note_saved_settings(self) -> None:
+        """Takes the settings as they are as the saved state (the file was
+        loaded from them or written from them), so the next change is the one
+        `save_settings_if_changed` sees."""
+        self._saved_settings = self.settings_snapshot()
 
     def _request_web_windowed(self) -> None:
         """Asks the browser to leave fullscreen. The engine drops the call while
@@ -859,8 +885,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         """Restores window mode/size, the UI scale, the frame rate, the three volumes, the
         camera checkboxes and speeds, the keys and the language (English)
         to the shipped defaults (not merely the values from the last save), then
-        persists immediately -- Reset is a deliberate action, not a live drag,
-        so it shouldn't wait for the player to also press Back."""
+        persists immediately (like every other Settings change, see
+        `SettingsScreen.update`)."""
         # First, so a window size change below already lays the panels out at it.
         self._set_ui_scale(ui_steps.default_step())
         if web.is_web():

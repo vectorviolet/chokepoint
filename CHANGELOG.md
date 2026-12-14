@@ -14,6 +14,10 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 
 ## [Unreleased]
 
+### Fixed
+
+- Every Settings change is saved as soon as it is made (a slider when you let go), so reloading or closing the browser tab on the Settings page no longer loses it ([#258](https://github.com/vectorviolet/chokepoint/issues/258)).
+
 ## [1.2.0] – 2026-12-11
 
 ### Added
