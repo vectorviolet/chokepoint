@@ -33,6 +33,7 @@ class GameSaveMixin:
     # ── save ─────────────────────────────────────────────────────────────────
 
     def _save_game(self) -> None:
+        logger.info("Saving the run at wave %d", self.game_state.level)
         self.save_store.save(
             {
                 "game_state": self.game_state.to_save(),
@@ -47,6 +48,7 @@ class GameSaveMixin:
     def _load_game(self) -> None:
         data = self.save_store.load()
         if not data:
+            logger.warning("There is no readable saved run; starting a new one")
             self._start_new_game()
             return
 
@@ -56,6 +58,7 @@ class GameSaveMixin:
         self.wave_manager.restore(
             data.get("wave_manager", {}), self.game_state, self.enemies
         )
+        self._log_run_start("loaded from the save")
 
         self._enter_run()
 
@@ -111,6 +114,16 @@ class GameSaveMixin:
             enemy.restore(e)
             self.enemies.append(enemy)
 
+    def _log_run_start(self, how: str) -> None:
+        state = self.game_state
+        logger.info(
+            "Run started (%s): wave %d, money %d, lives %d",
+            how,
+            state.level,
+            state.money,
+            state.lives,
+        )
+
     # ── new game ─────────────────────────────────────────────────────────────
 
     def _start_new_game(self) -> None:
@@ -118,6 +131,7 @@ class GameSaveMixin:
         self.enemies.clear()
         self.game_state.reset(self._starting_money, self._starting_lives)
         self._init_wave_manager()
+        self._log_run_start("new game")
         self._enter_run()
 
     def _enter_run(self) -> None:

@@ -69,6 +69,7 @@ PR. "Owner" is the project owner; "Claude" is the Claude Code session that imple
 | 2026-12-08 | [Camera controls: WASD and arrow keys, right-drag pan, speed settings](2026-12-08-camera-controls.md) | input, settings | #119, PR #236 |
 | 2026-12-08 | [Rebindable keys on a new KEYS settings tab](2026-12-08-rebindable-keys.md) | input, settings | #129, PR #244 |
 | 2026-12-08 | [Checkboxes for the ON/OFF settings, and no PLAY and CREDITS titles](2026-12-08-settings-checkboxes.md) | UI, settings | #233, #234, #175, PR #235 |
+| 2026-12-27 | [Session logs and a Logs button in Settings](2026-12-27-session-logs.md) | Tooling, settings | #263 |
 <!-- index:end -->
 
 ## Adding an entry

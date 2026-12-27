@@ -90,23 +90,33 @@ def is_checkbox(p, name):
     return f"{name}_check_button" in p and p[f"{name}_check_button"].active
 
 
+def is_button_row(p, name):
+    """Whether the row is one button that does something (the Logs row)."""
+    return f"{name}_open_button" in p
+
+
 def control_rect(p, name):
-    """The row's control column: its slider, its box, or its arrows and what
-    is between."""
+    """The row's control column: its slider, its box, its one button, or its
+    arrows and what is between."""
     if f"{name}_slider" in p:
         return p[f"{name}_slider"].rect
     if is_checkbox(p, name):
         return p[f"{name}_check_button"].rect
+    if is_button_row(p, name):
+        return p[f"{name}_open_button"].rect
     back, nxt = p[f"{name}_back_button"].rect, p[f"{name}_next_button"].rect
     return back.union(nxt)
 
 
 def last_edge(p, name):
-    """The right edge of the row's last control: the `>`, the box or the percentage."""
+    """The right edge of the row's last control: the `>`, the box, the button or
+    the percentage."""
     if f"{name}_slider" in p:
         return p[f"{name}_value_text"].rect.right
     if is_checkbox(p, name):
         return p[f"{name}_check_button"].rect.right
+    if is_button_row(p, name):
+        return p[f"{name}_open_button"].rect.right
     return p[f"{name}_next_button"].rect.right
 
 
@@ -195,6 +205,11 @@ def test_every_possible_value_fits_between_its_arrows(game, language, size):
             open_tab(game, tab)
             for name in visible_rows(tab):
                 if f"{name}_slider" in p or is_checkbox(p, name):
+                    continue
+                if is_button_row(p, name):
+                    button = p[f"{name}_open_button"].rect
+                    text = p[f"{name}_open_button_text"].rect
+                    assert button.contains(text), (name, language, size, step)
                     continue
                 expected.add(name)
                 back = p[f"{name}_back_button"].rect
@@ -773,6 +788,8 @@ def test_the_hand_shows_over_every_control_and_tab_and_nowhere_else(game):
                     assert is_over_widget(p, point), name
                 assert is_over_widget(p, p[f"{name}_check_button"].rect.center)
                 continue
+            elif is_button_row(p, name):
+                assert is_over_widget(p, p[f"{name}_open_button"].rect.center)
             else:
                 for side in ("back", "next"):
                     assert is_over_widget(p, p[f"{name}_{side}_button"].rect.center)

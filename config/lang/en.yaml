@@ -82,11 +82,15 @@ settings:
   keys_swap_ask: "SWAP?"
   keys_swap_yes: "YES"
   keys_swap_no: "NO"
+  logs: "LOGS"
+  logs_open: "OPEN FOLDER"
   reset: "RESET TO DEFAULT"
 
 # Shown by pygamine itself (Application, F11 and the web notice).
 notice:
   private_window: "Progress is saved in this browser. Private windows don't keep it."
+  last_session_crashed: "The game closed unexpectedly last time. Logs: Settings > Game > Logs"
+  last_session_crashed_no_button: "The game closed unexpectedly last time."
 
 window_mode:
   fullscreen: "FULLSCREEN"

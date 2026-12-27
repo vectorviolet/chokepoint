@@ -1,9 +1,13 @@
+import logging
+
 import pygame
 
 from pygamine.util.localization import tr
 
 from pygamine import web
 from util.constants import GAME_SPEEDS
+
+logger = logging.getLogger(__name__)
 
 # After switching the music off in the browser, how long (ms) and how often (ms) the
 # pause is repeated: a track that is still starting plays on despite a pause that came
@@ -212,6 +216,7 @@ class GameEventsMixin:
         What a path closes first (the pause menu, the victory popup) is its
         own; Esc on an open popup leaves it open, and the next Continue or
         New game closes it."""
+        logger.info("Left the run at wave %d", self.game_state.level)
         self._set_started(False)
         if save:
             self._save_game()

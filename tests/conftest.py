@@ -20,7 +20,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 import pygame
 import pytest
 
-from pygamine import AssetManager, GameAudio, SaveStore
+from pygamine import AssetManager, GameAudio, SaveStore, logs, web
 from pygamine.util.localization import DEFAULT_LANGUAGE, localization
 from util.config_loader import LANG_DIR, load_tower_config
 
@@ -117,6 +117,14 @@ def saves_in_tmp(tmp_path, monkeypatch):
     repo's real saves/ -- a Game() under test saves and deletes its save
     like the real one does (a lost run deletes saves/save.json)."""
     monkeypatch.setattr(SaveStore.__init__, "__defaults__", (str(tmp_path / "saves"),))
+
+
+@pytest.fixture(autouse=True)
+def logs_button(monkeypatch):
+    """Settings offers its Logs button as in a real desktop run, where the entry
+    point has called `logs.setup()` (tests don't: it would write into the
+    repo's logs/). Without a setup, pressing it only logs a warning."""
+    monkeypatch.setattr(logs, "can_open_logs_folder", lambda: not web.is_web())
 
 
 @pytest.fixture(autouse=True)
