@@ -101,6 +101,7 @@ from pygamine import Transform
 from gameplay.tilemap import Tilemap
 from gameplay.combat.tower_placement import TowerPlacementController
 from gameplay.towers import BaseTower, TowerFactory
+from gameplay.towers.wrecks import wrecks
 from gameplay.combat.wave_manager import WaveManager
 from gameplay.battle import BattleSimulation
 from gameplay.menu_demo import MenuDemo
@@ -438,7 +439,6 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         )
         self.range_area = RangeArea()
         self.death_feedback: DeathFeedback = DeathFeedback(
-            self.assets,
             self.audio.play_sfx,
             self.assets.sound_path("enemy_destroyed"),
             self.assets.sound_path("heavy_destroyed"),
@@ -531,6 +531,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             rng=rng(),
         )
         self.hud.pending_money = lambda: self.kill_feedback.pending_money
+        self.hud.wreck_prices = lambda: [t.repair_price for t in wrecks(self.towers)]
         # Coins spent (a tower bought, a tower or the planes upgraded): one hook
         # for the red "-$N" and the counter's tint.
         self.spend_feedback = SpendFeedback(

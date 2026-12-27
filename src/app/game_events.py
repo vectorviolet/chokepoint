@@ -5,6 +5,7 @@ import pygame
 from pygamine.util.localization import tr
 
 from pygamine import web
+from gameplay.towers.wrecks import repair_all
 from util.constants import GAME_SPEEDS
 
 logger = logging.getLogger(__name__)
@@ -164,6 +165,7 @@ class GameEventsMixin:
             event, self.mouse.position, ended_drag=ended_drag
         )
         self._handle_upgrade_plane_button(event)
+        self._handle_repair_all_button(event)
         self._handle_start_pause(event)
         self._handle_auto_pause_toggle(event)
         self._handle_keep_placing_toggle(event)
@@ -299,6 +301,24 @@ class GameEventsMixin:
         self.game_state.plane_level = 2
         self.game_state.decrease_money(price)
         return True
+
+    def _handle_repair_all_button(self, event) -> None:
+        """The HUD's Repair all button, or a press of its key (R): the same
+        action either way (_repair_all), under the same rules as the plane
+        upgrade's button and key."""
+        button = self.panel_manager["game"]["repair_all_button"]
+        is_hotkey = self._is_plain_press(event, "repair_all")
+        if self.activate(button, event, sound=False) or is_hotkey:
+            self._repair_all(button)
+
+    def _repair_all(self, button) -> None:
+        """Repairs the wrecks, the cheapest first, as many as the money covers,
+        with the button's click sound. With no wreck, or not the money for even
+        one, the denied sound and the money flash."""
+        if not repair_all(self.towers, self.game_state):
+            self._deny_purchase()
+            return
+        self._play_click(button)
 
     def _handle_start_pause(self, event) -> None:
         panel = self.panel_manager["game"]

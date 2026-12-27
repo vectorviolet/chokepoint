@@ -53,6 +53,9 @@ def make_panel():
     panel["buy_tower_4"] = FakeBuyButton((None, "lvl2"))
     panel["upgrade_plane_button"] = FakeBuyButton()
     panel["upgrade_plane_button_icon"] = FakeBuyButton()
+    panel["repair_all_button"] = FakeBuyButton()
+    panel["repair_all_button_icon"] = FakeBuyButton()
+    panel["repair_all_price_text"] = FakeText()
     return panel
 
 

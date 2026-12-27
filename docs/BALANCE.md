@@ -102,6 +102,9 @@ that loses may only mean the plan is poor.
 
 ## Results (2026-11-09)
 
+These runs predate wrecks (#164), when a destroyed tower was removed; see
+[the devlog entry](devlog/2026-12-27-tower-wrecks.md) for runs with them.
+
 | strategy | result | lives left | lives lost 1-10 | lost 11-25 | lost 26+ | spent | earned | money left | towers lost | ROI gun | ROI missile | ROI cannon | ROI plane |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | gun_spam | died in wave 32 | 0 | 4 | 0 | 6 | 85700 | 133318 | 47818 | 450 | 1.56 |  |  |  |

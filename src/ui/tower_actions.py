@@ -1,6 +1,8 @@
-"""The selected tower's sell and upgrade buttons: where they are, what they look
-like and which one a click lands on. The rules (what an upgrade or a sale needs
-and does) are the tower's: `BaseTower.try_upgrade()` and `BaseTower.sell()`.
+"""The selected tower's sell and upgrade buttons (a wreck's: sell and repair,
+the wrench in the upgrade button's place): where they are, what they look like
+and which one a click lands on. The rules (what an upgrade, a repair or a sale
+needs and does) are the tower's: `BaseTower.try_upgrade()`, `try_repair()` and
+`sell()`.
 
 The buttons hang off the tower in screen space at a fixed size, so they stay the
 same size at every zoom."""
@@ -32,10 +34,11 @@ PRICE_FONT_SIZE = 17
 class ActionButton(Enum):
     UPGRADE = "upgrade"
     SELL = "sell"
+    REPAIR = "repair"
 
 
 class TowerActionButtons:
-    """Hit areas and drawing of the sell and upgrade buttons of a tower."""
+    """Hit areas and drawing of the sell, upgrade and repair buttons of a tower."""
 
     def __init__(self, assets: AssetManager) -> None:
         self._assets = assets
@@ -65,17 +68,18 @@ class TowerActionButtons:
         self, tower: "BaseTower", mouse_pos: tuple, camera: Camera
     ) -> ActionButton | None:
         """The button of `tower` that `mouse_pos` (screen) is on, or None. A
-        tower without actions (a plane, a destroyed one) shows no buttons, and
-        one at its max level has no upgrade hit area."""
+        tower without actions (a plane) shows no buttons; a wreck has REPAIR
+        where the upgrade button is, at any level; a standing tower at its max
+        level has no upgrade hit area."""
         if not tower.has_actions:
             return None
         if self.sell_rect(tower, camera).collidepoint(mouse_pos):
             return ActionButton.SELL
-        if not tower.is_max_level() and self.upgrade_rect(tower, camera).collidepoint(
-            mouse_pos
-        ):
-            return ActionButton.UPGRADE
-        return None
+        if not self.upgrade_rect(tower, camera).collidepoint(mouse_pos):
+            return None
+        if tower.is_destroyed():
+            return ActionButton.REPAIR
+        return None if tower.is_max_level() else ActionButton.UPGRADE
 
     def hits_button(self, tower: "BaseTower", mouse_pos: tuple, camera: Camera) -> bool:
         return self.button_at(tower, mouse_pos, camera) is not None
@@ -88,9 +92,10 @@ class TowerActionButtons:
         camera: Camera,
     ) -> None:
         """Draws `tower`'s buttons: the upgrade price and button (or the MAX
-        badge), then the sell price and button."""
+        badge; for a wreck the repair price and the wrench), then the sell price
+        and button."""
         if not tower.has_actions:
-            return  # no refund or upgrade price on a plane or a dead tower
+            return  # no refund or upgrade price on a plane
         screen = camera.world_to_screen(tower.position)
 
         sell_btn = StateObject(
@@ -101,7 +106,11 @@ class TowerActionButtons:
         )
         sell_text = self._price_font.render(money(tower.sell_price), True, "white")
 
-        if tower.is_max_level():
+        if tower.is_destroyed():
+            self._draw_priced(
+                surface, screen, game_state, tower.repair_price, "icon_repair"
+            )
+        elif tower.is_max_level():
             StateObject(
                 None,
                 screen + MAX_BADGE_OFFSET,
@@ -109,20 +118,30 @@ class TowerActionButtons:
                 self._assets.image_path("btn_max"),
             ).draw(surface)
         else:
-            upgrade_btn = StateObject(
-                None,
-                screen + UPGRADE_BTN_OFFSET,
-                BTN_SIZE,
-                self._assets.image_path("btn_upgrade"),
+            self._draw_priced(
+                surface, screen, game_state, tower.upgrade_price, "btn_upgrade"
             )
-            upgrade_color = (
-                "green" if game_state.money >= tower.upgrade_price else "red"
-            )
-            upgrade_text = self._price_font.render(
-                money(tower.upgrade_price), True, upgrade_color
-            )
-            surface.blit(upgrade_text, screen + UPGRADE_TEXT_OFFSET)
-            upgrade_btn.draw(surface)
 
         surface.blit(sell_text, screen + SELL_TEXT_OFFSET)
         sell_btn.draw(surface)
+
+    def _draw_priced(
+        self,
+        surface: pygame.Surface,
+        screen: Vector2,
+        game_state: GameState,
+        price: int,
+        image_key: str,
+    ) -> None:
+        """The upgrade button's place: its price (green if affordable, else
+        red) and its picture."""
+        button = StateObject(
+            None,
+            screen + UPGRADE_BTN_OFFSET,
+            BTN_SIZE,
+            self._assets.image_path(image_key),
+        )
+        color = "green" if game_state.money >= price else "red"
+        text = self._price_font.render(money(price), True, color)
+        surface.blit(text, screen + UPGRADE_TEXT_OFFSET)
+        button.draw(surface)

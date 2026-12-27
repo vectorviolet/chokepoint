@@ -17,6 +17,7 @@ import sys
 from dataclasses import dataclass
 from itertools import cycle
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
@@ -58,9 +59,7 @@ PALETTE_SAMPLE_REDUCE = 4
 TANK_LEVEL = 25
 TANK_LEAD = 120
 MAX_STAGE_FRAMES = 600
-TANK_BLAST_FRAMES = (
-    4  # frames after the blast starts: the blast fades, the rubble stays
-)
+TANK_BLAST_FRAMES = 8  # frames after the blast starts: it is over, the wreck shows
 # Where the cursor rests when it should touch nothing (over bare map).
 IDLE_MOUSE = (5, 5)
 # itch.io's cover size, the logo's width as a share of it, its bottom margin,
@@ -264,7 +263,7 @@ def free_tile_near(game, anchor, rows_away: int) -> tuple[int, int]:
 def stage_tank_fight(game, frame_ms: float) -> None:
     """Towers a tank is shooting at: the nearest is nearly dead and falls
     to its next shell, the others are hurt. Runs until the destroyed
-    tower's blast and rubble are on screen."""
+    tower is a wreck with its blast over."""
     from gameplay.combat.tank import Tank
 
     game._start_new_game()
@@ -488,6 +487,7 @@ def capture(
     # Importing Game is harmless; constructing it only happens inside the guard.
     from app.game import Game
     from pygamine import SaveStore
+    from pygamine.app import display
     from util.constants import TILE_SIZE, WIN_WAVE
 
     frame_ms = 1000 / FPS
@@ -495,7 +495,13 @@ def capture(
         SaveStore("settings").save(
             {"window_size": list(size), "window_mode": "windowed", **VOLUMES}
         )
-        game = Game(seed=SEED)
+        # The engine shrinks a window that doesn't fit the screen, and the dummy
+        # driver's screen is only 1024x768: report one with room for `size`.
+        screen = (size[0] * 2, size[1] * 2)
+        with patch.object(display, "query_screen_size", lambda: screen):
+            game = Game(seed=SEED)
+        if game.window.get_size() != tuple(size):
+            raise RuntimeError(f"capturing at {game.window.get_size()}, not {size}")
         for _ in range(30):
             game.menu_demo.update(frame_ms)
         save_image(game, out, "01_menu.png")

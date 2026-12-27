@@ -33,6 +33,7 @@ def test_the_defaults_are_the_keys_the_game_always_had(bindings):
         "start_pause": pygame.K_SPACE,
         "keep_placing": pygame.K_LSHIFT,
         "hide_hud": pygame.K_TAB,
+        "repair_all": pygame.K_r,
         "tower_1": pygame.K_1,
         "tower_2": pygame.K_2,
         "tower_3": pygame.K_3,
@@ -43,10 +44,11 @@ def test_the_defaults_are_the_keys_the_game_always_had(bindings):
     }
 
 
-def test_the_tab_has_two_columns_of_seven_rows(bindings):
+def test_the_tab_has_a_column_of_eight_rows_and_one_of_seven(bindings):
     from app.key_bindings import LEFT_COLUMN, RIGHT_COLUMN
 
-    assert len(LEFT_COLUMN) == len(RIGHT_COLUMN) == 7
+    assert (len(LEFT_COLUMN), len(RIGHT_COLUMN)) == (8, 7)
+    assert LEFT_COLUMN[-1].name == "repair_all"
     assert [a.name for a in LEFT_COLUMN][:4] == [
         "move_up",
         "move_down",

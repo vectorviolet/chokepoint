@@ -7,7 +7,9 @@ The run: --money coins (100,000), wave --level (10) about half spawned and
 paused, its spawned enemies on the path (in long, high-level waves the first
 ones reach the end while it fills, so fewer); one tower of every type at
 every level on build tiles beside the path, the plane upgrade bought and one
-plane starting its flight at the map's left edge. The settings: master,
+plane starting its flight at the map's left edge. --wrecks N (none by
+default) adds N more towers that are already wrecks, on the tiles nearest
+the entrance, to try repairing and selling. The settings: master,
 music and SFX volume 0, music on, auto-pause off, Skip intro on, windowed.
 
 It builds all of this with the real game: a Game() whose saving is
@@ -305,16 +307,28 @@ def _win_wave() -> int:
     return WIN_WAVE
 
 
-def build_run(game, money: int, level: int) -> int:
-    """The play-test run in `game`; returns fill_wave()'s escape count."""
+def wreck_specs(tower_config, count: int) -> list[tuple[int, int]]:
+    """(type, level) of `count` wrecks: the dearest towers first (their repair
+    prices differ most), going round again past the last."""
+    specs = tower_specs(tower_config)[::-1]
+    return [specs[i % len(specs)] for i in range(count)]
+
+
+def build_run(game, money: int, level: int, wrecks: int = 0) -> int:
+    """The play-test run in `game`, with `wrecks` extra wrecked towers;
+    returns fill_wave()'s escape count."""
     from gameplay.towers import PLANE_TYPE
 
     game._start_new_game()
     specs = tower_specs(game.tower_config)
-    for (tower_type, tower_level), (row, col) in zip(
-        specs, tiles_beside_path(game, len(specs))
+    fallen = wreck_specs(game.tower_config, wrecks)
+    tiles = tiles_beside_path(game, len(fallen) + len(specs))
+    for i, ((tower_type, tower_level), (row, col)) in enumerate(
+        zip(fallen + specs, tiles)
     ):
-        add_tower(game, tower_type, tower_level, row, col)
+        tower = add_tower(game, tower_type, tower_level, row, col)
+        if i < len(fallen):
+            tower.hp = 0
     escaped = fill_wave(game, level)
     # The plane last: placed before, it would fly off the map while filling.
     game.game_state.plane_level = 2  # UPG PLANES bought
@@ -353,6 +367,7 @@ def make_playtest_save(
     *,
     money: int = DEFAULT_MONEY,
     level: int = DEFAULT_LEVEL,
+    wrecks: int = 0,
     overwrite: bool = False,
     report=print,
 ) -> list[Path]:
@@ -370,7 +385,7 @@ def make_playtest_save(
 
         with saves_redirected():
             game = Game()
-            escaped = build_run(game, money, level)
+            escaped = build_run(game, money, level, wrecks)
             settings_for_playtest(game)
             game._save_game()
             game.save_settings()
@@ -404,7 +419,12 @@ def parse_args(argv=None) -> argparse.Namespace:
     )
     parser.add_argument("--money", type=int, default=DEFAULT_MONEY)
     parser.add_argument("--level", type=int, default=DEFAULT_LEVEL)
+    parser.add_argument(
+        "--wrecks", type=int, default=0, help="extra towers that are already wrecks"
+    )
     args = parser.parse_args(argv)
+    if args.wrecks < 0:
+        parser.error("--wrecks can't be negative")
     if args.level < 1:
         parser.error("--level must be 1 or more")
     if args.money < 0:
@@ -419,6 +439,7 @@ def main(argv=None) -> None:
             args.out,
             money=args.money,
             level=args.level,
+            wrecks=args.wrecks,
             overwrite=args.overwrite,
         )
     except RefusedError as e:

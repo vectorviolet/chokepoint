@@ -48,7 +48,7 @@ The game keeps a log of each session (the last 10), with the traceback if it cra
 ## Features
 
 - Four towers (rapid gun, homing missile, heavy cannon, plane) with upgrade paths, buy tooltips and a stats panel with upgrade previews.
-- Armed tanks that shoot back and can destroy your towers.
+- Armed tanks that shoot back and can knock out your towers: repair the wrecks or sell them.
 - 25 rounds, a victory screen, then endless mode; runs are saved and can be continued.
 - Game speed x1, x2 and x4, auto-pause between rounds and continuous placement.
 - A live battle plays itself behind the main menu.
@@ -62,9 +62,9 @@ The game keeps a log of each session (the last 10), with the traceback if it cra
 |---|---|
 | ![Main menu over an animated battle](docs/screenshots/01_menu.png) | ![Round 15 with mixed towers, enemy HP bars and flying reward coins](docs/screenshots/02_gameplay.png) |
 
-| Placing a tower: range ring and build tiles | Tank fight: tower HP bars and a destroyed tower |
+| Placing a tower: range ring and build tiles | Tank fight: tower HP bars and a wrecked tower |
 |---|---|
-| ![Placing a homing missile tower with its range ring over the build grid](docs/screenshots/08_placing_tower.png) | ![A tank shooting towers, with their HP bars and the explosion and rubble of a destroyed one](docs/screenshots/11_tank_fight.png) |
+| ![Placing a homing missile tower with its range ring over the build grid](docs/screenshots/08_placing_tower.png) | ![A tank shooting towers, with their HP bars and the wreck of a destroyed one](docs/screenshots/11_tank_fight.png) |
 
 | Plane bombing run with its info panel | Tower stats and upgrade previews |
 |---|---|
@@ -80,7 +80,9 @@ The game keeps a log of each session (the last 10), with the traceback if it cra
 | Plane | Flies one pass over the map, dropping splash bombs |
 
 Six enemy types march in, from the basic grunt to the siege tank. The two tank types are armed:
-they fire on the nearest tower in range until it is destroyed. The plane gets its one-time
+they fire on the nearest working tower in range until it is a wreck. A wreck keeps its tile
+and level, doesn't fire, and can be repaired (50% of what the tower cost) or sold (30%); **R**
+repairs as many as your money covers, the cheapest first. The plane gets its one-time
 global upgrade from the plane-with-arrow button, or **U**. Every number (prices, ranges, DPS,
 enemy HP and rewards, each wave's contents) is on the wiki:
 [Stats](https://github.com/vectorviolet/chokepoint/wiki/Stats),
@@ -98,6 +100,8 @@ The keys below are the defaults; change them in Settings > KEYS (Esc, F11, the a
 | Place it / cancel | Left click a green tile / right click |
 | Inspect a tower, plane or enemy | Left click it |
 | Upgrade or sell a tower | Click the tower, then the arrow or the money bag |
+| Repair a wrecked tower | Click the wreck, then the wrench |
+| Repair all wrecks | R, or the wrench button |
 | Keep placing | Shift, or the circular-arrows button |
 | Start / pause the rounds | Space, or the play button |
 | Upgrade the planes | U, or the plane-with-arrow button |

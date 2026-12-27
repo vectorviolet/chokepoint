@@ -334,3 +334,28 @@ def test_the_games_own_skip_intro_default_stays_off():
     from util.config_loader import gameplay_settings, load_settings
 
     assert gameplay_settings(load_settings())["skip_intro"] is False
+
+
+def test_wrecks_are_extra_towers_near_the_entrance(script, tmp_path, tower_config):
+    from app.game import Game
+
+    script.main(["--out", str(tmp_path / "saves"), "--wrecks", "3"])
+    game = Game()
+    game._load_game()
+
+    fallen = [t for t in game.towers if t.is_destroyed()]
+    standing = [t for t in game.towers if not t.is_destroyed() and not t.is_flying]
+    assert len(fallen) == 3
+    assert sorted((t.tower_type, t.level) for t in standing) == sorted(
+        script.tower_specs(tower_config)
+    )
+    start = game.tilemap.waypoints[0]
+    assert max(start.distance_to(t.position) for t in fallen) <= min(
+        start.distance_to(t.position) for t in standing
+    )
+
+
+def test_a_negative_number_of_wrecks_is_refused(script, tmp_path):
+    with pytest.raises(SystemExit):
+        script.main(["--out", str(tmp_path / "saves"), "--wrecks", "-1"])
+    assert not (tmp_path / "saves").exists()

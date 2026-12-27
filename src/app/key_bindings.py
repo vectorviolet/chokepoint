@@ -56,6 +56,7 @@ ACTIONS = (
     KeyAction("start_pause", pygame.K_SPACE),
     KeyAction("keep_placing", pygame.K_LSHIFT),
     KeyAction("hide_hud", pygame.K_TAB),
+    KeyAction("repair_all", pygame.K_r),
     KeyAction("tower_1", pygame.K_1, (pygame.K_KP1,)),
     KeyAction("tower_2", pygame.K_2, (pygame.K_KP2,)),
     KeyAction("tower_3", pygame.K_3, (pygame.K_KP3,)),
@@ -65,10 +66,10 @@ ACTIONS = (
     KeyAction("fullscreen", None, (pygame.K_F11,)),
 )
 
-# The KEYS tab: two columns of seven rows, each top to bottom. The keyboard
-# focus goes down the first column, then the second.
-LEFT_COLUMN = ACTIONS[:7]
-RIGHT_COLUMN = ACTIONS[7:]
+# The KEYS tab: two columns (eight rows and seven), each top to bottom. The
+# keyboard focus goes down the first column, then the second.
+LEFT_COLUMN = ACTIONS[:8]
+RIGHT_COLUMN = ACTIONS[8:]
 ROW_NAMES = tuple(action.name for action in (*LEFT_COLUMN, *RIGHT_COLUMN))
 
 # Reserved with no row: the engine's debug keys, and the modifiers (the hotkeys
@@ -93,6 +94,12 @@ _RESERVED = (
 )
 
 SAVE_KEY = "key_bindings"  # the entry in the settings file
+
+# Actions added after bindings were first saved. A saved entry lacks them and the
+# player may already use their default key, which must not cost them their
+# bindings: the action then takes the first of _SPARE_KEYS that is free.
+_LATER_ACTIONS = ("repair_all",)
+_SPARE_KEYS = "tyfghvbnqezxcjklmiop"
 
 
 def canonical(key: int) -> int:
@@ -190,12 +197,13 @@ class KeyBindings:
         """Takes the bindings from a settings file's entry. A missing, old or
         hand-edited entry that can't be used (not a dict, an unknown key name,
         one key twice, a reserved key) loads the defaults instead; False then.
-        `None` (no entry yet) is the defaults too, and fine."""
+        `None` (no entry yet) is the defaults too, and fine. An entry saved
+        before an action existed keeps the player's keys (see _LATER_ACTIONS)."""
         if data is None:
             self._map.reset_defaults()
             return True
         try:
-            self._map.from_dict(_canonical_names(data))
+            self._map.from_dict(_with_later_actions(_canonical_names(data)))
         except KeyBindingError:
             self._map.reset_defaults()
             return False
@@ -204,6 +212,24 @@ class KeyBindings:
     def on_changed(self, callback: Callable[[], None]) -> None:
         """`callback()` runs after any binding changes."""
         self._map.on_changed(callback)
+
+
+def _with_later_actions(data: Any) -> Any:
+    """`data` with a spare key for each later action it lacks whose default key
+    it gives to another action."""
+    if not isinstance(data, dict):
+        return data
+    data = dict(data)
+    defaults = {action.name: action.default for action in ACTIONS}
+    for name in _LATER_ACTIONS:
+        default = defaults[name]
+        assert default is not None, f"{name!r} is rebindable"
+        used = list(data.values())
+        if name in data or key_name(default) not in used:
+            continue
+        taken = [*used, *(key_name(key) for key in defaults.values() if key)]
+        data[name] = next(key for key in _SPARE_KEYS if key not in taken)
+    return data
 
 
 def _canonical_names(data: Any) -> Any:

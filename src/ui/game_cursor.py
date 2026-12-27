@@ -31,6 +31,8 @@ OVERLAYS: Final = frozenset(
     {
         "start_pause_button_icon",
         "upgrade_plane_button_icon",
+        "repair_all_button_icon",
+        "repair_all_price_text",
         "music_toggle_icon",
     }
 )

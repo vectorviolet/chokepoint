@@ -74,6 +74,7 @@ settings:
   key_tower_3: "TOWER 3"
   key_tower_4: "TOWER 4"
   key_upgrade_planes: "UPGRADE PLANES"
+  key_repair_all: "REPAIR ALL"
   key_pause_menu: "PAUSE MENU"
   key_fullscreen: "FULLSCREEN"
   keys_waiting: "PRESS A KEY"

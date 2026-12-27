@@ -9,6 +9,7 @@ from util.text import money
 
 BUY_BUTTONS = tuple(f"buy_tower_{i + 1}" for i in range(4))
 PLANE_UPGRADE = "upgrade_plane_button"
+REPAIR_ALL = "repair_all_button"
 MAXED = "maxed"  # the plane upgrade's state once bought
 # The money counter's flash when an unaffordable tower is picked: red and
 # white in turn, FLASH_STEP_MS each, for FLASH_MS (real time).
@@ -68,6 +69,9 @@ class GameHUD:
         # The coin value still in flight, which the shown number leaves out
         # (the game points it at KillFeedback.pending_money).
         self.pending_money: Callable[[], int] = lambda: 0
+        # What repairing each wreck costs, for the Repair all button (the game
+        # points it at its towers).
+        self.wreck_prices: Callable[[], list[int]] = lambda: []
         self.reduce_flashing = False  # no rolling: the number just follows
         self._real_font: pygame.font.Font | None = (
             None  # odometer style: the coin text's own font
@@ -111,6 +115,37 @@ class GameHUD:
         for obj in (self._plane_upgrade_button, self._plane_upgrade_icon):
             if obj.state != state:  # each kill pays: skip needless redraws
                 obj.set_state(state)
+
+    def _bind_repair_all(self, panel_manager: PanelManager) -> None:
+        """The Repair all button and its wrench get a grayed copy of their look
+        (see refresh_repair_all); the price under them is shown or hidden."""
+        self._repair_button = panel_manager["game"][REPAIR_ALL]
+        self._repair_icon = panel_manager["game"]["repair_all_button_icon"]
+        self._repair_price_text = panel_manager["game"]["repair_all_price_text"]
+        self._repair_price_color = ""
+        for obj in (self._repair_button, self._repair_icon):
+            obj.add_surface(disabled_state(None), _grayed(obj.images[None]))
+
+    def refresh_repair_all(self) -> None:
+        """The Repair all button: grayed while there is no wreck, or the money
+        doesn't cover even the cheapest. Under it, what repairing every wreck
+        costs (green if the money covers it all, else red), hidden with no
+        wreck. Called every frame: unchanged looks and texts aren't redrawn."""
+        prices = self.wreck_prices()
+        money_now = self._game_state.money
+        state = None if prices and money_now >= min(prices) else disabled_state(None)
+        for obj in (self._repair_button, self._repair_icon):
+            if obj.state != state:
+                obj.set_state(state)
+        self._repair_price_text.active = bool(prices)
+        if not prices:
+            return
+        total = sum(prices)
+        self._repair_price_text.set_text(money(total))
+        color = "green" if money_now >= total else "red"
+        if color != self._repair_price_color:
+            self._repair_price_color = color
+            self._repair_price_text.set_color(color)
 
     def _bind_buy_buttons(self, panel_manager: PanelManager) -> None:
         """Gives each buy button a grayed copy of each of its looks, shown
@@ -160,7 +195,9 @@ class GameHUD:
 
     def update(self, frame_ms: float) -> None:
         """Runs the money flash and the spend tint on real time, and moves the
-        shown money as coins land (call it after KillFeedback.update)."""
+        shown money as coins land (call it after KillFeedback.update). Keeps
+        the Repair all button in step with the wrecks."""
+        self.refresh_repair_all()
         self._sync_money()
         if not (self.is_flashing or self.is_tinted):
             return
@@ -278,6 +315,7 @@ class GameHUD:
         self._color_coin_text()
         self.refresh_buy_buttons()
         self.refresh_plane_upgrade()
+        self.refresh_repair_all()
 
     def _set_fee_texts(self) -> None:
         for i, fee_text in enumerate(self.fee_texts):
@@ -320,4 +358,5 @@ class GameHUD:
         self.fee_texts = [panel_manager["game"][f"fee_text_{i + 1}"] for i in range(4)]
         self._set_fee_texts()
         self._bind_plane_upgrade(panel_manager)
+        self._bind_repair_all(panel_manager)
         self.refresh()

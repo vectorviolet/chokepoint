@@ -146,7 +146,7 @@ def test_a_bomb_impact_is_dimmer_when_on_and_unchanged_when_off(assets):
 
 def death_alpha(assets, reduce: bool) -> int:
     feedback = DeathFeedback(
-        assets, None, frames=ExplosionFrames(assets), reduce_flashing=reduce
+        None, frames=ExplosionFrames(assets), reduce_flashing=reduce
     )
     feedback.enemy_died((150, 150), is_tank=False)
     feedback.update(FRAME_MS * 2)
@@ -159,21 +159,6 @@ def test_a_death_blast_is_dimmer_when_on_and_unchanged_when_off(assets):
     off = death_alpha(assets, reduce=False)
     assert 0 < death_alpha(assets, reduce=True) < off
     assert death_alpha(assets, reduce=False) == off
-
-
-def test_the_rubble_decal_is_unchanged_when_on(assets):
-    drawn = []
-    for reduce in (False, True):
-        feedback = DeathFeedback(
-            assets, None, frames=ExplosionFrames(assets), reduce_flashing=reduce
-        )
-        feedback.tower_destroyed((150, 150))
-        surface = canvas()
-        feedback.draw_decals(surface, Camera())
-        drawn.append(surface)
-
-    assert pixels(drawn[0]) == pixels(drawn[1])
-    assert alpha_sum(drawn[0]) > 0
 
 
 # ── the game and the menu demo ────────────────────────────────────────────────

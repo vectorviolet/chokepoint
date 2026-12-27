@@ -262,7 +262,7 @@ def test_selling_a_tower_tells_the_feedback_its_tile(controller):
     assert spy.sold == [Vector2(tower.position)]
 
 
-def test_a_tower_destroyed_this_frame_cannot_be_sold_by_a_click(controller):
+def test_a_wreck_is_sold_by_a_click_with_the_usual_feedback(controller):
     c, spy, gs, camera = controller
     c.buying_tower_type = 1
     screen = camera.world_to_screen((5 * TILE_SIZE + 5, 5 * TILE_SIZE + 5))
@@ -270,7 +270,7 @@ def test_a_tower_destroyed_this_frame_cannot_be_sold_by_a_click(controller):
     tower = c._towers[0]
     gs.selected_tower = tower
     money = gs.money
-    tower.hp = 0  # destroyed in the enemy update, removed only on the next tick
+    tower.hp = 0
 
     sell = (
         camera.world_to_screen(tower.position)
@@ -279,9 +279,9 @@ def test_a_tower_destroyed_this_frame_cannot_be_sold_by_a_click(controller):
     )
     click(c, (sell.x, sell.y))
 
-    assert gs.money == money
-    assert tower in c._towers
-    assert not spy.sold
+    assert gs.money == money + tower.spent * 30 // 100
+    assert tower not in c._towers
+    assert spy.sold
 
 
 # ── in the game ───────────────────────────────────────────────────────────────

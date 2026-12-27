@@ -16,6 +16,10 @@ class FakeTower:
 
     position: Vector2
     max_hp: int | None = 100
+    times_wrecked: int = 0
+
+    def is_destroyed(self) -> bool:
+        return False
 
 
 def make_tank(assets, enemy_type=5, level=1) -> Tank:
@@ -100,6 +104,10 @@ class HpTower:
         self.position = Vector2(position)
         self.max_hp = hp
         self.hp = hp
+        self.times_wrecked = 0
+
+    def is_destroyed(self):
+        return self.hp <= 0
 
     def decrease_hp(self, damage, ctx, hit_from=None):
         self.hp -= damage

@@ -283,7 +283,7 @@ def test_upgrading_keeps_the_panel_open_and_updates_the_previews(game, placed):
     assert value.text == f"70 {ARROW} 120"
 
 
-def test_the_panel_closes_when_its_tower_is_destroyed(game, placed):
+def test_the_panel_closes_when_its_tower_leaves_the_field(game, placed):
     click(game, screen_pos(game, placed))
     game.towers.remove(placed)
 

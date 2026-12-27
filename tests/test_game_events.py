@@ -170,6 +170,7 @@ def make_game_panel():
         "keep_placing_button": FakeButton(),
         "speed_toggle_button": FakeButton(),
         "upgrade_plane_button": FakeButton(),
+        "repair_all_button": FakeButton(),
         "buy_tower_4": FakeButton(),
         "victory_continue": FakeButton(),
         "victory_play_again": FakeButton(),

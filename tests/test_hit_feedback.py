@@ -401,7 +401,7 @@ def test_a_killing_hit_is_safe_and_does_not_block_the_death(game):
     assert game.hit_feedback.live_effects == 0  # and lets go of it
 
 
-def test_a_destroyed_tower_is_removed_as_usual(game):
+def test_a_destroyed_tower_stays_as_a_wreck_and_draws(game):
     tower = ground_tower(game)
     tower.hp = 1
     tank = Tank(1, 5, 1, [tower.position + Vector2(200, 0)], game.assets)
@@ -411,7 +411,7 @@ def test_a_destroyed_tower_is_removed_as_usual(game):
     shell.update(game)
     game._tick()
 
-    assert tower not in game.towers
+    assert tower in game.towers and tower.is_destroyed()
     game._draw_battle(pygame.Surface((1280, 720)), game.camera)
 
 

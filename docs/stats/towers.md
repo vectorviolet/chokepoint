@@ -4,7 +4,7 @@
 
 Generated from the game's config by [`scripts/gen_stats.py`](https://github.com/vectorviolet/chokepoint/blob/main/scripts/gen_stats.py); don't edit it by hand. [Back to the index](README.md).
 
-Per level. **Cost** is what reaching that level costs (the buy price at level 1, the upgrade price after); **Total spent** adds up every step; **Sell refund** is 70% of the total. **Range** and **Blind spot** are radii in px: a tower can target an enemy when blind spot < distance <= range. **Reload** is the time between shots; **DPS** is damage per second against one target (damage / reload). The game checks reloads once per tick (1/165 s), so a real reload can run up to one tick longer. **DPS per $** is DPS divided by the total spent. **HP** is how much tank fire the tower takes before it is destroyed.
+Per level. **Cost** is what reaching that level costs (the buy price at level 1, the upgrade price after); **Total spent** adds up every step; **Sell refund** is 70% of the total. A wreck (a tower out of HP) costs **Repair**, 50% of the total, to bring back, or sells for **Wreck refund**, 30%. **Range** and **Blind spot** are radii in px: a tower can target an enemy when blind spot < distance <= range. **Reload** is the time between shots; **DPS** is damage per second against one target (damage / reload). The game checks reloads once per tick (1/165 s), so a real reload can run up to one tick longer. **DPS per $** is DPS divided by the total spent. **HP** is how much tank fire the tower takes before it is a wreck.
 
 ## 1. Rapid gun
 
@@ -12,9 +12,9 @@ Per level. **Cost** is what reaching that level costs (the buy price at level 1,
 
 Cheap and fires fast. Short range, low damage, no upgrades.
 
-| Level | Cost | Total spent | Sell refund | Range (px) | Blind spot (px) | Damage | Reload | Shots/s | DPS | DPS per $ | HP |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | $100 | $100 | $70 | 160 (2.5 tiles) | - | 12 | 600 ms | 1.67 | 20.0 | 0.200 | 50 |
+| Level | Cost | Total spent | Sell refund | Repair | Wreck refund | Range (px) | Blind spot (px) | Damage | Reload | Shots/s | DPS | DPS per $ | HP |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | $100 | $100 | $70 | $50 | $30 | 160 (2.5 tiles) | - | 12 | 600 ms | 1.67 | 20.0 | 0.200 | 50 |
 
 ## 2. Homing missile
 
@@ -22,11 +22,11 @@ Cheap and fires fast. Short range, low damage, no upgrades.
 
 Missiles home in; damage grows fast with upgrades. Slow reload; full power needs costly upgrades.
 
-| Level | Cost | Total spent | Sell refund | Range (px) | Blind spot (px) | Damage | Reload | Shots/s | DPS | DPS per $ | HP |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | $160 | $160 | $112 | 192 (3 tiles) | - | 40 | 1,200 ms | 0.83 | 33.3 | 0.208 | 80 |
-| 2 | $340 | $500 | $350 | 224 (3.5 tiles) | - | 70 | 1,000 ms | 1.00 | 70.0 | 0.140 | 120 |
-| 3 | $600 | $1,100 | $770 | 256 (4 tiles) | - | 120 | 900 ms | 1.11 | 133.3 | 0.121 | 180 |
+| Level | Cost | Total spent | Sell refund | Repair | Wreck refund | Range (px) | Blind spot (px) | Damage | Reload | Shots/s | DPS | DPS per $ | HP |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | $160 | $160 | $112 | $80 | $48 | 192 (3 tiles) | - | 40 | 1,200 ms | 0.83 | 33.3 | 0.208 | 80 |
+| 2 | $340 | $500 | $350 | $250 | $150 | 224 (3.5 tiles) | - | 70 | 1,000 ms | 1.00 | 70.0 | 0.140 | 120 |
+| 3 | $600 | $1,100 | $770 | $550 | $330 | 256 (4 tiles) | - | 120 | 900 ms | 1.11 | 133.3 | 0.121 | 180 |
 
 ## 3. Heavy cannon
 
@@ -34,10 +34,10 @@ Missiles home in; damage grows fast with upgrades. Slow reload; full power needs
 
 Long range, heavy hits, sturdy. Slow to fire, expensive, can't hit enemies up close.
 
-| Level | Cost | Total spent | Sell refund | Range (px) | Blind spot (px) | Damage | Reload | Shots/s | DPS | DPS per $ | HP |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | $280 | $280 | $196 | 256 (4 tiles) | 96 (1.5 tiles) | 90 | 2,200 ms | 0.45 | 40.9 | 0.146 | 120 |
-| 2 | $560 | $840 | $588 | 288 (4.5 tiles) | 96 (1.5 tiles) | 170 | 1,800 ms | 0.56 | 94.4 | 0.112 | 200 |
+| Level | Cost | Total spent | Sell refund | Repair | Wreck refund | Range (px) | Blind spot (px) | Damage | Reload | Shots/s | DPS | DPS per $ | HP |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | $280 | $280 | $196 | $140 | $84 | 256 (4 tiles) | 96 (1.5 tiles) | 90 | 2,200 ms | 0.45 | 40.9 | 0.146 | 120 |
+| 2 | $560 | $840 | $588 | $420 | $252 | 288 (4.5 tiles) | 96 (1.5 tiles) | 170 | 1,800 ms | 0.56 | 94.4 | 0.112 | 200 |
 
 ## 4. Plane
 

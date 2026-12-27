@@ -107,9 +107,8 @@ class MenuDemo(BattleSimulation):
             rng=random.Random(self._rng.random()), reduce_flashing=reduce_flashing
         )
 
-        # Death explosions and rubble, silent like the bombs.
+        # Death explosions, silent like the bombs.
         self.death_feedback: DeathFeedback = DeathFeedback(
-            assets,
             play_sfx=None,
             frames=explosion_frames,
             reduce_flashing=reduce_flashing,
@@ -174,8 +173,17 @@ class MenuDemo(BattleSimulation):
             self._launch_plane()
 
     def _run_is_over(self) -> bool:
-        ground = sum(1 for t in self.towers if t.tower_type in GROUND_TOWER_TYPES)
+        ground = len(self._working_ground_towers())
         return self.game_state.level >= self._last_level or ground < MIN_TOWERS_LEFT
+
+    def _working_ground_towers(self) -> list:
+        """The ground towers still fighting. Nobody repairs in the demo: its
+        wrecks stay where they fell until the next run."""
+        return [
+            t
+            for t in self.towers
+            if t.tower_type in GROUND_TOWER_TYPES and not t.is_destroyed()
+        ]
 
     # ── a new run ─────────────────────────────────────────────────────────────
 
@@ -253,7 +261,7 @@ class MenuDemo(BattleSimulation):
         rng = self._rng
         if self.enemies:
             return rng.choice(self.enemies)
-        ground = [t for t in self.towers if t.tower_type in GROUND_TOWER_TYPES]
+        ground = self._working_ground_towers()
         if ground:
             return rng.choice(ground)
         return rng.choice(self.tilemap.waypoints)

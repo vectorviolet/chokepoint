@@ -1,7 +1,8 @@
 """Tank enemy — a heavy walker with an independently rotating muzzle that
 fires at the nearest turret. A shell that lands takes its damage off the
-turret's HP (`BaseTower.decrease_hp`); a tower whose HP runs out is destroyed
-and removed by the battle.
+turret's HP (`BaseTower.decrease_hp`); a tower whose HP runs out becomes a
+wreck, which tanks ignore. Shells still flying at it then are gone: they never
+hit a wreck, nor the tower it becomes if repaired.
 
 E5 / E6 share this class; they differ only in the asset key suffix and the
 stats loaded from config/enemies.yaml.
@@ -161,12 +162,18 @@ class TankBullet(RotatableObject):
         super().__init__(tank.assets.image_path("tank_bullet"), spawn)
         self.tank = tank
         self.target_tower = target_tower
+        self._target_wrecks = target_tower.times_wrecked
         self.damage = tank.bullet_damage
         self.rotate_to_angle(angle_between_points(self.position, target_tower.position))
 
     # Takes the battle's state, unlike GameObject.update() (mypy: override).
     def update(self, ctx: "IGameContext") -> None:  # type: ignore[override]
-        if self.target_tower not in ctx.towers:
+        target = self.target_tower
+        if (
+            target not in ctx.towers  # sold
+            or target.is_destroyed()
+            or target.times_wrecked != self._target_wrecks  # repaired since
+        ):
             self._remove()
             return
         if is_out_of_bounds(self.position, ctx):
