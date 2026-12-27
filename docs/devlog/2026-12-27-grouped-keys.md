@@ -1,7 +1,7 @@
 # Grouped camera and tower keys on the KEYS tab
-<!-- index | refs: #257 | area: UI, controls -->
+<!-- index | refs: #257, PR #269 | area: UI, controls -->
 
-**Date:** 2026-12-27 · **Area:** UI, controls · **Issue:** [#257](https://github.com/vectorviolet/chokepoint/issues/257)
+**Date:** 2026-12-27 · **Area:** UI, controls · **Issue:** [#257](https://github.com/vectorviolet/chokepoint/issues/257) · **PR:** [#269](https://github.com/vectorviolet/chokepoint/pull/269)
 
 ## Context
 

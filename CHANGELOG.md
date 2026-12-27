@@ -22,7 +22,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 
 ### Changed
 
-- Settings > KEYS shows the camera keys and the tower keys as two groups of keys; fixed keys are just gray, with a lock cursor over them, and the arrows move around the tab by position ([#257](https://github.com/vectorviolet/chokepoint/issues/257), [devlog](docs/devlog/2026-12-27-grouped-keys.md)).
+- Settings > KEYS shows the camera keys and the tower keys as two groups of keys; fixed keys are just gray, with a lock cursor over them, and the arrows move around the tab by position ([#269](https://github.com/vectorviolet/chokepoint/pull/269), [devlog](docs/devlog/2026-12-27-grouped-keys.md)).
 
 ### Development
 
