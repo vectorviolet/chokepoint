@@ -88,6 +88,7 @@ def test_every_english_key_is_used_or_built_from_a_known_pattern():
         r"pause\.music_(on|off)",
         r"tower_info\.(kills|earned|range|min_range|damage|fire_rate|hp|plane_\w+)",
         r"settings\.(on|off)",
+        r"settings\.key_(move_(up|down|left|right)|tower_[1-4])",  # the swap question
     )
     used = _keys_in_use() | set(ModeLabel.TEXT_KEYS) | set(Notice.TEXT_KEYS)
     unused = [

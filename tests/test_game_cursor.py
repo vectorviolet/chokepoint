@@ -19,7 +19,9 @@ from ui.game_cursor import (
     CROSSHAIR,
     CURSOR_STATES,
     BUY_BUTTON,
+    FIXED_KEY,
     HAND,
+    LOCK,
     OVERLAYS,
     PLACE,
     POINTER,
@@ -41,6 +43,7 @@ from ui.game_cursor import (
         (True, PLACE, HAND),  # a button wins over the map under it
         (True, SELECT, HAND),
         (False, BUY_BUTTON, HAND),
+        (False, FIXED_KEY, LOCK),
     ],
 )
 def test_choose_state(over_widget, target, expected):
@@ -82,6 +85,16 @@ def test_the_hand_hotspot_is_on_the_fingertip(assets):
     tip_row = min(rows)
     assert y == tip_row  # the pointing finger is the topmost part of the hand
     assert rows[tip_row][0] <= x <= rows[tip_row][1]
+    assert image.get_at((x, y)).a > 0
+
+
+def test_the_lock_hotspot_is_its_middle(assets):
+    image, rows = opaque_rows(assets, LOCK)
+    x, y = CURSOR_STATES[LOCK][1]
+    left = min(first for first, _ in rows.values())
+    right = max(last for _, last in rows.values())
+    assert abs(x - (left + right) / 2) <= 0.5
+    assert abs(y - (min(rows) + max(rows)) / 2) <= 0.5
     assert image.get_at((x, y)).a > 0
 
 

@@ -74,6 +74,8 @@ settings:
   key_repair_all: "HEPSİNİ ONAR"
   key_pause_menu: "DURAKLATMA MENÜSÜ"
   key_fullscreen: "TAM EKRAN"
+  keys_move_camera: "KAMERAYI HAREKET ETTİR"
+  keys_buy_towers: "KULE SATIN AL"
   keys_waiting: "BİR TUŞA BAS"
   keys_reserved: "AYRILMIŞ TUŞ"
   keys_swap_used: "{name} TUŞU {action} İÇİN KULLANILIYOR."

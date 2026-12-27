@@ -2,12 +2,12 @@
 
 A keycap is a light rounded key with a darker edge below it and the key's name in
 Fira Sans Bold, as wide as the name needs (and cut or shrunk when a name is very
-long). An arrow key shows a drawn arrow, a locked key is dimmed and carries a small
-drawn lock, and the key a row waits for is a yellow keycap with a prompt.
+long), or of a fixed width in a group of keys. An arrow key shows a drawn arrow,
+a fixed key is gray, and the key a row waits for is a yellow keycap.
 
 `KeycapRenderer` draws and caches the keycaps for one UI scale; `KeyCaps` is the
-panel object (type `key_caps` in `config/panels.yaml`) that draws one row's keycaps
-at its place in the row. What to draw (`CapSpec`s) comes from a callback, so this
+panel object (type `key_caps` in `config/panels.yaml`) that draws one row's (or
+one group key's) keycaps at their place. What to draw (`CapSpec`s) comes from a callback, so this
 module knows nothing about bindings.
 
 The numbers are for the 1920x1080 layout; `scale` is the UI scale (`Game.ui_scale`).
@@ -54,8 +54,12 @@ TEXT_DROP: Final = 2  # the name sits this low on the face (the font's own spaci
 MIN_FONT_SIZE: Final = 15
 MAX_WIDTH: Final = 190  # a normal keycap; a longer name shrinks, then is cut
 MAX_WAITING_WIDTH: Final = 216
-LOCK_SIZE: Final = (14, 17)  # the lock beside a locked key's name
-LOCK_GAP: Final = 6
+# A keycap of a fixed width (a group's) has less room beside its name, and the
+# name can get smaller.
+FIXED_PADDING: Final = 4
+FIXED_MIN_FONT_SIZE: Final = 12
+PROMPT_MARGIN: Final = 28  # a group's prompt ends this far from the column's edge
+PROMPT_GAP: Final = 8  # and starts at least this far after the group's title
 ARROW_SIZE: Final = 22
 GAP: Final = 10  # between the keycaps of a row
 RIGHT_MARGIN: Final = 16  # the keycaps stay this far from their row's right edge
@@ -66,7 +70,7 @@ CUT: Final = ".."
 
 @dataclass(frozen=True)
 class CapSpec:
-    """One keycap: its name (or an arrow), whether it is locked, how it looks."""
+    """One keycap: its name (or an arrow), whether it is fixed (gray), how it looks."""
 
     text: str = ""
     arrow: str | None = None  # "up", "down", "left" or "right" instead of the name
@@ -110,15 +114,18 @@ class KeycapRenderer:
         self._font_path = font_path
         self.scale = scale
         self._fonts: dict[int, pygame.font.Font] = {}
-        self._cache: dict[tuple[CapSpec, int | None], pygame.Surface] = {}
+        self._cache: dict[tuple[CapSpec, int | None, int | None], pygame.Surface] = {}
 
-    def render(self, spec: CapSpec, max_width: int | None = None) -> pygame.Surface:
+    def render(
+        self, spec: CapSpec, max_width: int | None = None, width: int | None = None
+    ) -> pygame.Surface:
         """The keycap of `spec`, at most `max_width` px wide (screen px; the
-        default is the design's limit: a longer name shrinks, then is cut)."""
-        key = (spec, max_width)
+        default is the design's limit: a longer name shrinks, then is cut), or
+        exactly `width` px wide (the name shrinks further, then is cut)."""
+        key = (spec, max_width, width)
         surface = self._cache.get(key)
         if surface is None:
-            surface = self._cache[key] = self._draw(spec, max_width)
+            surface = self._cache[key] = self._draw(spec, max_width, width)
         return surface
 
     # -- sizes ------------------------------------------------------------
@@ -136,19 +143,19 @@ class KeycapRenderer:
 
     # -- drawing ----------------------------------------------------------
 
-    def _draw(self, spec: CapSpec, max_width: int | None) -> pygame.Surface:
+    def _draw(
+        self, spec: CapSpec, max_width: int | None, fixed: int | None
+    ) -> pygame.Surface:
         scale = self.scale
         if spec.locked:
             face, edge, ink = LOCKED_FACE, LOCKED_EDGE, LOCKED_TEXT
         else:
             face, edge, ink = FACE_COLORS[spec.look], EDGE_COLORS[spec.look], TEXT_COLOR
-        symbol = self._symbol(spec, ink, max_width)
-        lock = self._lock(ink) if spec.locked else None
-        pad = _scaled(PADDING, scale)
-        width = symbol.get_width() + 2 * pad
-        if lock is not None:
-            width += lock.get_width() + _scaled(LOCK_GAP, scale)
-        width = max(width, _scaled(MIN_WIDTH, scale))
+        symbol = self._symbol(spec, ink, max_width, fixed)
+        width = fixed
+        if width is None:
+            width = symbol.get_width() + 2 * _scaled(PADDING, scale)
+            width = max(width, _scaled(MIN_WIDTH, scale))
         face_height = _scaled(HEIGHT, scale)
         edge_height = _scaled(EDGE, scale)
         radius = _scaled(RADIUS, scale)
@@ -157,42 +164,35 @@ class KeycapRenderer:
             cap, edge, (0, edge_height, width, face_height), border_radius=radius
         )
         pygame.draw.rect(cap, face, (0, 0, width, face_height), border_radius=radius)
-        # The name (or arrow) and the lock sit together in the middle of the face.
-        content = symbol.get_width()
-        if lock is not None:
-            content += lock.get_width() + _scaled(LOCK_GAP, scale)
-        x = (width - content) // 2
         drop = 0 if spec.arrow else _scaled(TEXT_DROP, scale)
-        cap.blit(symbol, symbol.get_rect(midleft=(x, face_height // 2 + drop)))
-        if lock is not None:
-            x += symbol.get_width() + _scaled(LOCK_GAP, scale)
-            cap.blit(lock, lock.get_rect(midleft=(x, face_height // 2)))
+        cap.blit(symbol, symbol.get_rect(center=(width // 2, face_height // 2 + drop)))
         return cap
 
     def _symbol(
-        self, spec: CapSpec, ink: tuple[int, int, int], max_width: int | None
+        self,
+        spec: CapSpec,
+        ink: tuple[int, int, int],
+        max_width: int | None,
+        fixed: int | None,
     ) -> pygame.Surface:
         if spec.arrow is not None:
             return _arrow(spec.arrow, _scaled(ARROW_SIZE, self.scale), ink)
-        if max_width is None:
+        padding, smallest = PADDING, MIN_FONT_SIZE
+        if fixed is not None:
+            padding, smallest = FIXED_PADDING, FIXED_MIN_FONT_SIZE
+            max_width = fixed
+        elif max_width is None:
             max_width = _scaled(
                 MAX_WAITING_WIDTH if spec.look != NORMAL else MAX_WIDTH, self.scale
             )
-        room = max_width - 2 * _scaled(PADDING, self.scale)
-        if spec.locked:
-            room -= _scaled(LOCK_SIZE[0] + LOCK_GAP, self.scale)
         return fit_text(
             self._font,
             spec.text,
             ink,
-            room,
+            max_width - 2 * _scaled(padding, self.scale),
             _scaled(FONT_SIZE, self.scale),
-            _scaled(MIN_FONT_SIZE, self.scale),
+            _scaled(smallest, self.scale),
         )
-
-    def _lock(self, ink: tuple[int, int, int]) -> pygame.Surface:
-        width, height = (_scaled(n, self.scale) for n in LOCK_SIZE)
-        return _padlock(width, height, ink)
 
 
 def _shrunk(big: pygame.Surface, size: tuple[int, int]) -> pygame.Surface:
@@ -223,41 +223,12 @@ def _arrow(direction: str, size: int, ink: tuple[int, int, int]) -> pygame.Surfa
     return _shrunk(pygame.transform.rotate(canvas, 90 * turns), (size, size))
 
 
-def _padlock(width: int, height: int, ink: tuple[int, int, int]) -> pygame.Surface:
-    """A small closed padlock: a rounded body with a shackle over it."""
-    big_w, big_h = width * SUPERSAMPLE, height * SUPERSAMPLE
-    canvas = pygame.Surface((big_w, big_h), pygame.SRCALPHA)
-    body_top = big_h * 9 // 20
-    thickness = max(2, big_w // 7)
-    pygame.draw.rect(
-        canvas,
-        ink,
-        (0, body_top, big_w, big_h - body_top),
-        border_radius=max(2, big_w // 6),
-    )
-    shackle = pygame.Rect(big_w // 5, 0, big_w * 3 // 5, body_top * 2)
-    pygame.draw.arc(canvas, ink, shackle, 0, 3.14159265, thickness)
-    pygame.draw.line(
-        canvas,
-        ink,
-        (shackle.left + thickness // 2, shackle.centery),
-        (shackle.left + thickness // 2, body_top),
-        thickness,
-    )
-    pygame.draw.line(
-        canvas,
-        ink,
-        (shackle.right - thickness // 2 - 1, shackle.centery),
-        (shackle.right - thickness // 2 - 1, body_top),
-        thickness,
-    )
-    return _shrunk(canvas, (width, height))
-
-
 class KeyCaps(GameObject):
-    """One row's keycaps (type `key_caps` in `config/panels.yaml`): a child of the
-    row, as large as the row, drawing the keycaps `specs()` returns left to right
-    from `caps_x` in, each centered on the row's height."""
+    """Keycaps (type `key_caps` in `config/panels.yaml`): a child of a row or of
+    a group key, drawing the keycaps `specs()` returns, centered on its height:
+    left to right from `caps_x` in, each `width` px wide if that is set. With
+    `after` (the rect of a group's title) it is instead the group's prompt,
+    right-aligned in what the title leaves free."""
 
     def __init__(
         self,
@@ -268,6 +239,8 @@ class KeyCaps(GameObject):
         renderer: KeycapRenderer,
         specs: Callable[[], list[CapSpec]],
         caps_x: int,
+        width: int | None = None,
+        after: Callable[[], pygame.Rect] | None = None,
     ) -> None:
         super().__init__()
         self.rect.size = size
@@ -276,6 +249,8 @@ class KeyCaps(GameObject):
         self._renderer = renderer
         self._specs = specs
         self._caps_x = caps_x
+        self._width = width
+        self._after = after
 
     def _caps(self) -> list[tuple[pygame.Surface, pygame.Rect]]:
         """Each keycap's picture and where it is drawn now (screen px). When the
@@ -283,12 +258,14 @@ class KeyCaps(GameObject):
         player's key, with the longest name) is made narrower."""
         scale = self._renderer.scale
         specs = self._specs()
-        images = [self._renderer.render(spec) for spec in specs]
+        if self._after is not None:
+            return [self._prompt(spec) for spec in specs]
+        images = [self._renderer.render(spec, width=self._width) for spec in specs]
         gap = _scaled(GAP, scale)
         left = self.rect.x + self._caps_x
         room = self.rect.right - _scaled(RIGHT_MARGIN, scale) - left
         excess = sum(i.get_width() for i in images) + gap * (len(images) - 1) - room
-        if excess > 0:
+        if excess > 0 and self._width is None:
             images[0] = self._renderer.render(
                 specs[0], max(images[0].get_width() - excess, _scaled(MIN_WIDTH, scale))
             )
@@ -299,9 +276,29 @@ class KeyCaps(GameObject):
             left = rect.right + gap
         return caps
 
+    def _prompt(self, spec: CapSpec) -> tuple[pygame.Surface, pygame.Rect]:
+        """The prompt's picture and place: no wider than what is left after the
+        group's title."""
+        assert self._after is not None
+        scale = self._renderer.scale
+        right = self.rect.right - _scaled(PROMPT_MARGIN, scale)
+        room = right - self._after().right - _scaled(PROMPT_GAP, scale)
+        image = self._renderer.render(
+            spec, min(room, _scaled(MAX_WAITING_WIDTH, scale))
+        )
+        return image, image.get_rect(midright=(right, self.rect.centery))
+
     def cap_rects(self) -> list[pygame.Rect]:
         """Where each keycap is drawn now (screen px)."""
         return [rect for _, rect in self._caps()]
+
+    def fixed_rects(self) -> list[pygame.Rect]:
+        """Where each gray (fixed) keycap is drawn now; none while hidden."""
+        if not self.active:
+            return []
+        return [
+            rect for spec, (_, rect) in zip(self._specs(), self._caps()) if spec.locked
+        ]
 
     def draw(self, surface: pygame.Surface) -> None:
         if not self.active:
@@ -312,21 +309,28 @@ class KeyCaps(GameObject):
 
 def make_key_caps_factory(
     renderer: KeycapRenderer,
-    specs_for: Callable[[str], list[CapSpec]],
+    specs_for: Callable[[str, str], list[CapSpec]],
+    rect_of: Callable[[str], pygame.Rect],
 ) -> Callable[[dict, Transform], KeyCaps]:
-    """The panel loader's factory for `type: key_caps`. `specs_for(action)` says
-    which keycaps the row of `action` shows now; `renderer` draws them at the
-    loader's UI scale (which scales `size` and `position`, not `caps_x`)."""
+    """The panel loader's factory for `type: key_caps`. `specs_for(action, part)`
+    says which keycaps the object shows now and `rect_of(name)` is a settings
+    object's rect (a prompt's `after:`); `renderer` draws the keycaps at the
+    loader's UI scale (which scales `size` and `position`, not `caps_x` and
+    `width`)."""
 
     def make(cfg: dict, parent: Transform) -> KeyCaps:
-        action = cfg["action"]
+        action, part = cfg["action"], cfg.get("part", "row")
+        width = cfg.get("width")
+        title = cfg.get("after")
         return KeyCaps(
             parent,
             cfg["position"],
             tuple(cfg["size"]),
             renderer=renderer,
-            specs=lambda: specs_for(action),
-            caps_x=_scaled(cfg["caps_x"], renderer.scale),
+            specs=lambda: specs_for(action, part),
+            caps_x=round(cfg["caps_x"] * renderer.scale),
+            width=None if width is None else _scaled(width, renderer.scale),
+            after=None if title is None else lambda: rect_of(title),
         )
 
     return make
