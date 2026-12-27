@@ -17,7 +17,6 @@ import sys
 from dataclasses import dataclass
 from itertools import cycle
 from pathlib import Path
-from unittest.mock import patch
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
@@ -37,6 +36,7 @@ from make_playtest_save import (
     tiles_beside_path,
     tower_specs,
 )
+from sized_game import game_at_size
 from smoke_test import saves_redirected, snapshot
 
 SIZE = (1920, 1080)
@@ -484,10 +484,7 @@ def capture(
     """Writes out/screenshots/*.png and out/preview.gif (and, with `covers`,
     the cover candidates into that folder). Needs the cwd to be the project
     root (the game loads config/ and assets/ relative to it)."""
-    # Importing Game is harmless; constructing it only happens inside the guard.
-    from app.game import Game
     from pygamine import SaveStore
-    from pygamine.app import display
     from util.constants import TILE_SIZE, WIN_WAVE
 
     frame_ms = 1000 / FPS
@@ -495,13 +492,7 @@ def capture(
         SaveStore("settings").save(
             {"window_size": list(size), "window_mode": "windowed", **VOLUMES}
         )
-        # The engine shrinks a window that doesn't fit the screen, and the dummy
-        # driver's screen is only 1024x768: report one with room for `size`.
-        screen = (size[0] * 2, size[1] * 2)
-        with patch.object(display, "query_screen_size", lambda: screen):
-            game = Game(seed=SEED)
-        if game.window.get_size() != tuple(size):
-            raise RuntimeError(f"capturing at {game.window.get_size()}, not {size}")
+        game = game_at_size(tuple(size), seed=SEED)
         for _ in range(30):
             game.menu_demo.update(frame_ms)
         save_image(game, out, "01_menu.png")

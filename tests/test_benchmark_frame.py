@@ -13,6 +13,7 @@ from conftest import (
     import_benchmark_frame,
 )
 
+DUMMY_SCREEN = (1024, 768)  # SDL's dummy driver reports this
 TINY = [
     "--light",
     "4x3",
@@ -80,6 +81,33 @@ def test_a_measuring_process_that_writes_to_the_real_saves_fails(
                 str(real_saves),
             ]
         )
+
+
+@pytest.mark.parametrize("size", [(1920, 1080), (1280, 720)])
+def test_a_scene_is_measured_at_the_size_asked_for(bench, monkeypatch, size):
+    """#266: on the dummy driver's 1024x768 screen neither size fits a window."""
+    monkeypatch.setattr("pygamine.app.display.query_screen_size", lambda: DUMMY_SCREEN)
+    with bench.saves_redirected(), bench.scene("menu", size, 12) as (game, _):
+        assert game.window.get_size() == size
+
+
+def test_the_load_benchmark_measures_the_documented_size(bench, monkeypatch):
+    monkeypatch.setattr("pygamine.app.display.query_screen_size", lambda: DUMMY_SCREEN)
+    with bench.saves_redirected():
+        game = bench.benchmark_load.build_game(speed=1, zoom="1")
+        assert game.window.get_size() == (1920, 1080)
+
+
+def test_a_real_screen_too_small_for_the_size_is_an_error(bench, monkeypatch):
+    """Nothing is faked with a real display: a window that doesn't fit fails
+    instead of being measured smaller."""
+    monkeypatch.setattr("pygamine.app.display.query_screen_size", lambda: DUMMY_SCREEN)
+    monkeypatch.setenv("SDL_VIDEODRIVER", "windows")  # pygame stays on the dummy one
+    with (
+        bench.saves_redirected(),
+        pytest.raises(RuntimeError, match="not \\(1920, 1080\\)"),
+    ):
+        bench.benchmark_load.build_game(speed=1, zoom="1")
 
 
 def test_real_display_keeps_the_users_video_driver(monkeypatch):
