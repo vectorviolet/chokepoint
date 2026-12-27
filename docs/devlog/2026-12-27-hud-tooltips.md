@@ -1,7 +1,7 @@
 # Key tooltips on the HUD buttons
-<!-- index | refs: #130 | area: UI, controls -->
+<!-- index | refs: #130, PR #267 | area: UI, controls -->
 
-**Date:** 2026-12-27 · **Area:** UI, controls · **Issue:** [#130](https://github.com/vectorviolet/chokepoint/issues/130)
+**Date:** 2026-12-27 · **Area:** UI, controls · **Issue:** [#130](https://github.com/vectorviolet/chokepoint/issues/130) · **PR:** [#267](https://github.com/vectorviolet/chokepoint/pull/267)
 
 ## Context
 
