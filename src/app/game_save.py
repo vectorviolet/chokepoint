@@ -1,8 +1,13 @@
 import logging
+from typing import TYPE_CHECKING, cast
 
 from app.game_events import SPEED_BUTTON_STATES
+from app.shot_save import restore_shots, shots_to_save
 from gameplay.combat.enemy_factory import create_enemy
 from gameplay.towers import TowerFactory
+
+if TYPE_CHECKING:
+    from app.game import Game
 
 logger = logging.getLogger(__name__)
 
@@ -11,20 +16,18 @@ class GameSaveMixin:
     """Mid-game snapshot/restore via the shared SaveStore -- lets a player
     leave the game panel and Continue exactly where they left off: enemy
     positions/HP/path progress, tower positions/levels/HP, wave-in-progress
-    state, and the economy (money/lives/level/speed).
+    state, the shots in flight, and the economy (money/lives/level/speed).
 
-    Deliberately excludes in-flight bullets/projectiles/muzzle-flashes: they
-    live a fraction of a second, hold direct object references to their
-    tower/enemy target (not stable ids), and reconstructing them would need
-    an id->object remap for a save that's invisible again one frame after
-    load. Towers/enemies just resume firing/aiming fresh next frame.
+    Muzzle flashes aren't saved: they are cosmetic, and an instant hit's
+    damage is dealt in the tick the flash appears, before any save.
 
     The classes that own the data write and read it: `GameState`, `BaseTower`,
-    `Enemy` and `WaveManager` each have `to_save()` (the dict that goes into
-    the file) and `restore(saved)`. This mixin only orchestrates: the order
-    (game state, towers, enemies, then the wave manager, which reads both),
-    building each tower and enemy from its saved type and level, refunding a
-    tower on a cell the map now blocks, and `_enter_run()`.
+    `Enemy`, `WaveManager` and the shots each have `to_save()` (the dict that
+    goes into the file) and `restore(saved)`. This mixin only orchestrates: the
+    order (game state, towers, enemies, the wave manager, which reads both,
+    then the shots, which refer to towers and enemies: app.shot_save), building
+    each tower and enemy from its saved type and level, refunding a tower on a
+    cell the map now blocks, and `_enter_run()`.
     """
 
     def _has_saved_game(self) -> bool:
@@ -34,14 +37,16 @@ class GameSaveMixin:
 
     def _save_game(self) -> None:
         logger.info("Saving the run at wave %d", self.game_state.level)
-        self.save_store.save(
-            {
-                "game_state": self.game_state.to_save(),
-                "towers": [t.to_save() for t in self.towers],
-                "enemies": [e.to_save() for e in self.enemies],
-                "wave_manager": self.wave_manager.to_save(),
-            }
-        )
+        data = {
+            "game_state": self.game_state.to_save(),
+            "towers": [t.to_save() for t in self.towers],
+            "enemies": [e.to_save() for e in self.enemies],
+            "wave_manager": self.wave_manager.to_save(),
+        }
+        shots = shots_to_save(cast("Game", self))
+        if shots:  # no key at all without one
+            data["shots"] = shots
+        self.save_store.save(data)
 
     # ── load ─────────────────────────────────────────────────────────────────
 
@@ -52,18 +57,23 @@ class GameSaveMixin:
             self._start_new_game()
             return
 
+        self._clear_orphan_shots()  # none left from the run before
         self.game_state.restore(data.get("game_state", {}))
-        self._restore_towers(data.get("towers", []))
+        towers = self._restore_towers(data.get("towers", []))
         self._restore_enemies(data.get("enemies", []))
         self.wave_manager.restore(
             data.get("wave_manager", {}), self.game_state, self.enemies
         )
+        restore_shots(cast("Game", self), data.get("shots"), towers)
         self._log_run_start("loaded from the save")
 
         self._enter_run()
 
-    def _restore_towers(self, saved: list) -> None:
+    def _restore_towers(self, saved: list) -> list:
+        """Returns the tower of each saved entry (None for one dropped), which
+        is how the saved shots name towers."""
         self.towers.clear()
+        by_entry: list = []
         refunded = 0
         refunded_total = 0
         grid = self.tilemap.buildable_grid
@@ -86,9 +96,11 @@ class GameSaveMixin:
                 self.game_state.increase_money(tower.spent)
                 refunded += 1
                 refunded_total += tower.spent
+                by_entry.append(None)
                 continue
             tower.restore(t)
             self.towers.append(tower)
+            by_entry.append(tower)
         if refunded:
             logger.warning(
                 "Removed %d saved tower(s) standing on cells the map now blocks "
@@ -96,6 +108,7 @@ class GameSaveMixin:
                 refunded,
                 refunded_total,
             )
+        return by_entry
 
     @staticmethod
     def _cell_is_buildable(grid: list[list[bool]], row: int, col: int) -> bool:
@@ -127,6 +140,7 @@ class GameSaveMixin:
     # ── new game ─────────────────────────────────────────────────────────────
 
     def _start_new_game(self) -> None:
+        self._clear_orphan_shots()
         self.towers.clear()
         self.enemies.clear()
         self.game_state.reset(self._starting_money, self._starting_lives)
@@ -136,7 +150,7 @@ class GameSaveMixin:
 
     def _enter_run(self) -> None:
         """What a loaded or a new run starts with: no popups, nothing being
-        bought, no feedback or shots left from the run before, the HUD synced,
+        bought, no feedback left from the run before, the HUD synced,
         the camera on the path entrance and the game panel showing."""
         self.victory_panel.close()
         self.game_over_panel.close()
@@ -154,7 +168,6 @@ class GameSaveMixin:
         self.bomb_impacts.clear()
         self.hit_feedback.clear()
         self.death_feedback.clear()
-        self._clear_orphan_shots()  # shots in flight aren't saved
         self.life_lost_feedback.clear()
         self._sync_game_ui()
         self._show_path_entrance()

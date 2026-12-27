@@ -25,6 +25,7 @@ links; a changed decision gets a new ADR that supersedes the old one.
 | [0010](0010-web-build-pygbag.md) | The web build: pygbag, localStorage saves, an async loop, web-only settings | Accepted | 2026-11-12 | #152, PR #187 |
 | [0011](0011-saves-in-the-user-data-folder.md) | Saves in the user-data folder (packaged build only) | Accepted | 2026-11-17 | #176, PR #197 |
 | [0012](0012-game-time-for-gameplay-real-time-for-feedback.md) | Game time for gameplay, real time for feedback | Accepted | 2026-11-29 | #215, PR #216 |
+| [0013](0013-shots-in-flight-in-the-save.md) | Shots in flight are saved with the run | Accepted | 2026-12-27 | #71 |
 <!-- index:end -->
 
 ## Adding an ADR

@@ -14,7 +14,13 @@ import pygame
 from pygame.math import Vector2
 
 from gameplay.combat.enemy import Enemy, _BASE_STATS
-from gameplay.combat.shots import discard_shot, is_out_of_bounds
+from gameplay.combat.shots import (
+    discard_shot,
+    is_out_of_bounds,
+    saved_amount,
+    saved_number,
+    saved_point,
+)
 from gameplay.combat.targeting import TowerGrid
 from gameplay.rotatable_object import (
     RotatableObject,
@@ -150,6 +156,7 @@ class Tank(Enemy):
 class TankBullet(RotatableObject):
     """Travels toward a tower and chips at its HP on contact."""
 
+    save_kind = "shell"
     outlives_source = True  # flies on if its tank dies or escapes
 
     SPEED = 4
@@ -164,16 +171,43 @@ class TankBullet(RotatableObject):
         self.target_tower = target_tower
         self._target_wrecks = target_tower.times_wrecked
         self.damage = tank.bullet_damage
-        self.rotate_to_angle(angle_between_points(self.position, target_tower.position))
+        self.angle = angle_between_points(self.position, target_tower.position)
+        self.rotate_to_angle(self.angle)
+
+    def is_void(self, towers: list) -> bool:
+        """Whether it can no longer hit: its target was sold, is a wreck, or
+        has been one since the shot (and was repaired). Its next update
+        removes it."""
+        target = self.target_tower
+        return (
+            target not in towers
+            or target.is_destroyed()
+            or target.times_wrecked != self._target_wrecks
+        )
+
+    def to_save(self, ctx: "IGameContext") -> dict:
+        """What a save file keeps of this shell, which must not be void; who
+        fired it is added by the save code (app.shot_save). "target" is the
+        tower's place in `ctx.towers`, the order the towers are saved in."""
+        return {
+            "kind": self.save_kind,
+            "damage": self.damage,
+            "position": [self.position.x, self.position.y],
+            "angle": self.angle,
+            "target": ctx.towers.index(self.target_tower),
+        }
+
+    def restore(self, saved: dict, ctx: "IGameContext") -> None:
+        """Loads the rest of a `to_save()` dict onto a shell built at the
+        saved target tower."""
+        self.damage = saved_amount(saved["damage"])
+        self.position = saved_point(saved["position"])
+        self.angle = saved_number(saved["angle"])
+        self.rotate_to_angle(self.angle)  # also centers the rect
 
     # Takes the battle's state, unlike GameObject.update() (mypy: override).
     def update(self, ctx: "IGameContext") -> None:  # type: ignore[override]
-        target = self.target_tower
-        if (
-            target not in ctx.towers  # sold
-            or target.is_destroyed()
-            or target.times_wrecked != self._target_wrecks  # repaired since
-        ):
+        if self.is_void(ctx.towers):
             self._remove()
             return
         if is_out_of_bounds(self.position, ctx):
@@ -186,9 +220,8 @@ class TankBullet(RotatableObject):
             self._remove()
             return
 
-        self.rotate_to_angle(
-            angle_between_points(self.position, self.target_tower.position)
-        )
+        self.angle = angle_between_points(self.position, self.target_tower.position)
+        self.rotate_to_angle(self.angle)
         self.position += delta.normalize() * self.SPEED * ctx.speed
         self.rect.center = self.position
 
