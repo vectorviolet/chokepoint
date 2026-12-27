@@ -3,7 +3,7 @@
 second run, and only ever into its own temporary saves.
 
 The capture runs in a subprocess (it sets SDL drivers, sys.path and a window
-of its own), at a tiny size, wave 1 and a few frames. In there, SaveStore's
+of its own), at a small size, wave 1 and a few frames. In there, SaveStore's
 default folder -- where a Game() really saves -- is pointed at a folder this
 test watches, so only the script's own saves_redirected() keeps the game's
 settings and save out of it."""
@@ -16,7 +16,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-SIZE = (640, 360)
+SIZE = (960, 540)  # more than the dummy driver's screen (1024x768) leaves a window
 FRAMES = 3
 FPS = 10  # capture_readme.FPS
 NAMES = [

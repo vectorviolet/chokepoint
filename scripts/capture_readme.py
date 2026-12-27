@@ -17,6 +17,7 @@ import sys
 from dataclasses import dataclass
 from itertools import cycle
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
@@ -486,6 +487,7 @@ def capture(
     # Importing Game is harmless; constructing it only happens inside the guard.
     from app.game import Game
     from pygamine import SaveStore
+    from pygamine.app import display
     from util.constants import TILE_SIZE, WIN_WAVE
 
     frame_ms = 1000 / FPS
@@ -493,7 +495,13 @@ def capture(
         SaveStore("settings").save(
             {"window_size": list(size), "window_mode": "windowed", **VOLUMES}
         )
-        game = Game(seed=SEED)
+        # The engine shrinks a window that doesn't fit the screen, and the dummy
+        # driver's screen is only 1024x768: report one with room for `size`.
+        screen = (size[0] * 2, size[1] * 2)
+        with patch.object(display, "query_screen_size", lambda: screen):
+            game = Game(seed=SEED)
+        if game.window.get_size() != tuple(size):
+            raise RuntimeError(f"capturing at {game.window.get_size()}, not {size}")
         for _ in range(30):
             game.menu_demo.update(frame_ms)
         save_image(game, out, "01_menu.png")

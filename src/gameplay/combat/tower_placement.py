@@ -130,7 +130,7 @@ class TowerPlacementController:
         return SELECT if self.get_clicked_tower() else None
 
     def _on_selected_tower_buttons(self, mouse_pos: tuple) -> bool:
-        """whether `mouse_pos` is on a button the selected
+        """Whether `mouse_pos` is on a button the selected
         tower shows (it must still be on the map)."""
         selected = self._game_state.selected_tower
         return (
