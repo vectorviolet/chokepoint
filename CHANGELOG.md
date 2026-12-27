@@ -16,11 +16,11 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 
 ### Added
 
-- Session logs with a crash report: a crash shows a message box and leaves the traceback in a log file, and Settings > GAME > Logs opens the logs folder ([#263](https://github.com/vectorviolet/chokepoint/issues/263), [devlog](docs/devlog/2026-12-27-session-logs.md)).
+- Session logs with a crash report: a crash shows a message box and leaves the traceback in a log file, and Settings > GAME > Logs opens the logs folder ([#264](https://github.com/vectorviolet/chokepoint/pull/264), [devlog](docs/devlog/2026-12-27-session-logs.md)).
 
 ### Development
 
-- Bump pygamine to v2.1.0 (the log module); the `web-smoke.yml` workflow pins it ([#263](https://github.com/vectorviolet/chokepoint/issues/263)).
+- Bump pygamine to v2.1.0 (the log module); the `web-smoke.yml` workflow pins it ([#264](https://github.com/vectorviolet/chokepoint/pull/264)).
 
 ## [1.2.1] – 2026-12-27
 

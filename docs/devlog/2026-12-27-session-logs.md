@@ -1,7 +1,7 @@
 # Session logs and a Logs button in Settings
-<!-- index | refs: #263 | area: Tooling, settings -->
+<!-- index | refs: #263, PR #264 | area: Tooling, settings -->
 
-**Date:** 2026-12-27 · **Area:** Tooling, settings · **Issue:** [#263](https://github.com/vectorviolet/chokepoint/issues/263)
+**Date:** 2026-12-27 · **Area:** Tooling, settings · **Issue:** [#263](https://github.com/vectorviolet/chokepoint/issues/263) · **PR:** [#264](https://github.com/vectorviolet/chokepoint/pull/264)
 
 ## Context
 
