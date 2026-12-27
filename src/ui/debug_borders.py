@@ -83,6 +83,15 @@ def entity_box(camera: Camera, entity) -> pygame.Rect:
     return sprite_box(camera, image, entity.rect.center)
 
 
+def drawn_boxes(camera: Camera, entity) -> list[pygame.Rect]:
+    """The boxes of every sprite drawn for `entity`, its own first. A wreck
+    has no turret: its platform is all of it."""
+    extra = extra_boxes(camera, entity)
+    if isinstance(entity, BaseTower) and entity.is_destroyed():
+        return extra
+    return [entity_box(camera, entity), *extra]
+
+
 def extra_boxes(camera: Camera, entity) -> list[pygame.Rect]:
     """The other sprites drawn with `entity`'s own, under it (a ground
     tower's platform, a plane's shadow) or over it (a tank's turret)."""
@@ -127,7 +136,8 @@ def label_for(entity) -> str:
     if isinstance(entity, PlaneTower):
         return f"Plane lvl {entity.level}"
     if isinstance(entity, BaseTower):
-        return f"Tower {entity.tower_type} lvl {entity.level} HP {entity.hp}/{entity.max_hp}"
+        kind = "Wreck" if entity.is_destroyed() else "Tower"
+        return f"{kind} {entity.tower_type} lvl {entity.level} HP {entity.hp}/{entity.max_hp}"
     kind = "Tank" if isinstance(entity, Tank) else "Enemy"
     return f"{kind} {entity.enemy_type} HP {entity.hp}/{entity.max_hp}"
 
@@ -170,7 +180,7 @@ def _draw_click_areas(surface, camera, battle) -> None:
 
 def _draw_sprite_boxes(surface, camera, battle) -> None:
     for entity in (*battle.towers, *battle.enemies, *battle.shots()):
-        for box in (entity_box(camera, entity), *extra_boxes(camera, entity)):
+        for box in drawn_boxes(camera, entity):
             Debug.draw_rect(surface, box, SPRITE_COLOR)
 
 
@@ -187,7 +197,7 @@ def _mark_shared_edges(surface, camera, battle) -> None:
         area = click_area(entity)
         assert area is not None
         click = world_to_screen_rect(camera, area)
-        boxes = (entity_box(camera, entity), *extra_boxes(camera, entity))
+        boxes = drawn_boxes(camera, entity)
         if any(_same_rect(click, box) for box in boxes):
             _draw_dashed_rect(surface, click, CLICK_COLOR)
 
@@ -228,6 +238,8 @@ def _draw_positions(surface, camera, battle) -> None:
 
 
 def _draw_range(surface, camera, tower: BaseTower) -> None:
+    if tower.is_destroyed():
+        return  # a wreck shoots at nothing
     center = camera.world_to_screen(tower.position)
     name = "splash" if isinstance(tower, PlaneTower) else "range"
     Debug.draw_circle(
@@ -248,9 +260,8 @@ def _draw_range(surface, camera, tower: BaseTower) -> None:
 
 
 def _draw_hovered(surface, camera, entity) -> None:
-    Debug.draw_rect(
-        surface, entity_box(camera, entity), HOVER_COLOR, label_for(entity), width=2
-    )
+    box = drawn_boxes(camera, entity)[0]
+    Debug.draw_rect(surface, box, HOVER_COLOR, label_for(entity), width=2)
 
 
 def count_lines(battle: BattleSimulation) -> list[str]:

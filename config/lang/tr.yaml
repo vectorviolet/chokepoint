@@ -71,6 +71,7 @@ settings:
   key_tower_3: "KULE 3"
   key_tower_4: "KULE 4"
   key_upgrade_planes: "UÇAKLARI GELİŞTİR"
+  key_repair_all: "HEPSİNİ ONAR"
   key_pause_menu: "DURAKLATMA MENÜSÜ"
   key_fullscreen: "TAM EKRAN"
   keys_waiting: "BİR TUŞA BAS"

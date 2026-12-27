@@ -15,8 +15,8 @@ The answers are exactly the ones the old full scans gave, ties included:
   at that length or closer are left out first: the answer is the nearest
   enemy with ``min_radius < length <= radius``. A minimum range of 0 leaves
   nothing out, so the answer is exactly the one above.
-- ``TowerGrid.nearest`` returns the targetable tower (``max_hp`` not None)
-  with the smallest ``(tower.position - position).length_squared()``, the
+- ``TowerGrid.nearest`` returns the targetable tower (``max_hp`` not None
+  and not a wreck, asked at each query) with the smallest ``(tower.position - position).length_squared()``, the
   first one in list order on a tie, at any distance.
 
 The cell search uses plain float arithmetic with a safety margin only to
@@ -109,7 +109,9 @@ class EnemyGrid:
 
 class TowerGrid:
     """The targetable towers of one tick, bucketed by position, for tanks.
-    Towers without HP (planes: ``max_hp`` is None) are left out."""
+    Towers without HP (planes: ``max_hp`` is None) are left out. A wreck is
+    skipped by each query, so one wrecked in the middle of a tick stops being a
+    target at once."""
 
     def __init__(self, towers: list) -> None:
         self.towers = towers
@@ -154,6 +156,8 @@ class TowerGrid:
                 if bucket is None:
                     continue
                 for i, tower in bucket:
+                    if tower.is_destroyed():
+                        continue
                     dist_sq = (tower.position - position).length_squared()
                     if (
                         best is None

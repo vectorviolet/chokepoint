@@ -44,12 +44,6 @@ packs:
     url: https://kenney.nl/assets/mobile-controls
     license: CC0-1.0
     used_for: "HUD icons (play, pause, music, menu)"
-  kenney-particle-pack:
-    name: "Particle Pack"
-    author: "Kenney"
-    url: https://kenney.nl/assets/particle-pack
-    license: CC0-1.0
-    used_for: "destroyed towers' scorched rubble"
   kenney-sci-fi-sounds:
     name: "Sci-Fi Sounds"
     author: "Kenney"
@@ -202,6 +196,10 @@ files:
       - "kenney-tower-defense-top-down: PNG/Default size/towerDefense_tile271.png"
       - "kenney-ui-pack: PNG/Extra/Double/icon_arrow_up_dark.png"
     modified: "plane rotated nose-up, scaled to 92 px wide and given a dark outline; the arrow tinted yellow, scaled to 58 px wide and given a dark outline; composed on a 128x128 canvas with the plane 8 px left of and 8 px below the center and the arrow in the top right corner above the plane"
+  "images/hud/icons/icon_repair.png":
+    source: kenney-tower-defense-top-down
+    original: "PNG/Retina/towerDefense_tile016.png"
+    modified: "the wrench alone, without the tile's square, made opaque (alpha times 5) and cropped to 52x52 px"
   "images/hud/icons/icon_jump.png":
     source: kenney-mobile-controls
     original: "Sprites/Icons/Large (2×)/icon_jump.png"
@@ -275,14 +273,6 @@ files:
   "images/effects/smoke/blackSmoke12.png":
     source: kenney-smoke-particles
     original: "PNG/Black smoke/blackSmoke12.png"
-  "images/effects/decals/scorch_01.png":
-    source: kenney-particle-pack
-    original: "PNG (Transparent)/scorch_01.png"
-    modified: "scaled from 512 to 128 px, tinted near-black (multiplied by 34, 28, 22)"
-  "images/effects/decals/dirt_03.png":
-    source: kenney-particle-pack
-    original: "PNG (Transparent)/dirt_03.png"
-    modified: "scaled from 512 to 128 px, tinted gray-brown (multiplied by 104, 92, 78)"
   "images/effects/explosion/explosion00.png":
     source: kenney-smoke-particles
     original: "PNG/Explosion/explosion00.png"

@@ -19,7 +19,7 @@ Before wave scaling. **Speed** is the walking speed along the path. **Lives lost
 
 ## Tanks
 
-Tanks fire at the nearest ground tower in range, chipping its HP until it is destroyed. Planes can't be hit.
+Tanks fire at the nearest working ground tower in range, chipping its HP until it is a wreck. Planes can't be hit.
 
 | # | Enemy | Range (px) | Fire interval | Shell damage | DPS |
 |---|---|---|---|---|---|

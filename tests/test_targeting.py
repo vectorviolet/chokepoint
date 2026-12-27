@@ -50,7 +50,7 @@ def reference_enemy(enemies, position, radius, min_radius=0):
 
 def reference_tower(towers, position):
     """Tank._nearest_tower's old result: (tower, squared distance)."""
-    candidates = [t for t in towers if t.max_hp is not None]
+    candidates = [t for t in towers if t.max_hp is not None and not t.is_destroyed()]
     if not candidates:
         return (None, 0)
     best = None
@@ -68,9 +68,13 @@ def reference_tower(towers, position):
 class Thing:
     """An enemy or tower: only what targeting reads."""
 
-    def __init__(self, position, max_hp=100):
+    def __init__(self, position, max_hp=100, wreck=False):
         self.position = Vector2(position)
         self.max_hp = max_hp
+        self.wreck = wreck
+
+    def is_destroyed(self):
+        return self.wreck
 
 
 def random_point(rng):
@@ -278,7 +282,13 @@ def test_no_blind_spot_still_targets_an_enemy_on_the_tower():
 def random_towers(rng, center):
     towers = []
     for p in random_layout(rng, center, rng.choice(RANGES), rng.randint(0, 120)):
-        towers.append(Thing(p, max_hp=None if rng.random() < 0.1 else 100))
+        towers.append(
+            Thing(
+                p,
+                max_hp=None if rng.random() < 0.1 else 100,
+                wreck=rng.random() < 0.3,
+            )
+        )
     return towers
 
 
@@ -305,6 +315,19 @@ def test_the_tower_grid_follows_its_list():
     towers.remove(near)
 
     assert grid.nearest(Vector2(0, 0))[0] is far
+
+
+def test_a_tower_wrecked_or_repaired_after_the_grid_is_built():
+    near, far = Thing((100, 100)), Thing((2000, 1500))
+    grid = TowerGrid([near, far])
+    assert grid.nearest(Vector2(0, 0))[0] is near
+
+    near.wreck = True
+    assert grid.nearest(Vector2(0, 0))[0] is far
+    far.wreck = True
+    assert grid.nearest(Vector2(0, 0))[0] is None
+    near.wreck = False
+    assert grid.nearest(Vector2(0, 0))[0] is near
 
 
 def test_planes_alone_are_no_target():

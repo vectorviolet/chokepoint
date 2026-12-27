@@ -197,14 +197,14 @@ def test_upgrade_picks_the_first_bought_standing_tower(sim):
         assert s.apply(bots.Place(bots.MISSILE)) == bots.DONE
     first, second, third = s.bought
     assert game.towers[0] is third  # the controller lists them newest first
-    # The first one bought was destroyed this tick (not removed yet).
-    first.hp = 0
+    first.decrease_hp(first.hp, game)  # the first one bought is a wreck
     assert s.apply(bots.Upgrade(bots.MISSILE)) == bots.DONE
     assert (first.level, first.hp, second.level, third.level) == (1, 0, 2, 1)
     assert s.apply(bots.Upgrade(bots.MISSILE)) == bots.DONE
     assert third.level == 2  # the lowest level goes first
     # All destroyed: nothing left to upgrade.
-    first.hp, second.hp, third.hp = 0, 0, 0
+    second.decrease_hp(second.hp, game)
+    third.decrease_hp(third.hp, game)
     assert s.apply(bots.Upgrade(bots.MISSILE)) == bots.SKIP
     assert s.totals()["lost"] == 3
 

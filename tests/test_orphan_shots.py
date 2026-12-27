@@ -284,16 +284,17 @@ def test_a_sold_towers_missile_hits_and_is_credited_to_it(game, tower_config):
     assert tower.bullets == []
 
 
-def test_a_destroyed_towers_missile_hits_and_is_credited_to_it(game, tower_config):
+def test_a_wrecks_missile_hits_and_is_credited_to_it(game, tower_config):
     tower = place_tower(game, MISSILE, tower_config)
     missile, enemy = missile_fired(game, tower, tower_config, hp=tower.damage + 1)
 
     tower.hp = 0  # destroyed by a tank
     game._tick()
-    assert tower not in game.towers
-    assert orphans(game) == [missile]
+    assert tower in game.towers  # a wreck keeps its own shots
+    assert orphans(game) == [] and tower.bullets == [missile]
 
-    tick_until_landed(game)
+    for _ in range(ENOUGH_TICKS):
+        game._tick()
     assert enemy.hp == 1  # it took the hit
     assert tower.kills == 0
 

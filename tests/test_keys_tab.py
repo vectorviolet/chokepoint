@@ -113,7 +113,7 @@ def test_keys_is_the_fifth_tab_after_controls():
     ]
 
 
-def test_the_tab_lists_two_columns_of_seven_rows_in_keyboard_order(game):
+def test_the_tab_lists_its_two_columns_in_keyboard_order(game):
     tab = next(t for t in SETTINGS_TABS if t.key == "keys")
     assert list(tab.row_names) == list(ROW_NAMES)
     assert [row.name for row in tab.rows] == UNLOCKED  # a locked row is no stop
@@ -123,7 +123,7 @@ def test_the_tab_lists_two_columns_of_seven_rows_in_keyboard_order(game):
     right = [p[f"{a.name}_row"].rect for a in RIGHT_COLUMN]
     assert len({r.left for r in left}) == 1 and len({r.left for r in right}) == 1
     assert right[0].left == left[0].right
-    assert [r.top for r in left] == [r.top for r in right]
+    assert [r.top for r in left[: len(right)]] == [r.top for r in right]
     assert all(
         a.bottom == b.top or abs(a.bottom - b.top) <= 1 for a, b in zip(left, left[1:])
     )
@@ -184,7 +184,7 @@ def test_the_lines_run_between_the_rows_of_a_column_not_across_the_columns(game)
     open_keys(game)
     backdrop = settings(game)["settings_backdrop"]
     rows = backdrop.rows
-    assert len(rows) == 14
+    assert len(rows) == 15
     surface = pygame.Surface(game.window.get_size(), pygame.SRCALPHA)
     backdrop.draw(surface)
 
@@ -195,7 +195,7 @@ def test_the_lines_run_between_the_rows_of_a_column_not_across_the_columns(game)
 
     # A line above every row but the first of each column: the first of the
     # right column sits beside the first, not under the last, of the left one.
-    assert [is_line(row) for row in rows] == [i not in (0, 7) for i in range(14)]
+    assert [is_line(row) for row in rows] == [i not in (0, 8) for i in range(15)]
 
 
 # ── waiting for a key ────────────────────────────────────────────────────────
@@ -811,13 +811,15 @@ def test_the_rows_fit_the_panel_with_nothing_overlapping(game, language, size):
             assert backdrop.contains(row), (name, where)
             label = p[f"{name}_label_text"].rect
             assert row.contains(label), (name, where)
-        # Two columns of seven, side by side, all visible without scrolling.
+        # Two columns (eight rows and seven), all visible without scrolling.
         for column in (LEFT_COLUMN, RIGHT_COLUMN):
             column_rows = [rows[action.name] for action in column]
             assert len({r.left for r in column_rows}) == 1, where
             tops = [r.top for r in column_rows]
             pitches = [b - a for a, b in zip(tops, tops[1:])]
-            assert len(column_rows) == 7 and max(pitches) - min(pitches) <= 1, where
+            assert (
+                len(column_rows) == len(column) and max(pitches) - min(pitches) <= 1
+            ), where
         assert rows["move_up"].top == rows["tower_1"].top, where
         assert rows["tower_1"].left > rows["move_up"].right - 3, where
         assert max(r.bottom for r in rows.values()) <= group.bottom + 1, where

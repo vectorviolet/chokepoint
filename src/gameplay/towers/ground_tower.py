@@ -63,6 +63,14 @@ class GroundTower(BaseTower):
         self.barrel_angle: float = float(self.sprite_orientation)
         self.aim_angle: float | None = None
 
+    def repair(self) -> None:
+        """Back as a newly built tower fights: nothing to turn toward, the
+        barrel in its default direction and ready to fire."""
+        super().repair()  # reloads the sprite, unrotated
+        self.barrel_angle = float(self.sprite_orientation)
+        self.aim_angle = None
+        self.last_reload_time = 0
+
     # Takes the battle's state, unlike GameObject.update() (mypy: override).
     def update(  # type: ignore[override]
         self, game_state: GameState, enemies: list, enemy_grid: EnemyGrid | None = None
@@ -73,11 +81,15 @@ class GroundTower(BaseTower):
             max(0.0, game_state.time_ms - self.now), TICK_MS * game_state.speed
         )
         self.now = game_state.time_ms
+        if self.is_destroyed():
+            return  # a wreck doesn't aim or fire (its shots in flight fly on)
         self._aim_and_fire(enemies, game_state.is_started, enemy_grid, elapsed_ms)
 
     # Draws through the camera, unlike GameObject.draw() (mypy: override).
     def draw(self, game_state: GameState, camera, surface: pygame.Surface) -> None:  # type: ignore[override]
         camera.draw(surface, self.platform)
+        if self.is_destroyed():
+            return  # a wreck: the base alone, with no turret and no range ring
 
         if game_state.selected_tower is self:
             self.draw_range(surface, camera)
@@ -119,7 +131,10 @@ class GroundTower(BaseTower):
             self._shoot(target)
 
     def flash_parts(self) -> list[tuple[pygame.Surface, Vector2]]:
-        """A hit flashes the platform and the turret on it."""
+        """A hit flashes the platform and the turret on it (a wreck has only
+        the platform)."""
+        if self.is_destroyed():
+            return self.platform.flash_parts()
         return self.platform.flash_parts() + super().flash_parts()
 
     # ── private ───────────────────────────────────────────────────────────────

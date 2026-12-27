@@ -1,5 +1,4 @@
-"""The battle's layers (#55, #60, #84, #85): a destroyed tower's rubble
-under everything, then ground towers, then enemies (a hit one's flash right
+"""The battle's layers (#55, #60, #84, #85): ground towers, then enemies (a hit one's flash right
 over it), then bomb and death explosions and hit sparks, then
 planes (they fly), then HP bars on top; a plane's falling bombs under the
 plane, and a departed plane's bombs still in the planes' layer. Checked in
@@ -78,7 +77,7 @@ def stage(battle, tower_config, assets):
 
 def record_layers(battle, camera, monkeypatch):
     """Draw the battle once; return what was drawn, in order: entities
-    drawn through the camera, "decals", "explosions", "blasts",
+    drawn through the camera, "explosions", "blasts",
     ("flash", target) per hit flash, "sparks", and ("hp", position) per
     bar."""
     drawn = []
@@ -113,17 +112,12 @@ def record_layers(battle, camera, monkeypatch):
         return sparks_draw(self, surface, cam)
 
     deaths = type(battle.death_feedback)
-    decals_draw, blasts_draw = deaths.draw_decals, deaths.draw_blasts
-
-    def spy_decals_draw(self, surface, cam):
-        drawn.append("decals")
-        return decals_draw(self, surface, cam)
+    blasts_draw = deaths.draw_blasts
 
     def spy_blasts_draw(self, surface, cam):
         drawn.append("blasts")
         return blasts_draw(self, surface, cam)
 
-    monkeypatch.setattr(deaths, "draw_decals", spy_decals_draw)
     monkeypatch.setattr(deaths, "draw_blasts", spy_blasts_draw)
     monkeypatch.setattr(hits, "draw_flash", spy_flash_draw)
     monkeypatch.setattr(hits, "draw_sparks", spy_sparks_draw)
@@ -270,18 +264,6 @@ def test_a_planes_bombs_fall_under_it(battle, tower_config, assets, monkeypatch)
 
     assert index_of(drawn, bomb) < index_of(drawn, plane)
     assert sum(x is bomb for x in drawn) == 1  # drawn once, not again on top
-
-
-def test_rubble_goes_under_towers_and_enemies(
-    battle, tower_config, assets, monkeypatch
-):
-    tower, plane, bomb, enemy = stage(battle, tower_config, assets)
-
-    drawn = record_layers(battle, battle.camera, monkeypatch)
-
-    decals = drawn.index("decals")
-    assert decals < index_of(drawn, tower)
-    assert decals < index_of(drawn, enemy)
 
 
 def test_death_blasts_go_with_the_bomb_explosions(

@@ -4,13 +4,17 @@ strategy bots and writes per-wave numbers.
     uv run python scripts/balance_sim.py                       # every strategy
     uv run python scripts/balance_sim.py --strategy gun_spam --waves 10
     uv run python scripts/balance_sim.py --watch --strategy gun_cannon
+    uv run python scripts/balance_sim.py --repair-all --out build/balance_repair
 
 Each strategy plays a fresh run in a real Game() -- the game's own
 towers, enemies, waves, money and lives -- with nothing drawn, ticking as
 fast as the CPU allows at the game's top speed (x4, --game-speed) until
 --waves are cleared or the run is lost. The victory popup after wave 25 is
 answered with Continue, as a player would. The bots (scripts/balance_bots.py)
-buy through the game's own placement rules and money.
+buy through the game's own placement rules and money. A tower that falls
+stays as a wreck on its tile; the bots leave it there, unless --repair-all
+makes the run press Repair all after every tick that leaves a wreck the
+money covers.
 
 Output, in --out (default docs/balance): one CSV per strategy (a row per
 wave), four PNG charts (scripts/balance_charts.py) and report.md (the charts,
@@ -69,6 +73,7 @@ from balance_bots import (  # noqa: E402
 )
 from balance_charts import Chart, write_charts  # noqa: E402
 from pygame.math import Vector2  # noqa: E402
+from gameplay.towers.wrecks import repair_all, wrecks  # noqa: E402
 from util.constants import HALF_TILE, TILE_SIZE  # noqa: E402
 
 DEFAULT_WAVES = 40
@@ -125,6 +130,16 @@ class Sim:
         self.bought: list = []  # every tower ever bought, alive or not
         self._bought_at: dict[int, int] = {}  # id(tower) -> purchase order
         self.spent_by_type = dict.fromkeys(TYPES, 0)
+
+    def repair_all(self) -> None:
+        """Presses Repair all: the game's own rule, and what it cost counted
+        under each repaired tower's type."""
+        fallen = wrecks(self.game.towers)
+        if not fallen or not repair_all(self.game.towers, self.gs):
+            return
+        for tower in fallen:
+            if not tower.is_destroyed():
+                self.spent_by_type[tower.tower_type] += tower.repair_price
 
     def apply(self, step) -> str:
         if isinstance(step, Place):
@@ -184,8 +199,7 @@ class Sim:
             for t in self.game.towers
             if t.tower_type == step.tower_type
             and not t.is_max_level()
-            # Destroyed this tick but not removed yet: the next tick does.
-            and not t.should_remove()
+            and not t.is_destroyed()  # a wreck can't be upgraded
         ]
         if not candidates:
             return SKIP
@@ -246,8 +260,7 @@ class Sim:
         for tower in self.bought:
             out["damage"][tower.tower_type] += tower.damage_dealt
             out["earned"][tower.tower_type] += tower.money_earned
-            if not tower.is_flying and tower.should_remove():
-                out["lost"] += 1
+            out["lost"] += tower.times_wrecked
         return out
 
 
@@ -287,8 +300,10 @@ class StrategyRun:
         *,
         game_class=None,
         keep_camera: bool = False,
+        repair: bool = False,
     ) -> None:
         self.waves = waves
+        self.repair = repair
         self.game = game = (game_class or _sim_game_class())()
         # The run never stops between waves. (A player's setting; with saves
         # redirected, nothing here reaches their settings file.)
@@ -336,6 +351,8 @@ class StrategyRun:
             result.died_at = gs.level
             self._record(gs.level, cleared=False)
             return
+        if self.repair:
+            self.sim.repair_all()
         if gs.time_ms >= self._next_decision:
             self.bot.act(self.sim)
             self._next_decision = gs.time_ms + DECISION_MS
@@ -363,9 +380,8 @@ class StrategyRun:
             "spent": spent,
             "killed": game.killed,
             "escaped": game.escaped,
-            # Towers destroyed this tick are still listed until the next.
             "towers": sum(
-                1 for t in game.towers if not t.is_flying and not t.should_remove()
+                1 for t in game.towers if not t.is_flying and not t.is_destroyed()
             ),
             "towers_lost": now["lost"] - previous["lost"],
             "wave_s": round((gs.time_ms - wave_start["time"]) / 1000, 1),
@@ -400,13 +416,14 @@ def run_strategy(
     seed: int = DEFAULT_SEED,
     game_speed: int = DEFAULT_GAME_SPEED,
     tiles: dict | None = None,
+    repair: bool = False,
 ) -> RunResult:
     """Plays one run of strategy `name` headless, as fast as the CPU
     allows. The caller has redirected saves and set the cwd to the repo
     root. `tiles`: rank_tiles() for `seed`, shared between runs (computed
     here if None)."""
     started = time.perf_counter()
-    run = StrategyRun(name, waves, seed, game_speed, tiles)
+    run = StrategyRun(name, waves, seed, game_speed, tiles, repair=repair)
     while not run.finished:
         run.step()
     run.result.seconds = time.perf_counter() - started
@@ -605,6 +622,7 @@ def run(
     game_speed: int = DEFAULT_GAME_SPEED,
     out: Path | None = None,
     report=print,
+    repair: bool = False,
 ) -> list[RunResult]:
     """Runs `strategies` in order, headless, writing their output into
     `out` (if given). Saves are redirected; fails if the real saves/
@@ -616,7 +634,7 @@ def run(
     with _saves_guarded():
         tiles = None  # the same for every strategy: same map and seed
         for name in strategies:
-            result = run_strategy(name, waves, seed, game_speed, tiles)
+            result = run_strategy(name, waves, seed, game_speed, tiles, repair)
             tiles = result.tiles
             results.append(result)
             report(
@@ -664,6 +682,7 @@ def watch(
     seed: int = DEFAULT_SEED,
     game_speed: int = DEFAULT_GAME_SPEED,
     frames: int | None = None,
+    repair: bool = False,
 ) -> StrategyRun:
     """Plays strategy `name` in a game window (scripts/balance_watch.py)
     until Esc or the window is closed, or `frames` frames are drawn (for
@@ -679,6 +698,7 @@ def watch(
             game_speed,
             game_class=watched_game_class(_sim_game_class()),
             keep_camera=True,
+            repair=repair,
         )
         Watcher(run, lambda: watch_summary(run)).loop(frames)
     return run
@@ -719,6 +739,11 @@ def parse_args(argv=None) -> argparse.Namespace:
         help="folder for the CSVs and report.md (default: docs/balance)",
     )
     parser.add_argument(
+        "--repair-all",
+        action="store_true",
+        help="press Repair all whenever it can repair something",
+    )
+    parser.add_argument(
         "--watch",
         action="store_true",
         help="play one --strategy in a game window, in real time, writing "
@@ -742,6 +767,7 @@ def main(argv=None, *, frames: int | None = None) -> None:
             seed=args.seed,
             game_speed=args.game_speed,
             frames=frames,
+            repair=args.repair_all,
         )
         state = _reached(watched.result, args.waves) if watched.finished else "stopped"
         print(f"{args.strategy}: {state} (watched; nothing written)")
@@ -754,6 +780,7 @@ def main(argv=None, *, frames: int | None = None) -> None:
         seed=args.seed,
         game_speed=args.game_speed,
         out=args.out,
+        repair=args.repair_all,
     )
     print(f"total {time.perf_counter() - started:.1f} s; wrote {args.out}")
 

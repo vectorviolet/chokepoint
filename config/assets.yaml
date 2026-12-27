@@ -27,6 +27,7 @@ images:
   icon_hourglass:    {folder: hud/icons, name: icon_hourglass}
   icon_keep_placing: {folder: hud/icons, name: icon_keep_placing}
   icon_upgrade_planes: {folder: hud/icons, name: icon_upgrade_planes}
+  icon_repair:       {folder: hud/icons, name: icon_repair}
 
   # ── Tower buy panel icons ─────────────────────────────────────────────
   buy_tower_1:       {folder: hud/tower_bar, name: buy_tower1}
@@ -87,11 +88,6 @@ images:
   black_smoke_10:    {folder: effects/smoke, name: blackSmoke10}
   black_smoke_11:    {folder: effects/smoke, name: blackSmoke11}
   black_smoke_12:    {folder: effects/smoke, name: blackSmoke12}
-
-  # ── Death effects: a destroyed tower's scorched rubble (#85) ──────────
-  scorch_decal:      {folder: effects/decals, name: scorch_01}
-  rubble_decal:      {folder: effects/decals, name: dirt_03}
-
 
   # ── Enemy sprites ─────────────────────────────────────────────────────
   enemy_1:           {folder: enemies, name: E1}

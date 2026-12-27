@@ -1,6 +1,5 @@
 """Death effects (#85): every enemy kill and tower destruction explodes (a
-tank's and a tower's bigger), a destroyed tower leaves rubble that fades
-out, sold towers and escaped enemies show none; sounds rate-capped, all
+tank's and a tower's bigger), sold towers and escaped enemies show none; sounds rate-capped, all
 capped, on real time, cosmetic only. Unit tests drive DeathFeedback
 directly; the rest go through a real Game() (saves in a temporary
 directory) or the menu demo."""
@@ -30,17 +29,12 @@ from ui.bomb_impact_feedback import (
     ExplosionFrames,
 )
 from ui.death_feedback import (
-    DECAL_FADE_MS,
-    DECAL_HOLD_MS,
-    DECAL_LIFE_MS,
     ENEMY_BLAST_SIZE,
-    MAX_DECALS,
     MAX_EFFECTS,
     MAX_TOWER_BLASTS,
     TANK_BLAST_SIZE,
     TOWER_BLAST_SIZE,
     DeathFeedback,
-    rubble_turn,
 )
 
 SMALL, BIG = "sfx/small.ogg", "sfx/big.ogg"
@@ -86,7 +80,7 @@ def sfx():
 
 @pytest.fixture
 def feedback(assets, sfx):
-    return DeathFeedback(assets, sfx, SMALL, BIG, frames=ExplosionFrames(assets))
+    return DeathFeedback(sfx, SMALL, BIG, frames=ExplosionFrames(assets))
 
 
 # ── the effects ───────────────────────────────────────────────────────────────
@@ -100,17 +94,15 @@ def test_an_enemy_explodes_small_and_a_tank_big(feedback):
         ((100, 100), ENEMY_BLAST_SIZE),
         ((300, 100), TANK_BLAST_SIZE),
     ]
-    assert feedback.decals == []  # enemies leave no rubble
     assert ENEMY_BLAST_SIZE < TANK_BLAST_SIZE
 
 
-def test_a_destroyed_tower_explodes_and_leaves_rubble(feedback):
+def test_a_destroyed_tower_explodes(feedback):
     feedback.tower_destroyed((640, 320))
 
     assert [(tuple(b.position), b.size) for b in all_blasts(feedback)] == [
         ((640, 320), TOWER_BLAST_SIZE)
     ]
-    assert [tuple(d.position) for d in feedback.decals] == [(640, 320)]
 
 
 def test_blasts_play_out_in_life_ms_of_real_time(feedback):
@@ -122,23 +114,6 @@ def test_blasts_play_out_in_life_ms_of_real_time(feedback):
     assert all_blasts(feedback) == []
 
 
-def test_the_rubble_holds_then_fades_out(feedback):
-    feedback.tower_destroyed((0, 0))
-    (decal,) = feedback.decals
-
-    assert feedback.decal_alpha(decal) == 255
-    feedback.update(DECAL_HOLD_MS)
-    assert feedback.decal_alpha(decal) == 255
-    feedback.update(DECAL_FADE_MS / 2)
-    assert feedback.decal_alpha(decal) == 128
-    feedback.update(DECAL_FADE_MS / 2 - 1)
-    assert 0 <= feedback.decal_alpha(decal) <= 1
-    assert feedback.decals  # still there, nearly gone
-    feedback.update(1)
-    assert feedback.decals == []
-    assert DECAL_LIFE_MS == DECAL_HOLD_MS + DECAL_FADE_MS
-
-
 def test_at_most_max_effects_blasts_the_oldest_makes_room(feedback):
     for i in range(MAX_EFFECTS + 3):
         feedback.enemy_died((i, 0), is_tank=False)
@@ -147,25 +122,12 @@ def test_at_most_max_effects_blasts_the_oldest_makes_room(feedback):
     assert all_blasts(feedback)[0].position.x == 3  # the three oldest went
 
 
-def test_at_most_max_decals_the_oldest_makes_room(feedback):
-    for i in range(MAX_DECALS + 2):
-        feedback.tower_destroyed((i * 64, 0))
-
-    assert len(feedback.decals) == MAX_DECALS
-    assert feedback.decals[0].position.x == 2 * 64
-
-
-def test_neighbor_tiles_turn_their_rubble_differently():
-    assert rubble_turn((32, 32)) != rubble_turn((96, 32))
-    assert rubble_turn((32, 32)) == rubble_turn((40, 50))  # same tile
-
-
 def test_clear_drops_everything(feedback):
     feedback.enemy_died((0, 0), is_tank=False)
     feedback.tower_destroyed((0, 0))
     feedback.clear()
 
-    assert all_blasts(feedback) == [] and feedback.decals == []
+    assert all_blasts(feedback) == []
 
 
 # ── sounds ────────────────────────────────────────────────────────────────────
@@ -278,11 +240,11 @@ def test_a_sound_the_pool_dropped_does_not_count(feedback, sfx):
 
 
 def test_without_play_sfx_deaths_are_silent(assets):
-    feedback = DeathFeedback(assets, play_sfx=None, frames=ExplosionFrames(assets))
+    feedback = DeathFeedback(play_sfx=None, frames=ExplosionFrames(assets))
     feedback.enemy_died((0, 0), is_tank=True)
     feedback.tower_destroyed((0, 0))
 
-    assert len(all_blasts(feedback)) == 2 and len(feedback.decals) == 1
+    assert len(all_blasts(feedback)) == 2
 
 
 # ── drawing ───────────────────────────────────────────────────────────────────
@@ -303,37 +265,6 @@ def test_a_blast_draws_on_its_spot(feedback):
 
     box = lit_pixels(surface).get_bounding_rects()
     assert box and box[0].unionall(box[1:]).collidepoint(100, 100)
-
-
-def test_the_rubble_draws_fainter_as_it_fades(feedback):
-    feedback.tower_destroyed((100, 100))
-    surface = pygame.Surface((200, 200))
-
-    def strength():
-        surface.fill((255, 255, 255))
-        feedback.draw_decals(surface, Camera())
-        return sum(255 - surface.get_at((x, y)).r for x in range(200) for y in (100,))
-
-    full = strength()
-    feedback.update(DECAL_HOLD_MS + DECAL_FADE_MS / 2)
-    half = strength()
-    assert 0 < half < full
-    feedback.update(DECAL_FADE_MS / 2)
-    assert strength() == 0
-
-
-def test_the_rubble_follows_the_zoom(feedback):
-    feedback.tower_destroyed((50, 50))
-
-    def width(scale):
-        surface = pygame.Surface((400, 400))
-        surface.fill((255, 255, 255))
-        feedback.draw_decals(surface, Camera(scale))
-        dark = pygame.mask.from_threshold(surface, (255, 255, 255), (1, 1, 1, 255))
-        dark.invert()
-        return dark.get_bounding_rects()[0].width
-
-    assert width(2.0) > 1.5 * width(1.0)
 
 
 # ── through the battle ────────────────────────────────────────────────────────
@@ -434,7 +365,7 @@ def test_a_dead_tank_explodes_big_with_the_big_sound(game, monkeypatch):
     assert played == [str(game.assets.sound_path("heavy_destroyed"))]
 
 
-def test_a_tower_destroyed_by_a_tank_explodes_and_leaves_rubble(game):
+def test_a_tower_destroyed_by_a_tank_explodes_and_stays(game):
     tower = ground_tower(game)
     tower.hp = 1
     tank = Tank(1, TANK, 1, [tower.position + Vector2(200, 0)], game.assets)
@@ -443,15 +374,10 @@ def test_a_tower_destroyed_by_a_tank_explodes_and_leaves_rubble(game):
 
     shell.update(game)
 
-    # Shown on the hit that takes its HP to 0, before its removal.
-    assert tower in game.towers
     assert blasts(game) == [(tuple(tower.position), TOWER_BLAST_SIZE)]
-    assert [tuple(d.position) for d in game.death_feedback.decals] == [
-        tuple(tower.position)
-    ]
     game._tick()
-    assert tower not in game.towers
-    assert len(blasts(game)) == 1  # not again when it's removed
+    assert tower in game.towers  # a wreck
+    assert len(blasts(game)) == 1
 
 
 def test_a_tower_explodes_once_however_many_shells_hit_it(game):
@@ -462,51 +388,6 @@ def test_a_tower_explodes_once_however_many_shells_hit_it(game):
     for _ in range(3):  # the killing shell, then two more on the wreck
         tower.decrease_hp(tank.bullet_damage, game, tower.position)
 
-    assert len(game.death_feedback.tower_blasts) == 1
-    assert len(game.death_feedback.decals) == 1
-
-
-def test_a_tower_loaded_at_zero_hp_explodes_once_when_removed(game):
-    game._start_new_game()  # a real wave manager, to save with
-    tower = ground_tower(game)
-    tower.hp = 0  # saved after its killing shell, before its removal
-    game._save_game()
-    game._load_game()
-    loaded = game.towers[0]
-    assert loaded.hp == 0
-
-    game._tick()
-    game._tick()
-
-    assert loaded not in game.towers
-    assert len(game.death_feedback.tower_blasts) == 1
-    assert len(game.death_feedback.decals) == 1
-
-
-def test_a_tower_destroyed_this_frame_cannot_be_sold_but_still_explodes(game):
-    """Its HP runs out and the player clicks Sell in the same frame, before
-    the tick that would remove it: no sale and no refund, and the blast and
-    rubble show as the battle removes it."""
-    tower = ground_tower(game)
-    tower.hp = 1
-    tank = Tank(1, TANK, 1, [tower.position + Vector2(200, 0)], game.assets)
-    TankBullet(tank, tower, tower.position).update(game)
-    game.game_state.selected_tower = tower
-    money = game.game_state.money
-    controller = game.tower_controller
-    assert not controller._handle_tower_actions(
-        TowerActionButtons.sell_rect(tower, game.camera).center
-    )
-
-    assert tower in game.towers
-    assert game.game_state.money == money
-    assert blasts(game) == [(tuple(tower.position), TOWER_BLAST_SIZE)]
-    assert len(game.death_feedback.decals) == 1
-
-    game._tick()
-
-    assert tower not in game.towers
-    assert game.game_state.money == money
     assert len(game.death_feedback.tower_blasts) == 1
 
 
@@ -530,7 +411,7 @@ def test_a_plane_leaving_the_map_does_not_explode(game):
     game._tick()
 
     assert plane not in game.towers
-    assert blasts(game) == [] and game.death_feedback.decals == []
+    assert blasts(game) == []
 
 
 def test_a_sold_tower_keeps_its_coins_and_does_not_explode(game):
@@ -543,7 +424,7 @@ def test_a_sold_tower_keeps_its_coins_and_does_not_explode(game):
     game._tick()
 
     assert tower not in game.towers
-    assert blasts(game) == [] and game.death_feedback.decals == []
+    assert blasts(game) == []
     assert game.place_sell_feedback.coins  # the coin burst
 
 
@@ -584,8 +465,6 @@ def test_death_effects_play_out_on_real_time_while_paused(game):
 
     game._update_game(LIFE_MS)
     assert all_blasts(game.death_feedback) == []
-    game._update_game(DECAL_LIFE_MS - LIFE_MS)
-    assert game.death_feedback.decals == []
 
 
 @pytest.mark.parametrize("reset", ["_start_new_game", "load"])
@@ -598,7 +477,7 @@ def test_new_game_and_load_drop_the_effects(game, reset):
     else:
         game._start_new_game()
 
-    assert all_blasts(game.death_feedback) == [] and game.death_feedback.decals == []
+    assert all_blasts(game.death_feedback) == []
 
 
 # ── the menu demo, and no gameplay change ────────────────────────────────────
@@ -674,17 +553,6 @@ def test_the_battle_plays_out_the_same_without_it(
     assert all_blasts(with_it.death_feedback)  # it was killing
     assert destroyed  # and towers fell
     assert battle_outcome(with_it) == battle_outcome(without)
-
-
-def test_fading_never_touches_the_cached_decal(feedback):
-    feedback.tower_destroyed((100, 100))
-    feedback.update(DECAL_HOLD_MS + DECAL_FADE_MS / 2)
-    surface = pygame.Surface((200, 200))
-
-    feedback.draw_decals(surface, Camera())  # zoom 1.0: the cached image
-
-    cached = feedback._decal_images[feedback.decals[0].turn]
-    assert cached.get_alpha() in (None, 255)
 
 
 def test_a_blast_at_zoom_one_draws_its_frame_unscaled(feedback, monkeypatch):

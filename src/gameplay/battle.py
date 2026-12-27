@@ -18,16 +18,14 @@ simulation. A subclass provides the state it operates on:
                       updates and clears it
     death_feedback    a ui.death_feedback.DeathFeedback, or None: a killed
                       enemy's or destroyed tower's explosion (with the
-                      bomb explosions) and a destroyed tower's rubble
-                      (under towers and enemies); the owner updates and
-                      clears it
+                      bomb explosions); the owner updates and clears it
 
 and may override the two hooks below for its own rules. It also satisfies
 domain.protocols.IGameContext, which projectiles and tanks are updated with.
 
 It keeps its own orphan shots (`orphan_shots`): shots still in flight
-whose shooter is gone -- a plane that left the map, a tower sold or
-destroyed, a tank killed or escaped. They are adopted where the shooter is
+whose shooter is gone -- a plane that left the map, a tower or wreck
+sold, a tank killed or escaped. They are adopted where the shooter is
 removed, keep flying and hit like any other, credited to their shooter; an
 owner that resets the battle (new game, load, a new demo run) calls
 `_clear_orphan_shots()`. A tower sold outside the tick is reported with
@@ -163,9 +161,8 @@ class BattleSimulation:
             self.bomb_impacts.bomb_landed(position, radius)
 
     def tower_destroyed(self, tower) -> None:
-        """A tower's HP just ran out (it's removed on the next tick): show
-        its explosion and rubble now (a destroyed tower can't be sold or
-        upgraded before then). Cosmetic only."""
+        """A tower's HP just ran out, making it a wreck: show its explosion.
+        Cosmetic only."""
         if self.death_feedback is not None:
             self.death_feedback.tower_destroyed(tower.position)
 
@@ -236,19 +233,14 @@ class BattleSimulation:
         self._on_tower_positions(positions)
 
     def _remove_gone_towers(self) -> None:
-        """Drops the towers that should go (destroyed, or a plane that left
-        the map) from `towers`, reporting each one."""
+        """Drops the towers that should go (a plane that left the map) from
+        `towers`, reporting each one. A wreck stays."""
         kept: list[BaseTower] = []
         for tower in self.towers:
             if tower.should_remove():
-                if tower.hp is not None and not tower.destruction_reported:
-                    # Out of HP without its blast shown (loaded at 0 HP).
-                    tower.destruction_reported = True
-                    self.tower_destroyed(tower)
                 self._tower_removed(tower, kept[-1] if kept else None)
                 if self.game_state.selected_tower is tower:
-                    # A plane that left the map or a destroyed tower: its
-                    # info panel closes.
+                    # A plane that left the map: its info panel closes.
                     self.game_state.selected_tower = None
             else:
                 kept.append(tower)
@@ -413,15 +405,13 @@ class BattleSimulation:
         return False
 
     def _draw_battle(self, surface: pygame.Surface, camera) -> None:
-        """Terrain and destroyed towers' rubble, then the merged range
+        """Terrain, then the merged range
         area of the ground towers if _show_placement_ranges(), then ground towers and
         their bullets, then enemies and theirs (a hit one's flash right over
         it), then bomb and death explosions and hit sparks, then planes over
         all of them (they fly), then every HP bar on top so neither fire nor
         a plane hides one."""
         self.tilemap.draw(surface, camera)
-        if self.death_feedback is not None:
-            self.death_feedback.draw_decals(surface, camera)
         self._draw_range_area(surface, camera)
         self._draw_ground_towers(surface, camera)
 
@@ -489,6 +479,8 @@ class BattleSimulation:
 
     def _draw_hp_bars(self, surface: pygame.Surface, camera) -> None:
         for tower in self.towers:
+            if tower.is_destroyed():
+                continue  # a wreck has no HP bar, selected or not
             hp_bar.draw(
                 surface,
                 camera,

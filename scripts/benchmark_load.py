@@ -18,7 +18,7 @@ How a scenario is held steady:
   effectively infinite.
 - Towers are a round-robin mix of all four types at their max level: ground
   towers (1-3) on the buildable tiles nearest the path, planes (4) flying
-  across at seeded random rows. Destroyed towers and planes that left the map
+  across at seeded random rows. Destroyed towers (wrecks) and planes that left the map
   are replaced between frames too.
 
 What one "frame" here is: one `_tick()` plus one `draw()`, i.e. the game at
@@ -216,9 +216,12 @@ class LoadScenario:
         present = set(map(id, game.towers))
         for tower_type, row, col in self._ground_slots:
             tower = self._ground.get((row, col))
-            if tower is None or id(tower) not in present:
+            fallen = tower is not None and tower.is_destroyed()
+            if tower is None or id(tower) not in present or fallen:
                 if tower is not None:
                     self.towers_lost += 1
+                if fallen:  # the battle keeps a wreck: the scenario clears it
+                    game.towers.remove(tower)
                 tower = self._tower(tower_type, row, col)
                 self._ground[(row, col)] = tower
                 game.towers.append(tower)

@@ -66,12 +66,13 @@ def test_decrease_hp_on_plane_is_a_no_op(tower_config, assets, ctx):
     assert plane.hp is None
 
 
-def test_should_remove_once_hp_drops_to_zero_or_below(tower_config, assets, ctx):
+def test_a_ground_tower_at_zero_hp_stays_on_the_field(tower_config, assets, ctx):
     tower = make_tower(tower_config, assets)
-    assert not tower.should_remove()
 
     tower.decrease_hp(tower.max_hp, ctx)
-    assert tower.should_remove()
+
+    assert tower.is_destroyed()
+    assert not tower.should_remove()
 
 
 def test_plane_never_should_remove_from_hp(tower_config, assets, ctx):
@@ -182,17 +183,17 @@ def test_sell_does_nothing_when_tower_is_not_selected(tower_config, assets):
     assert tower in towers
 
 
-def test_a_destroyed_tower_cannot_be_sold_for_a_refund(tower_config, assets):
+def test_a_destroyed_tower_sells_for_the_wreck_price(tower_config, assets):
     tower = make_tower(tower_config, assets)
     towers = [tower]
     gs = GameState(start_money=0, start_lives=10)
     gs.selected_tower = tower
-    tower.hp = 0  # a tank shell took the last HP; the battle hasn't removed it yet
+    tower.hp = 0
 
-    assert not tower.sell(gs, towers)
+    assert tower.sell(gs, towers)
 
-    assert gs.money == 0
-    assert tower in towers
+    assert gs.money == tower.spent * 30 // 100
+    assert tower not in towers
 
 
 def test_a_destroyed_tower_cannot_be_upgraded(tower_config, assets):
@@ -205,38 +206,6 @@ def test_a_destroyed_tower_cannot_be_upgraded(tower_config, assets):
     assert tower.level == 1
     assert tower.hp == 0
     assert gs.money == 1_000_000
-
-
-def test_a_destroyed_tower_has_no_action_buttons_to_hit_or_draw(tower_config, assets):
-    import pygame
-    from pygamine import Camera
-
-    camera = Camera(pygame.Rect(0, 0, 800, 600), 3008, 2176)
-    gs = GameState(start_money=1_000_000, start_lives=10)
-    tower = make_tower(tower_config, assets, tower_type=2, row=4, col=4)
-    standing = pygame.Surface((800, 600))
-    standing.fill((1, 2, 3))
-    buttons = TowerActionButtons(assets)
-    buttons.draw(standing, tower, gs, camera)
-    sell = buttons.sell_rect(tower, camera)
-    assert buttons.hits_button(tower, sell.center, camera)
-    assert any(
-        standing.get_at(p)[:3] != (1, 2, 3)
-        for p in [(x, sell.centery) for x in range(sell.left, sell.right)]
-    )
-
-    tower.hp = 0
-    destroyed = pygame.Surface((800, 600))
-    destroyed.fill((1, 2, 3))
-    buttons.draw(destroyed, tower, gs, camera)
-
-    assert not buttons.hits_button(tower, sell.center, camera)
-    assert not buttons.hits_button(
-        tower, buttons.upgrade_rect(tower, camera).center, camera
-    )
-    blank = pygame.Surface((800, 600))
-    blank.fill((1, 2, 3))
-    assert pygame.image.tobytes(destroyed, "RGB") == pygame.image.tobytes(blank, "RGB")
 
 
 # ── sell price ───────────────────────────────────────────────────────────────

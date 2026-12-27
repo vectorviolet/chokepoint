@@ -108,7 +108,7 @@ class TowerPlacementController:
         """What the mouse is over that changes the cursor, other than the widgets the
         panels' hover covers: BUY_BUTTON over a tower's buy button; on the map PLACE
         while a tower is being placed (a click places it) or SELECT over what a click
-        selects or acts on (the selected tower's upgrade and sell buttons, then what a
+        selects or acts on (the selected tower's action buttons, then what a
         click picks, in its order: a plane, else an enemy, which gets no hand, else a
         ground tower); else None. Nothing over the rest of the HUD or outside the map."""
         for i in range(4):
@@ -130,7 +130,7 @@ class TowerPlacementController:
         return SELECT if self.get_clicked_tower() else None
 
     def _on_selected_tower_buttons(self, mouse_pos: tuple) -> bool:
-        """Whether `mouse_pos` is on the sell or upgrade button the selected
+        """whether `mouse_pos` is on a button the selected
         tower shows (it must still be on the map)."""
         selected = self._game_state.selected_tower
         return (
@@ -265,17 +265,20 @@ class TowerPlacementController:
             self._game_state.selected_tower = None
 
     def _handle_tower_actions(self, mouse_pos: tuple) -> bool:
-        """Upgrade/sell the selected tower if its button was clicked. True
-        when the click landed on one of those buttons (an upgrade the money
-        doesn't cover still counts: the click is for that button)."""
+        """Upgrade, repair or sell the selected tower if its button was clicked.
+        True when the click landed on one of those buttons (an upgrade or repair
+        the money doesn't cover still counts: the click is for that button)."""
         tower = self._game_state.selected_tower
         if tower is None or tower not in self._towers:
             return False
         button = self._action_buttons.button_at(tower, mouse_pos, self._camera)
         if button is None:
-            return False  # sell and upgrade both need a click on their button
+            return False  # every action needs a click on its button
         if button is ActionButton.UPGRADE:
             tower.try_upgrade(self._game_state)
+            return True
+        if button is ActionButton.REPAIR:
+            tower.try_repair(self._game_state)
             return True
         index = self._towers.index(tower)  # where it stood, if it's sold
         if tower.sell(self._game_state, self._towers):

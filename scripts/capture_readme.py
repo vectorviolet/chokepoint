@@ -58,9 +58,7 @@ PALETTE_SAMPLE_REDUCE = 4
 TANK_LEVEL = 25
 TANK_LEAD = 120
 MAX_STAGE_FRAMES = 600
-TANK_BLAST_FRAMES = (
-    4  # frames after the blast starts: the blast fades, the rubble stays
-)
+TANK_BLAST_FRAMES = 8  # frames after the blast starts: it is over, the wreck shows
 # Where the cursor rests when it should touch nothing (over bare map).
 IDLE_MOUSE = (5, 5)
 # itch.io's cover size, the logo's width as a share of it, its bottom margin,
@@ -264,7 +262,7 @@ def free_tile_near(game, anchor, rows_away: int) -> tuple[int, int]:
 def stage_tank_fight(game, frame_ms: float) -> None:
     """Towers a tank is shooting at: the nearest is nearly dead and falls
     to its next shell, the others are hurt. Runs until the destroyed
-    tower's blast and rubble are on screen."""
+    tower is a wreck with its blast over."""
     from gameplay.combat.tank import Tank
 
     game._start_new_game()

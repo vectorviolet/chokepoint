@@ -234,7 +234,7 @@ _LOGS_ROW = (SettingsRow("logs_open_button", "_open_logs_folder", 0),)
 
 _CONTROLS_TOGGLES = toggle_rows("edge_scroll", "drag_pan")
 
-# KEYS: two columns of seven rows (the left one first, which is also the keyboard
+# KEYS: two columns (the left one first, which is also the keyboard
 # order); a row you can rebind is one stop, a locked row (Esc, F11) has none.
 _KEYS_ROWS = tuple(
     SettingsRow(f"{action.name}_key_button", "_start_binding", action.name)

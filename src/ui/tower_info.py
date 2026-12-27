@@ -1,6 +1,7 @@
 """The tower info panel: a selected tower's record (kills, money earned) and
 stats (range, minimum range, damage, fire rate, HP), each stat that an upgrade changes
-shown as "current → next" until the tower is at its max level.
+shown as "current → next" until the tower is at its max level. A wreck shows
+HP 0 and no previews: it can't be upgraded until repaired.
 
 A selected plane (a flying tower) uses the same panel with some rows
 relabeled: "Splash" (its bombs' blast radius) for Range, "Speed" (its
@@ -102,9 +103,11 @@ def _title(tower) -> str:
 
 def stat_texts(tower) -> dict[str, str]:
     """The panel's title and value texts for a tower, keyed by row (plus
-    "title"). At max level there's no next level, so no previews."""
+    "title"). At max level there's no next level and a wreck can't be upgraded,
+    so neither shows previews."""
     now = tower.stats_at(tower.level)
-    nxt = None if tower.is_max_level() else tower.stats_at(tower.level + 1)
+    upgradable = not tower.is_max_level() and not tower.is_destroyed()
+    nxt = tower.stats_at(tower.level + 1) if upgradable else None
 
     def preview(key: str, fmt, unit: str | None = None) -> str:
         return _preview(fmt(now[key]), fmt(nxt[key]) if nxt else None, unit)

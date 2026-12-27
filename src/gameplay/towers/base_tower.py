@@ -12,8 +12,12 @@ if TYPE_CHECKING:
     from domain.protocols import IGameContext
     from pygamine.ui_widgets.menu_controller import SfxPlayer
 
-# Share of everything spent on a tower (purchase plus upgrades) refunded on sale.
+# Shares of everything spent on a tower (purchase plus upgrades): the refund for
+# selling a standing tower, the price of repairing a wreck and the refund for
+# selling a wreck.
 SELL_REFUND = 0.7
+REPAIR_SHARE = 0.5
+WRECK_SELL_REFUND = 0.3
 
 
 class BaseTower(RotatableObject):
@@ -51,8 +55,9 @@ class BaseTower(RotatableObject):
         # Lifetime record shown in the tower info panel (and saved): enemies
         # this tower dealt the killing blow to, and the kill money they paid.
         self.kills: int = 0
-        # Whether its destruction was shown (ctx.tower_destroyed) already.
-        self.destruction_reported = False
+        # How many times its HP has run out. A tank's shell fired before the
+        # latest one is gone, even if the tower was repaired meanwhile. Not saved.
+        self.times_wrecked: int = 0
         self.money_earned: int = 0
         # Enemy HP this tower's shots/bombs took (overkill not counted).
         # Statistics only (the balance simulator reads it); not saved.
@@ -87,9 +92,21 @@ class BaseTower(RotatableObject):
         """Everything paid for this tower: the purchase plus its upgrades."""
         return self._config.spent_at(self.tower_type, self.level)
 
+    def _share_of_spent(self, share: float) -> int:
+        """`share` of `spent`, rounded down, in whole percents so float error
+        can't lose a coin."""
+        return self.spent * round(share * 100) // 100
+
     @property
     def sell_price(self) -> int:
-        return int(self.spent * SELL_REFUND)
+        """What selling it pays now: a wreck pays less than a standing tower."""
+        refund = WRECK_SELL_REFUND if self.is_destroyed() else SELL_REFUND
+        return self._share_of_spent(refund)
+
+    @property
+    def repair_price(self) -> int:
+        """What repairing it costs, once it is a wreck."""
+        return self._share_of_spent(REPAIR_SHARE)
 
     @property
     def upgrade_price(self) -> int:
@@ -160,37 +177,36 @@ class BaseTower(RotatableObject):
         """Takes `damage` off the HP, and shows the hit (`ctx.target_hit`,
         cosmetic) only when the damage was applied. `hit_from` is where the
         shot was (world), for the hit's spark; without one the spark shows
-        on its center. A tower without HP (a plane) takes no damage and
-        shows no hit. The hit that takes its HP to 0 or below reports it
-        destroyed (`ctx.tower_destroyed`, cosmetic) right then, before the
-        battle removes it on its next tick."""
-        if self.hp is None:
+        on its center. A tower without HP (a plane) and a wreck take no damage
+        and show no hit. The hit that takes its HP to 0 or below makes it a
+        wreck and reports it destroyed (`ctx.tower_destroyed`, cosmetic)."""
+        if self.hp is None or self.is_destroyed():
             return
-        was_standing = self.hp > 0
         self.hp -= damage
+        if self.is_destroyed():
+            self.times_wrecked += 1
         # Cosmetic: the flash and spark, and its death effect.
         ctx.target_hit(self, self.position if hit_from is None else hit_from)
-        if was_standing and self.hp <= 0:
-            self.destruction_reported = True
+        if self.is_destroyed():
             ctx.tower_destroyed(self)
 
     # ── shared actions ────────────────────────────────────────────────────────
 
     def is_destroyed(self) -> bool:
-        """Its HP has run out (a tank's hit took it to 0 or below) but the
-        battle hasn't removed it yet, which it does on its next tick. Such a
-        tower can't be sold or upgraded, and shows no sell/upgrade buttons.
-        Unlike should_remove(), which a plane also answers when it leaves
-        the map, this is only about HP."""
+        """Whether it is a wreck: its HP has run out (a tank's shell took it to
+        0 or below). A wreck stays on its tile with its level and record; it
+        doesn't aim or fire, tanks ignore it, and it can only be repaired
+        (`try_repair`) or sold. Unlike should_remove(), which a plane answers
+        when it leaves the map, this is only about HP."""
         return self.hp is not None and self.hp <= 0
 
     @property
     def has_actions(self) -> bool:
-        """Whether it can be sold and upgraded by the player (and shows the
-        buttons for it): a ground tower that is still standing. A plane is
-        never sold (all planes upgrade together, through the HUD) and a
-        destroyed tower is gone on the battle's next tick."""
-        return not self.is_flying and not self.is_destroyed()
+        """Whether the player can act on it (and it shows the buttons): a
+        ground tower. A standing one is sold or upgraded, a wreck sold or
+        repaired. A plane is never sold (all planes upgrade together, through
+        the HUD)."""
+        return not self.is_flying
 
     def set_level(self, level: int) -> None:
         """Puts the tower at `level`: that level's sprite and full HP."""
@@ -201,10 +217,11 @@ class BaseTower(RotatableObject):
     def try_upgrade(self, game_state: GameState) -> bool:
         """Upgrades one level (refilling its HP), pays that level's price
         (`upgrade_price`) and selects it. Refused (False, nothing changes) for a tower
-        without actions, one at its max level or when the money doesn't
+        without actions, a wreck, one at its max level or when the money doesn't
         cover it."""
         if (
             not self.has_actions
+            or self.is_destroyed()
             or self.is_max_level()
             or game_state.money < self.upgrade_price
         ):
@@ -215,11 +232,27 @@ class BaseTower(RotatableObject):
         game_state.selected_tower = self
         return True
 
+    def repair(self) -> None:
+        """Makes a wreck a working tower again: full HP at its level. It takes
+        no money: see try_repair() and wrecks.repair_all()."""
+        self.set_level(self.level)
+
+    def try_repair(self, game_state: GameState) -> bool:
+        """Repairs the wreck for `repair_price`. Refused (False, nothing
+        changes) for a tower that isn't a wreck or when the money doesn't cover
+        it."""
+        if not self.is_destroyed() or game_state.money < self.repair_price:
+            return False
+        price = self.repair_price
+        # Repaired first: the money listeners then see it standing.
+        self.repair()
+        game_state.decrease_money(price)
+        return True
+
     def sell(self, game_state: GameState, towers: list) -> bool:
         """Sells the selected tower: pays `sell_price` and removes it from
         `towers`. Refused (False, nothing changes) unless it is the selected
-        one and has actions; a destroyed tower pays no refund (its
-        destruction effect plays as the battle removes it)."""
+        one and has actions."""
         if game_state.selected_tower != self or not self.has_actions:
             return False
         game_state.increase_money(self.sell_price)
@@ -238,8 +271,10 @@ class BaseTower(RotatableObject):
 
     # ── polymorphic interface ─────────────────────────────────────────────────
 
-    def should_remove(self) -> bool:
-        return self.hp is not None and self.hp <= 0
+    def should_remove(self) -> bool:  # noqa: PLR6301
+        """Whether the battle drops it by itself. A ground tower never: at 0 HP
+        it stays as a wreck."""
+        return False
 
     def get_blocking_position(self) -> tuple | None:
         return self.row, self.col
