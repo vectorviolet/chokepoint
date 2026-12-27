@@ -81,6 +81,7 @@ from ui.spend_feedback import SpendFeedback
 from ui.life_lost_feedback import LifeLostFeedback
 from ui.place_sell_feedback import PlaceSellFeedback
 from ui.buy_tooltip import BuyTooltip
+from ui.hud_tooltips import HudTooltips
 from ui.enemy_hp_label import EnemyHpLabel
 from ui.tower_info import TowerInfoPanel
 from ui.tower_actions import TowerActionButtons
@@ -521,7 +522,23 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         # Web: Reset wants windowed but a fullscreen request was still pending
         # (the engine ignores calls meanwhile); update() asks again once it settles.
         self._web_windowed_wanted = False
-        self.buy_tooltip = BuyTooltip(self.panel_manager, self.size, self.ui_scale)
+        self._build_tooltips()
+
+    def _build_tooltips(self) -> None:
+        """The HUD buttons' tooltips: the towers' and the control panel's."""
+        bold = str(self.assets.font_path("fira_sans_bold"))
+        self.buy_tooltip = BuyTooltip(
+            self.panel_manager, self.size, self.ui_scale, self.key_bindings, bold
+        )
+        self.hud_tooltips = HudTooltips(
+            self.panel_manager,
+            self.size,
+            self.ui_scale,
+            game_state=self.game_state,
+            key_bindings=self.key_bindings,
+            mouse=self.mouse,
+            font_path=bold,
+        )
 
     def _build_feedback_and_demo(self, rng: Callable[[], random.Random | None]) -> None:
         """The kill, spend and life-lost effects, the menu demo and the splash."""
@@ -808,7 +825,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         """The in-run texts built in code: HUD, tower panel, open tooltip."""
         self.hud.refresh_language()
         self.tower_info.show(self.tower_info.tower)
-        self.buy_tooltip.refresh_language()
+        self.buy_tooltip.refresh()
 
     def set_camera_speed(self, key: str, percent: int) -> None:
         """Sets the Scroll speed or Drag speed (`key`: one of SPEED_SETTINGS) to
@@ -1098,6 +1115,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.game_over_panel.rebind(self.panel_manager)
         self.buy_tooltip.rebind(self.panel_manager, new_size, self.ui_scale)
         self.hud_slide.rebind(self.panel_manager, new_size, self.ui_scale)
+        self.hud_tooltips.rebind(self.panel_manager, new_size, self.ui_scale)
         self.fps_counter.ui_scale = self.ui_scale
         self.spend_feedback.ui_scale = self.ui_scale
         self.placement_overlay.set_ui_scale(self.ui_scale)
@@ -1126,6 +1144,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         if self.panel_manager.current_panel == "game":
             self._update_game(frame_ms)
         else:
+            self.hud_tooltips.hide()
             self.menu_demo.update(frame_ms)
         if self.toggles["show_fps"]:
             self.fps_counter.update(frame_ms, self.fps)
@@ -1239,12 +1258,17 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self._tick_backlog_ms -= TICK_MS
             self._tick()
         self.tower_info.show(self._selected_tower())
-        self.buy_tooltip.update(
-            self.mouse.position,
-            self.hud_slide.shown
-            and not self.hud_slide.is_sliding
-            and not self.pause_panel.is_open,
-        )
+        self._update_tooltips()
+
+    def _update_tooltips(self) -> None:
+        """No tooltip behind a popup, nor on a part of the HUD that is slid
+        away or sliding."""
+        usable = not self._any_popup_open() and not self.hud_slide.is_sliding
+        self.buy_tooltip.update(self.mouse.position, usable and self.hud_slide.shown)
+        if usable and self.hud_slide.groups["controls"].shown:
+            self.hud_tooltips.update()
+        else:
+            self.hud_tooltips.hide()
 
     # ── event handling ────────────────────────────────────────────────────────
 
@@ -1268,6 +1292,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             controller.handle_event(event, self.mouse.position)
         # Read before the handler: the press that closes the question is its own.
         was_asking = self.settings_screen.rebinder.question is not None
+        if self.panel_manager.current_panel == "game":
+            self.hud_tooltips.handle_event(event)
         if handler := self.handlers.get(self.panel_manager.current_panel):
             handler(event)
         if was_asking:
@@ -1425,6 +1451,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
                 self.tower_info.draw_hp_fill(canvas)
         self._draw_kill_coins()
         self._draw_fps_counter(canvas)  # over the HUD, under the popups
+        self.hud_tooltips.draw(canvas)  # over the FPS counter beside the panel
         for obj in objects:
             if id(obj) in popups:
                 obj.draw(canvas)

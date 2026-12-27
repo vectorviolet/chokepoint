@@ -118,6 +118,11 @@ format:
 
 hud:
   round: "Round {level}"
+  # The control panel buttons' tooltips (ui/hud_tooltips.py); the other names
+  # are the KEYS tab's.
+  start: "START"
+  pause: "PAUSE"
+  planes_upgraded: "PLANES UPGRADED"
 
 tower_info:
   kills: "Kills"
