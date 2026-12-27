@@ -48,6 +48,8 @@ RADIUS: Final = 9
 PADDING: Final = 16  # each side of the name
 MIN_WIDTH: Final = 52
 FONT_SIZE: Final = 26
+# The keycaps in the HUD's tooltips are this much smaller than the KEYS tab's.
+TOOLTIP_SCALE: Final = 0.75
 TEXT_DROP: Final = 2  # the name sits this low on the face (the font's own spacing)
 MIN_FONT_SIZE: Final = 15
 MAX_WIDTH: Final = 190  # a normal keycap; a longer name shrinks, then is cut

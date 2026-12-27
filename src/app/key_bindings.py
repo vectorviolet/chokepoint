@@ -128,6 +128,11 @@ class KeyBindings:
             else:
                 self._map.declare(action.name, action.default, action.fixed_keys)
 
+    @property
+    def input_map(self) -> InputMap:
+        """The engine's map underneath, for what takes one (the HUD's tooltips)."""
+        return self._map
+
     # -- asking -----------------------------------------------------------
 
     def is_action(self, event: pygame.event.Event, name: str) -> bool:

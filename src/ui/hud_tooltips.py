@@ -1,0 +1,192 @@
+"""Tooltips on the control panel's buttons that have a key: the button's name and
+its keycap (ui/keycaps.py, the look of Settings > KEYS), after the pointer has
+rested on the button for pygamine's delay (0.4 s).
+
+The tooltip is pygamine's `Tooltip` (its ADR 0004), with three changes: the key
+is the game's drawn keycap instead of an icon, it sits left of the control
+panel (the panel is at the screen's right edge, its buttons one below the
+other), and its name follows what the button does now (Start or Pause).
+
+The tooltips aren't panel objects, so they take no clicks and don't change the
+cursor. `Game` runs them: events, one `update()` a frame and `draw()` over the
+HUD and under the popups; `hide()` when the HUD takes no hover. The tower buy
+buttons have their own tooltip (ui/buy_tooltip.py).
+"""
+
+from typing import Any
+
+import pygame
+from pygamine import ALPHA_BLIT, PanelManager
+from pygamine.app.mouse import Mouse
+from pygamine.ui_widgets.tooltip import Tooltip, TooltipManager
+
+from app.key_bindings import KeyBindings
+from app.key_caps import cap_for
+from domain.game_state import GameState
+from ui.keycaps import TOOLTIP_SCALE, KeycapRenderer
+
+# The control panel's buttons that have a key, top to bottom.
+BUTTONS = (
+    "menu_button",
+    "start_pause_button",
+    "keep_placing_button",
+    "upgrade_plane_button",
+    "repair_all_button",
+)
+FONT_SIZE = 30  # like the buy tooltip's name (panels.yaml, tower_info_title)
+TEXT_COLOR = (255, 255, 255)
+BACKGROUND = (50, 50, 50, 230)
+PADDING = 12
+GAP = 12  # between the parts, and between the tooltip and the control panel
+
+
+def content(button: str, game_state: GameState) -> tuple[str, str | None]:
+    """The language key of `button`'s name and the action whose key it shows
+    (None: no key), for what the button does now."""
+    if button == "menu_button":
+        return "settings.key_pause_menu", "pause_menu"
+    if button == "start_pause_button":
+        name = "hud.pause" if game_state.is_started else "hud.start"
+        return name, "start_pause"
+    if button == "keep_placing_button":
+        return "settings.key_keep_placing", "keep_placing"
+    if button == "upgrade_plane_button":
+        if game_state.planes_upgraded:  # maxed: the key does nothing now
+            return "hud.planes_upgraded", None
+        return "settings.key_upgrade_planes", "upgrade_planes"
+    assert button == "repair_all_button", button
+    return "settings.key_repair_all", "repair_all"
+
+
+class ButtonTooltip(Tooltip):
+    """One button's tooltip."""
+
+    def __init__(
+        self,
+        manager: TooltipManager,
+        target: Any,
+        bounds: pygame.Rect,
+        text_key: str,
+        action: str | None,
+        *,
+        beside: Any,
+        keycaps: KeycapRenderer,
+    ) -> None:
+        # Set first: the engine's __init__ already reads the properties below.
+        self._beside = beside
+        self._keycaps = keycaps
+        super().__init__(manager, target, bounds, text_key, action)
+
+    @property
+    def key_icon(self) -> pygame.Surface | None:
+        if self.action is None:
+            return None
+        key = self.manager.input_map.key_for(self.action)
+        return self._keycaps.render(cap_for(key, locked=False))
+
+    @property
+    def key_label(self) -> str | None:
+        return None  # the keycap is the label
+
+    def set_content(self, text_key: str, action: str | None) -> None:
+        """Changes the name and key shown (rendered again only on a change)."""
+        if (text_key, action) != (self.text_key, self.action):
+            self.text_key, self.action = text_key, action
+            self.refresh()
+
+    def _place(self) -> None:
+        """Left of the control panel, level with the button's middle, clamped
+        inside the screen (the engine would put it over the next button)."""
+        target = self.target.rect
+        placed = pygame.Rect((0, 0), self.rect.size)
+        left_edge = min(target.left, self._beside.rect.left)
+        placed.midright = (left_edge - self.manager.gap, target.centery)
+        placed.clamp_ip(self.bounds)
+        self.rect.topleft = placed.topleft
+
+    def draw(self, surface: pygame.Surface) -> None:
+        if not self.shown:
+            return
+        assert self._surface is not None
+        surface.blit(self._surface, self.rect.topleft, special_flags=ALPHA_BLIT)
+
+
+class HudTooltips:
+    """The control panel's tooltips, built anew with each panel rebuild."""
+
+    def __init__(
+        self,
+        panel_manager: PanelManager,
+        canvas: tuple[int, int],
+        ui_scale: float,
+        *,
+        game_state: GameState,
+        key_bindings: KeyBindings,
+        mouse: Mouse,
+        font_path: str,
+    ) -> None:
+        self._game_state = game_state
+        self._key_bindings = key_bindings
+        self._mouse = mouse
+        self._font_path = font_path
+        self.tooltips: dict[str, ButtonTooltip] = {}
+        self.rebind(panel_manager, canvas, ui_scale)
+
+    def rebind(
+        self, panel_manager: PanelManager, canvas: tuple[int, int], ui_scale: float
+    ) -> None:
+        """Drops the old tooltips and makes them for a freshly (re)built game
+        panel, at `ui_scale` (the HUD's scale)."""
+        for tooltip in self.tooltips.values():
+            tooltip.on_removed()
+
+        def scaled(value: float) -> int:
+            return max(1, round(value * ui_scale))
+
+        manager = TooltipManager(
+            self._key_bindings.input_map,
+            pygame.font.Font(self._font_path, scaled(FONT_SIZE)),
+            mouse=self._mouse,
+            text_color=TEXT_COLOR,
+            background_color=BACKGROUND,
+            border_color=BACKGROUND,
+            padding=scaled(PADDING),
+            gap=scaled(GAP),
+        )
+        keycaps = KeycapRenderer(self._font_path, TOOLTIP_SCALE * ui_scale)
+        panel = panel_manager["game"]
+        self.tooltips = {
+            name: ButtonTooltip(
+                manager,
+                panel[name],
+                pygame.Rect((0, 0), canvas),
+                *content(name, self._game_state),
+                beside=panel["control_panel_bg"],
+                keycaps=keycaps,
+            )
+            for name in BUTTONS
+        }
+
+    @property
+    def current(self) -> str | None:
+        """The button whose tooltip is visible, if any."""
+        return next((name for name, t in self.tooltips.items() if t.shown), None)
+
+    def hide(self) -> None:
+        """Hides the visible tooltip and forgets a hover in progress: the next
+        one waits the whole delay again."""
+        for tooltip in self.tooltips.values():
+            tooltip.on_hidden()
+
+    def handle_event(self, event: pygame.event.Event) -> None:
+        for tooltip in self.tooltips.values():
+            tooltip.handle_event(event, self._mouse.position)
+
+    def update(self) -> None:
+        for name, tooltip in self.tooltips.items():
+            tooltip.set_content(*content(name, self._game_state))
+            tooltip.update()
+
+    def draw(self, surface: pygame.Surface) -> None:
+        for tooltip in self.tooltips.values():
+            tooltip.draw(surface)

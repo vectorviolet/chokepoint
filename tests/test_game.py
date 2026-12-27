@@ -131,6 +131,9 @@ def make_game(**overrides):
     game.life_lost_feedback = SimpleNamespace(lives_lost=Spy(), update=Spy())
     game.tower_info = SimpleNamespace(show=Spy(), draw_hp_fill=Spy())
     game.buy_tooltip = SimpleNamespace(update=Spy())
+    game.hud_tooltips = SimpleNamespace(
+        update=Spy(), hide=Spy(), handle_event=Spy(), draw=Spy()
+    )
     for key, value in overrides.items():
         setattr(game, key, value)
     return game
@@ -375,7 +378,11 @@ def make_updating_game():
         update_cursor=Spy(), is_construct_mode=lambda: False
     )
     game.hud_slide = SimpleNamespace(
-        update=Spy(), set_placement_hidden=Spy(), shown=True, is_sliding=False
+        update=Spy(),
+        set_placement_hidden=Spy(),
+        shown=True,
+        is_sliding=False,
+        groups={"controls": SimpleNamespace(shown=True)},
     )
     game.hud = SimpleNamespace(update=Spy())
     game.kill_feedback = SimpleNamespace(update=Spy(), pending_money=0)

@@ -112,6 +112,9 @@ format:
 
 hud:
   round: "Tur {level}"
+  start: "BAŞLAT"
+  pause: "DURAKLAT"
+  planes_upgraded: "UÇAKLAR GELİŞTİRİLDİ"
 
 tower_info:
   kills: "Öldürme"
