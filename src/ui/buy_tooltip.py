@@ -6,15 +6,21 @@ the game panel), so they scale and are styled with the rest of the HUD; the
 texts come from the language files (`tower_<type>.name`, `.strength` and
 `.weakness` in config/lang). This module fills
 them in, widens the background to the longest line, and moves the tooltip
-above the hovered button, clamped to the screen. It's hidden while the HUD
-is hidden or sliding (Tab), and takes no clicks or hover itself.
+above the hovered button, clamped to the screen. Right of the name it draws the
+keycap of the key that picks the tower (ui/keycaps.py, like Settings > KEYS),
+which follows a rebind. It's hidden while the HUD is hidden or sliding (Tab),
+and takes no clicks or hover itself. Unlike the other HUD buttons' tooltips
+(ui/hud_tooltips.py) it shows at once, with no delay.
 """
 
 import pygame
-from pygamine import PanelManager
+from pygamine import ALPHA_BLIT, PanelManager
 
 from pygamine.util.localization import tr
+from app.key_bindings import TOWER_ACTIONS, KeyBindings
+from app.key_caps import cap_for
 from ui.hud_slide import BUY_BUTTONS
+from ui.keycaps import TOOLTIP_SCALE, KeycapRenderer
 
 BG = "buy_tooltip_bg"
 TEXTS = (
@@ -26,6 +32,7 @@ TEXTS = (
 )
 BUY_TOOLTIP_OBJECTS = (BG, *TEXTS)
 GAP = 8  # px between the tooltip and the top of the tower bar, at ui_scale 1
+KEY_GAP = 16  # px between the name and its keycap, at ui_scale 1
 
 
 class BuyTooltip:
@@ -35,10 +42,17 @@ class BuyTooltip:
         self,
         panel_manager: PanelManager,
         canvas: tuple[int, int],
-        ui_scale: float = 1.0,
+        ui_scale: float,
+        key_bindings: KeyBindings,
+        font_path: str,
     ) -> None:
         self.tower_type: int | None = None
+        self._key_bindings = key_bindings
+        self._font_path = font_path
+        # Where the keycap of the open tooltip is drawn (screen px).
+        self.key_rect: pygame.Rect | None = None
         self.rebind(panel_manager, canvas, ui_scale)
+        key_bindings.on_changed(self.refresh)
 
     def rebind(
         self,
@@ -49,6 +63,8 @@ class BuyTooltip:
         """Pick up the objects of a freshly (re)built game panel, built at
         `ui_scale` (the HUD's scale; it sizes the gap to the tower bar)."""
         self._gap = round(GAP * ui_scale)
+        self._key_gap = round(KEY_GAP * ui_scale)
+        self._keycaps = KeycapRenderer(self._font_path, TOOLTIP_SCALE * ui_scale)
         panel = panel_manager["game"]
         self._screen = pygame.Rect((0, 0), canvas)
         self._bg = panel[BG]
@@ -88,6 +104,7 @@ class BuyTooltip:
         if tower_type == self.tower_type:
             return
         self.tower_type = tower_type
+        self.key_rect = None
         for obj in self._objects:
             obj.active = tower_type is not None
         if tower_type is None:
@@ -96,23 +113,30 @@ class BuyTooltip:
         title.set_text(tr(f"tower_{tower_type}.name"))
         strength.set_text(tr(f"tower_{tower_type}.strength"))
         weakness.set_text(tr(f"tower_{tower_type}.weakness"))
-        self._fit_width()
+        key = self._key_bindings.key_for(TOWER_ACTIONS[tower_type - 1])
+        self._draw_background(self._keycaps.render(cap_for(key, locked=False)))
         self._place(self._buttons[tower_type - 1].rect)
 
-    def refresh_language(self) -> None:
-        """Re-fill the open tooltip's texts after a language change."""
+    def refresh(self) -> None:
+        """Re-fill the open tooltip after a language change or a rebind."""
         shown, self.tower_type = self.tower_type, None
         self.show(shown)
 
-    def _fit_width(self) -> None:
-        """Widen (or narrow) the background to the longest line."""
-        bg = self._bg
-        right = max(obj.rect.right for obj in self._texts)
+    def _draw_background(self, cap: pygame.Surface) -> None:
+        """A background as wide as the longest line (the name's line with its
+        keycap included), with the keycap drawn on it, centered on the name."""
+        bg, title = self._bg, self._texts[0]
+        cap_rect = cap.get_rect(
+            midleft=(title.rect.right + self._key_gap, title.rect.centery)
+        )
+        right = max(cap_rect.right, *(obj.rect.right for obj in self._texts))
         size = (right - bg.rect.left + self._pad, bg.rect.height)
-        if size == bg.rect.size:
-            return
         surface = pygame.Surface(size, pygame.SRCALPHA)
         surface.fill(self._bg_color)
+        self.key_rect = cap_rect
+        surface.blit(
+            cap, cap_rect.move(-bg.rect.x, -bg.rect.y), special_flags=ALPHA_BLIT
+        )
         bg.rect.size = size
         bg.add_surface(None, surface)
 
@@ -127,3 +151,5 @@ class BuyTooltip:
         dx, dy = target.x - bg.x, target.y - bg.y
         for obj in self._objects:
             obj.rect.move_ip(dx, dy)
+        assert self.key_rect is not None
+        self.key_rect.move_ip(dx, dy)
