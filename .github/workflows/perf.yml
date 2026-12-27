@@ -35,16 +35,17 @@ jobs:
           python-version: "3.12"
           enable-cache: true
 
-      # Mean frame time ceilings in ms, per scene, at 1920x1080: about 3x what
-      # the runner measured on 2026-12-05 (menu 1.13, game 1.72, buy 2.28,
-      # heavy 6.17; a 4-core ubuntu-latest, Python 3.12). A shared runner can
-      # swing 50%, so this only catches big regressions (the protocol check
-      # fixed in #188 was 2x on the heavy scene).
+      # Mean frame time ceilings in ms, per scene, at 1920x1080: about 3x the
+      # median of five runs on the runner on 2026-12-27 (menu 3.18, game 2.46,
+      # buy 4.06, heavy 8.67; a 4-core ubuntu-latest, Python 3.12). Before
+      # that day the rows measured 1024x768 (#266). Runs of the same commit
+      # differ by up to 2.7x between shared runners, so this only catches big
+      # regressions.
       - name: Benchmark
         env:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
-          CEILINGS: menu=4,game=6,buy=8,heavy=20
+          CEILINGS: menu=10,game=8,buy=12,heavy=26
         run: |
           set -o pipefail
           status=0

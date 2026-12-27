@@ -3,6 +3,10 @@
 
 **Date:** 2026-12-05 · **Area:** Performance · **Issue:** [#188](https://github.com/vectorviolet/chokepoint/issues/188) · **PR:** [#223](https://github.com/vectorviolet/chokepoint/pull/223)
 
+**Note (2026-12-27, [#266](https://github.com/vectorviolet/chokepoint/issues/266)):** the times
+below labeled 1920x1080, and the runner numbers behind the ceilings, were measured on a 1024x768
+canvas. The before/after comparisons are at that size.
+
 ## Context
 
 The owner's screen runs at 165 Hz, so a frame has 6.06 ms. #12 and #40 measured the simulation
