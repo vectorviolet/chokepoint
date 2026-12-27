@@ -22,7 +22,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 
 ### Fixed
 
-- Continue keeps the shots that were in the air: missiles, falling bombs and tank shells land as they would have ([#71](https://github.com/vectorviolet/chokepoint/issues/71), [devlog](docs/devlog/2026-12-27-shots-in-the-save.md)).
+- Continue keeps the shots that were in the air: missiles, falling bombs and tank shells land as they would have ([#270](https://github.com/vectorviolet/chokepoint/pull/270), [devlog](docs/devlog/2026-12-27-shots-in-the-save.md)).
 
 ### Development
 

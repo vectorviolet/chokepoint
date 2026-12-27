@@ -1,7 +1,7 @@
 # Shots in the air survive Save and Continue
-<!-- index | refs: #71 | area: Saves -->
+<!-- index | refs: #71, PR #270 | area: Saves -->
 
-**Date:** 2026-12-27 · **Area:** Saves · **Issue:** [#71](https://github.com/vectorviolet/chokepoint/issues/71)
+**Date:** 2026-12-27 · **Area:** Saves · **Issue:** [#71](https://github.com/vectorviolet/chokepoint/issues/71) · **PR:** [#270](https://github.com/vectorviolet/chokepoint/pull/270)
 
 ## Context
 

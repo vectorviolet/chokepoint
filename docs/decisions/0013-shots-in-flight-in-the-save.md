@@ -1,9 +1,9 @@
 # 0013. Shots in flight are saved with the run
-<!-- index | refs: #71 -->
+<!-- index | refs: #71, PR #270 -->
 
 - **Status:** Accepted
 - **Date:** 2026-12-27
-- **Issues / PRs:** [#71](https://github.com/vectorviolet/chokepoint/issues/71)
+- **Issues / PRs:** [#71](https://github.com/vectorviolet/chokepoint/issues/71), [PR #270](https://github.com/vectorviolet/chokepoint/pull/270)
 
 ## Context
 
