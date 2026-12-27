@@ -7,6 +7,11 @@ only as a monkeypatched prototype so it could be measured. Fixes 2 and 3 (grid
 targeting) are now implemented, in issue #40; see
 [Grid targeting](#grid-targeting-issue-40) for their before/after numbers.
 
+**Note (2026-12-27, [#266](https://github.com/vectorviolet/chokepoint/issues/266)):** every
+headless result below that is dated earlier was measured on a 1024x768 canvas (the dummy
+driver's screen), not the size it states, so its draw and frame times are too low for
+1920x1080. The scripts now measure the size they are asked for and fail otherwise.
+
 ## How to run it
 
 From the repo root:
@@ -295,7 +300,8 @@ The default run takes about 3 minutes. Options: `--scenes`, `--sizes`, `--frames
 shown: each row is its own process so no row can affect another, and this PC is noisy), `--light` and
 `--heavy` (enemies x towers), `--seed`, `--profile SCENE` (cProfile it in a separate run) and
 `--real-display` (use the real video driver, to include presenting to a window; without it
-the dummy driver never presents). The frame cap is off and the frame clock is pinned to one
+the dummy driver never presents; each size must then be the screen's own, measured
+fullscreen, or a window that fits the screen, or the run fails). The frame cap is off and the frame clock is pinned to one
 tick per frame, so every measured frame is one simulation tick plus one draw, as at exactly
 165 FPS. Saves go to a temporary folder and the script fails if the real `saves/` changed.
 `tests/test_benchmark_frame.py` runs it at tiny counts. `--ceilings game=6,heavy=20` fails
@@ -316,6 +322,22 @@ frame; `domain.protocols.is_armed()` caches the class-level part. See the
 it has about 10 times the enemies a real wave spawns, and the rest is the simulation's
 targeting and drawing, which only a design change (tick rate, targeting less often) would cut.
 
+### The same numbers at the true size (2026-12-27, #266)
+
+Mean ms on the same i7-13620H, dummy driver, median of 3 runs of 300 frames, the code of
+2026-12-05 (commit 2ed88c0) and of 2026-12-27 run alternately. The PC was slower that day than
+in the table above, so compare only within this table:
+
+| scene | 2026-12-05 code, 1024x768 | today's code, 1024x768 | 2026-12-05 code, 1920x1080 | today's code, 1920x1080 |
+|---|---:|---:|---:|---:|
+| menu | 2.20 | 2.61 | 8.07 | 5.65 |
+| game | 3.24 | 2.14 | 4.80 | 4.86 |
+| buy | 4.18 | 2.81 | 8.21 | 7.99 |
+| heavy | 10.96 | 11.25 | 14.13 | 13.38 |
+
+At the same size the two are within this PC's noise: the higher numbers come from the true size,
+not from a slowdown.
+
 ### Per-frame work budgets and the CI frame-time job
 
 Frame time is noisy, so two guards sit beside the benchmark:
@@ -328,8 +350,9 @@ Frame time is noisy, so two guards sit beside the benchmark:
   test. To change a budget, measure first: the test file's docstring says how.
 - `.github/workflows/perf.yml` runs the benchmark on a GitHub runner after each push to main and
   on demand (Actions > Frame time > Run workflow), prints the table in the job summary and fails
-  above a loose mean ceiling per scene (about 3x what the runner measured on 2026-12-05, mean ms:
-menu 1.13, game 1.72, buy 2.28, heavy 6.17). It is not a required check and not in `ci.yml`.
+  above a loose mean ceiling per scene (about 3x the median of five runner runs at 1920x1080 on
+  2026-12-27, mean ms: menu 3.18, game 2.46, buy 4.06, heavy 8.67). It is not a required check and
+  not in `ci.yml`.
 
 After the second round (2026-12-05, same machine, 1920x1080, mean / worst 1%, ms):
 menu 1.19 / 4.98, game 1.86 / 4.53, buy 2.22 / 5.07, heavy 8.97 / 19.88. Is the game leaking, or

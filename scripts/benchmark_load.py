@@ -64,10 +64,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, "src")
 sys.path.insert(0, "src/pygamine")
 
+from sized_game import game_at_size  # noqa: E402
 from smoke_test import REAL_SAVES, saves_redirected, snapshot  # noqa: E402
 from gameplay.towers import GROUND_TOWER_TYPES as GROUND_TYPES  # noqa: E402
 from gameplay.towers import PLANE_TYPE  # noqa: E402
 
+SIZE = (1920, 1080)  # the canvas measured
 LEVEL = 15  # enemy stats scale with the wave level
 HP_SCALE = 5  # enemies this many times tougher, so the count stays steady
 ENEMY_TYPE_WEIGHTS = {1: 4, 2: 3, 3: 2, 4: 2, 5: 1, 6: 1}
@@ -232,10 +234,8 @@ class LoadScenario:
             game.towers.append(plane)
 
 
-def build_game(speed: int, zoom: str):
-    from app.game import Game
-
-    game = Game()
+def build_game(speed: int, zoom: str, size: tuple[int, int] = SIZE):
+    game = game_at_size(size)
     game.panel_manager.current_panel = "game"
     game.wave_manager = None  # the scenario controls the enemies
     gs = game.game_state
@@ -383,7 +383,7 @@ def main(argv: list[str] | None = None) -> list[dict]:
         print(
             f"TICKS_PER_SECOND={TICKS_PER_SECOND}, frames={args.frames} "
             f"(+{args.warmup} warm-up), seed={args.seed}, level={LEVEL}, "
-            f"HP x{HP_SCALE}; times in ms\n"
+            f"HP x{HP_SCALE}, canvas {SIZE[0]}x{SIZE[1]}; times in ms\n"
         )
         print(HEADER)
         print(_separator())

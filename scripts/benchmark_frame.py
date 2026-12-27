@@ -11,7 +11,8 @@ average and the worst 1% in ms, against the budget of one 165 Hz frame
 - heavy: a late wave (300 enemies, 150 towers, at max level)
 
 Run from the repo root (headless; add --real-display on a desktop to include
-the cost of presenting to a real window):
+the cost of presenting to a real window: each size must then be the screen's
+own, measured fullscreen, or a window that fits it):
 
     SDL_AUDIODRIVER=dummy uv run python scripts/benchmark_frame.py
     SDL_AUDIODRIVER=dummy uv run python scripts/benchmark_frame.py --profile heavy
@@ -112,8 +113,7 @@ def scene(
 def _build_scene(
     name: str, size: tuple[int, int], seed: int
 ) -> tuple[Game, Callable[[], None]]:
-    game = benchmark_load.build_game(speed=1, zoom="1")
-    game.set_resolution(size)
+    game = benchmark_load.build_game(speed=1, zoom="1", size=size)
     game.set_fps_limit(None)  # no frame cap, whatever the Frame rate setting says
     game._elapsed_frame_ms = lambda: TICK_MS  # one tick per frame, as at 165 FPS
     load = SCENES[name]
