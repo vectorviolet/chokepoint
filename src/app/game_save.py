@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, cast
 from app.game_events import SPEED_BUTTON_STATES
 from app.shot_save import restore_shots, shots_to_save
 from gameplay.combat.enemy_factory import create_enemy
+from gameplay.combat.tank import Tank
 from gameplay.towers import TowerFactory
 
 if TYPE_CHECKING:
@@ -99,6 +100,9 @@ class GameSaveMixin:
                 by_entry.append(None)
                 continue
             tower.restore(t)
+            # Game time runs on across Continue in one session: without this
+            # the tower would fire at once, its restored shot still flying.
+            tower.start_reload(self.game_state.time_ms)
             self.towers.append(tower)
             by_entry.append(tower)
         if refunded:
@@ -125,6 +129,8 @@ class GameSaveMixin:
                 self.assets,
             )
             enemy.restore(e)
+            if isinstance(enemy, Tank):
+                enemy.start_reload(self.game_state.time_ms)
             self.enemies.append(enemy)
 
     def _log_run_start(self, how: str) -> None:

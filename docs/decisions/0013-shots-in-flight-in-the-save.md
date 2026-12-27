@@ -47,7 +47,10 @@ row and column (not unique for planes), or its place in the saved `towers` list.
 - Saves without the key load as before.
 - A new kind of shot that outlives its source needs `save_kind`, `to_save()` / `restore()` and a
   restorer in `app/shot_save.py`.
-- What else a tower or tank does between shots (reload time, barrel angle) is still not saved.
+- Reload times are still not saved. A load starts a full one for every ground tower, tank and
+  plane, also on Continue in the same session, where game time runs on: otherwise each would fire
+  at once beside its restored shot. New shots can therefore come at other moments than without the
+  save. Barrel angles aren't saved either.
 
 ## Alternatives considered
 

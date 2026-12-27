@@ -12,11 +12,12 @@ import pytest
 from pygame.math import Vector2
 
 from app.game import Game
+from gameplay.combat.enemy import Enemy
 from gameplay.combat.enemy_factory import create_enemy
 from gameplay.combat.projectile import Bomb, LostTarget, MuzzleFlash, Projectile
 from gameplay.combat.tank import TankBullet
 from gameplay.towers import TowerFactory
-from util.constants import HALF_TILE, TILE_SIZE
+from util.constants import HALF_TILE, TICK_MS, TILE_SIZE
 
 RAPID, MISSILE, CANNON, PLANE = 1, 2, 3, 4
 SOLDIER, TANK = 2, 5
@@ -622,3 +623,107 @@ def test_the_other_parts_of_the_save_are_as_without_shots(new_game):
     assert list(with_shots) == [*without, "shots"]
     del with_shots["shots"]
     assert json.dumps(with_shots) == json.dumps(without)
+
+
+# ── reload timers after a load ───────────────────────────────────────────────
+# Reload times aren't saved: every shooter starts a full one at the load. These
+# tests let the loaded run fire on.
+
+
+@pytest.fixture
+def standing(monkeypatch):
+    """Enemies stand still, so they stay in range however long a reload takes."""
+    monkeypatch.setattr(Enemy, "move", lambda self, game_speed: None)
+
+
+def armed_run(new_game, clock=12345.678) -> Game:
+    """A missile tower, a tank and a plane, each about to fire, one tick in."""
+    game = started(new_game, clock=clock)
+    cells = build_cells(game, 8)
+    tower(game, MISSILE, cells[3])
+    target = tower(game, RAPID, cells[7], loaded=False)
+    target.hp = 10**6  # outlasts every shell
+    plane(game)
+    enemy(game, 1)
+    enemy(game, 9, TANK)._last_fire_time = -NEVER
+    tick(game)
+    assert {type(s) for s in flying(game)} == {Projectile, Bomb, TankBullet}
+    return game
+
+
+def fire(game, ticks) -> dict[type, list[int]]:
+    """Ticks `game` and returns, per kind of shot, the ticks (1 is the first)
+    on which a new one was fired."""
+    seen = flying(game)  # kept, so no new shot can take an old one's id
+    fired: dict[type, list[int]] = {Projectile: [], Bomb: [], TankBullet: []}
+    for number in range(1, ticks + 1):
+        game._tick()
+        for shot in flying(game):
+            if all(shot is not old for old in seen):
+                seen.append(shot)
+                fired[type(shot)].append(number)
+    return fired
+
+
+def reload_times(game) -> dict[type, float]:
+    missile = next(t for t in game.towers if t.tower_type == MISSILE)
+    tank = next(e for e in game.enemies if e.enemy_type == TANK)
+    plane_tower = next(t for t in game.towers if t.is_flying)
+    return {
+        Projectile: missile.speed,
+        TankBullet: tank.fire_interval_ms,
+        Bomb: plane_tower.bomb_interval_ms,
+    }
+
+
+def test_leaving_and_continuing_gives_no_extra_shots(new_game, standing):
+    """Main menu > Continue again and again, in one session."""
+    rounds, ticks = 30, 10
+    uninterrupted = fire(armed_run(new_game), rounds * ticks)
+    game = armed_run(new_game)
+    total: dict[type, int] = dict.fromkeys(uninterrupted, 0)
+    for _ in range(rounds):
+        game._save_game()
+        game._load_game()
+        for kind, when in fire(game, ticks).items():
+            total[kind] += len(when)
+    for kind, when in uninterrupted.items():
+        assert total[kind] <= len(when), kind.__name__
+
+
+@pytest.mark.parametrize("fresh", [False, True])
+def test_every_shooter_waits_a_full_reload_after_a_load(new_game, standing, fresh):
+    game = armed_run(new_game)
+    game._save_game()
+    if fresh:
+        game = new_game()
+    game._load_game()
+    reloads = reload_times(game)  # the plane leaves the map while firing
+    fired = fire(game, 500)
+    for kind, reload_ms in reloads.items():
+        waited = fired[kind][0] * TICK_MS
+        # A plane's timer starts on its first tick; float sums of game time
+        # can move a shot by a tick either way.
+        assert reload_ms - TICK_MS / 2 <= waited <= reload_ms + 2.5 * TICK_MS, kind
+
+
+def test_a_fresh_process_and_the_same_session_load_alike(new_game, standing):
+    game = armed_run(new_game)
+    game._save_game()
+    fresh = new_game()
+    fresh._load_game()
+    game._load_game()
+    assert (fresh.game_state.time_ms, game.game_state.time_ms > 0) == (0, True)
+    mine, theirs = fire(game, 500), fire(fresh, 500)
+    for kind, when in theirs.items():
+        assert when and abs(mine[kind][0] - when[0]) <= 1, kind.__name__
+
+
+def test_a_built_or_repaired_tower_is_still_ready_at_once(new_game, standing):
+    game = armed_run(new_game)
+    game._save_game()
+    game._load_game()
+    missile = game.towers[0]
+    missile.decrease_hp(missile.hp, game)
+    missile.repair()
+    assert fire(game, 1)[Projectile] == [1]

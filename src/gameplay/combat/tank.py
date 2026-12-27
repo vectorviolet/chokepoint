@@ -85,6 +85,11 @@ class Tank(Enemy):
 
     # ── combat ───────────────────────────────────────────────────────────────
 
+    def start_reload(self, now: float) -> None:
+        """Waits a full fire interval from `now`: a loaded tank, as reload
+        times aren't saved."""
+        self._last_fire_time = now
+
     def update_combat(self, ctx: "IGameContext") -> None:
         """Aim muzzle at nearest tower; fire on cooldown when in range."""
         self.now = ctx.time_ms

@@ -21,6 +21,8 @@ Choices the issue didn't settle, made by Claude for review:
 - A tower dropped on loading (its cell is now blocked) takes its shots with it. An orphan that
   only updated after that tower is kept.
 - A bomb's fall no longer lasts a tick longer or not depending on the game clock.
+- After a load every tower, tank and plane waits a full reload, also on Continue in the same
+  session. Without that, leaving and continuing would stack shots.
 
 ## Rejected alternatives
 
