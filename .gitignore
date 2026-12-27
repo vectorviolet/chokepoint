@@ -3,6 +3,8 @@
 
 # Player-local settings/save data (pygamine SaveStore)
 /saves/
+# Session logs of a source run (pygamine logs)
+/logs/
 .vscode
 .venv
 

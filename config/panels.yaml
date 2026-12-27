@@ -63,6 +63,10 @@ object_templates:
     extends: settings_arrow
     anchor: right
     position: [-24, 0]
+  # A button with a caption that fills the control column (the Logs row).
+  settings_wide_button:
+    extends: settings_next_button
+    size: [460, 56]
   # A checkbox row (an ON/OFF setting): the box where a `< value >` row has its `>`, and
   # a click area over the whole row (a click anywhere on it switches the setting). The
   # box is the keyboard stop; `checked` is its state (SettingsScreen.refresh_toggle_boxes).
@@ -105,6 +109,9 @@ object_templates:
     extends: button_text
     font_size: 36
     text: ">"
+  settings_wide_text:
+    extends: button_text
+    font_size: 30
   settings_value_text:
     type: text
     font: fira_sans_bold
@@ -532,7 +539,7 @@ panels:
       window_size_next_button: { extends: settings_next_button, parent: window_size_row }
       window_size_next_button_text: { extends: settings_next_text, parent: window_size_next_button }
       window_mode_row: { extends: settings_row, parent: display_tab, position: [0, 80] }
-      window_mode_row_button: { extends: settings_row_button, parent: window_mode_row }  # the browser's Fullscreen checkbox (Game._apply_web_display_rows); hidden on the desktop
+      window_mode_row_button: { extends: settings_row_button, parent: window_mode_row }  # the browser's Fullscreen checkbox (Game._apply_platform_rows); hidden on the desktop
       window_mode_label_text: { extends: settings_row_label, parent: window_mode_row, text_key: "settings.window_mode" }
       window_mode_back_button: { extends: settings_back_button, parent: window_mode_row }
       window_mode_back_button_text: { extends: settings_back_text, parent: window_mode_back_button }
@@ -590,6 +597,10 @@ panels:
       language_value_text: { extends: settings_value_text, parent: language_row, text: "ENGLISH" }  # set from the language's display name (Game)
       language_next_button: { extends: settings_next_button, parent: language_row }
       language_next_button_text: { extends: settings_next_text, parent: language_next_button }
+      logs_row: { extends: settings_row, parent: game_tab, position: [0, 400] }  # hidden where there is no folder to open (hidden_rows())
+      logs_label_text: { extends: settings_row_label, parent: logs_row, text_key: "settings.logs" }
+      logs_open_button: { extends: settings_wide_button, parent: logs_row }
+      logs_open_button_text: { extends: settings_wide_text, parent: logs_open_button, text_key: "settings.logs_open" }
 
       master_volume_row: { extends: settings_row, parent: audio_tab, position: [0, 0] }
       master_volume_label_text: { extends: settings_row_label, parent: master_volume_row, text_key: "settings.master_volume" }

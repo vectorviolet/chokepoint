@@ -41,6 +41,10 @@ Grab a ready-to-play build for your OS from [itch.io](https://umutcanekinci.itch
 
 **Where your saves are.** The downloaded game keeps its settings and saved run in your user-data folder, so they survive an uninstall or an update: `%APPDATA%\VectorViolet\chokepoint\saves` on Windows, `~/Library/Application Support/VectorViolet/chokepoint/saves` on macOS, `~/.local/share/VectorViolet/chokepoint/saves` on Linux (`$XDG_DATA_HOME` if set). In the browser they are in the browser's local storage. Running from source keeps them in a `saves/` folder in the project. Saves from older downloads are not moved over: they are in the `saves` folder inside the old game folder (`chokepoint\_internal\saves` in the Windows zip, inside the app bundle on macOS, `chokepoint/_internal/saves` on Linux); copy `save.json` and `settings.json` into the new folder by hand if you want them. Installing over an old unzipped folder removes them.
 
+## Logs
+
+The game keeps a log of each session (the last 10), with the traceback if it crashes. **Please send the newest ones along with a bug report.** **Settings → Game → Logs → Open folder** shows them; the downloaded game keeps them in `%APPDATA%\VectorViolet\chokepoint\logs` on Windows, `~/Library/Application Support/VectorViolet/chokepoint/logs` on macOS and `~/.local/share/VectorViolet/chokepoint/logs` on Linux (`$XDG_DATA_HOME` if set). Running from source keeps them in a `logs/` folder in the project. The browser version keeps no log files. Nothing is uploaded.
+
 ## Features
 
 - Four towers (rapid gun, homing missile, heavy cannon, plane) with upgrade paths, buy tooltips and a stats panel with upgrade previews.

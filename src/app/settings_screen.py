@@ -17,7 +17,7 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 import pygame
-from pygamine import MenuController, web
+from pygamine import MenuController, logs, web
 from pygamine.util.localization import localization, tr
 
 from app import ui_steps
@@ -34,8 +34,8 @@ from app.settings_tabs import (
     CHECKED,
     DEFAULT_TAB,
     SETTINGS_TABS,
-    WEB_HIDDEN_ROWS,
     SettingsTabs,
+    hidden_rows,
 )
 from app.volume_settings import VOLUME_SETTINGS, VolumeSetting
 from ui.keycaps import CapSpec
@@ -108,7 +108,7 @@ class SettingsScreen:
         self._refresh_window_mode_label()
         self.refresh_frame_rate_label()
         self.refresh_ui_scale_label()
-        self._apply_web_display_rows()
+        self._apply_platform_rows()
         self._refresh_language_label()
         settings_panel = game.panel_manager["settings"]
         self.tabs = SettingsTabs(settings_panel, self.tab)
@@ -241,23 +241,24 @@ class SettingsScreen:
             f"{self.game.ui_scale_step}%"
         )
 
-    def _apply_web_display_rows(self) -> None:
-        """Settings in the browser: the `WEB_HIDDEN_ROWS` (Window size, Frame rate
-        and Skip intro) are hidden (the canvas has a fixed size; the browser paces
-        the frames; there is no splash), and the
-        window mode row becomes the Fullscreen toggle (its caption is set here,
-        in code, so it follows the language through `refresh_language`).
-        Desktop keeps every row as authored, except that the window mode row's
-        checkbox (the browser's Fullscreen box) and click area are hidden."""
+    def _apply_platform_rows(self) -> None:
+        """Hides the rows this platform doesn't show (`hidden_rows()`: in the
+        browser Window size, since the canvas has a fixed size, Frame rate, since
+        the browser paces the frames, Skip intro, since there is no splash, and
+        Logs, since there are no log files). In the browser the window mode row
+        also becomes the Fullscreen toggle (its caption is set here, in code, so
+        it follows the language through `refresh_language`); on the desktop it
+        keeps its arrows, and the browser's checkbox and click area are
+        hidden."""
         settings = self.game.panel_manager["settings"]
+        for row in hidden_rows():
+            settings[f"{row}_row"].active = False
         if not web.is_web():
             settings["window_mode_check_button"].active = False
             settings["window_mode_row_button"].active = False
             return
         for name in ("back_button", "next_button", "value_text"):
             settings[f"window_mode_{name}"].active = False
-        for row in WEB_HIDDEN_ROWS:
-            settings[f"{row}_row"].active = False
         settings["window_mode_label_text"].set_text(
             tr("settings.window_mode_fullscreen")
         )
@@ -279,7 +280,7 @@ class SettingsScreen:
         the browser's Fullscreen caption), in the current language."""
         self._refresh_window_mode_label()
         self.refresh_frame_rate_label()
-        self._apply_web_display_rows()
+        self._apply_platform_rows()
         self._refresh_language_label()
 
     def _refresh_volume_label(self, volume: VolumeSetting) -> None:
@@ -498,6 +499,11 @@ class SettingsScreen:
         self.game.set_language(
             codes[(codes.index(localization.language) + step) % len(codes)]
         )
+
+    @staticmethod
+    def _open_logs_folder(_arg: int | str) -> None:
+        """The Logs row's button: shows the session logs in the file manager."""
+        logs.open_logs_folder()
 
     def _toggle_setting(self, key: str) -> None:
         """A checkbox row's click or Enter/Space: flips toggle `key`."""

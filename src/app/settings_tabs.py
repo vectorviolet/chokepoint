@@ -5,8 +5,8 @@ in config/panels.yaml; a tab's rows are row objects (`<name>_row`, one line of
 the page, the setting's name, value and buttons as its children) whose
 `parent:` is that group, so showing or hiding the group shows or hides the
 rows (a hidden object takes no events and isn't drawn). Layout lives in
-panels.yaml; this module only says which rows each tab has, in order, which the
-browser build hides, and lights the tab and row the mouse or keyboard is on.
+panels.yaml; this module only says which rows each tab has, in order, which are
+hidden on a platform, and lights the tab and row the mouse or keyboard is on.
 
 To fill a tab that has no rows yet: copy a row in panels.yaml into the tab's
 group (`parent: <key>_tab`, its own y), list its name in that tab's `row_names`
@@ -21,7 +21,7 @@ import pygame
 from app.camera_settings import DRAG_SPEED, SCROLL_SPEED
 from app.key_bindings import ACTIONS, LEFT_COLUMN, RIGHT_COLUMN
 from app.volume_settings import VOLUME_SETTINGS
-from pygamine import web
+from pygamine import logs, web
 from ui.settings_backdrop import HOT, IDLE, OPEN, TAB_TEXT_COLORS
 
 DEFAULT_TAB = "display"
@@ -97,20 +97,19 @@ class SettingsTab:
 
     @property
     def visible_row_names(self) -> tuple[str, ...]:
-        """The rows this platform shows (the browser hides `WEB_HIDDEN_ROWS`)."""
-        if not web.is_web():
-            return self.row_names
-        return tuple(name for name in self.row_names if name not in WEB_HIDDEN_ROWS)
+        """The rows this platform shows (all but `hidden_rows()`)."""
+        hidden = hidden_rows()
+        return tuple(name for name in self.row_names if name not in hidden)
 
     @property
     def visible_rows(self) -> tuple[SettingsRow, ...]:
         """The buttons this platform shows, which the keyboard focus visits."""
         platform = "web" if web.is_web() else "desktop"
+        hidden = hidden_rows()
         return tuple(
             row
             for row in self.rows
-            if row.platform in (None, platform)
-            and not (platform == "web" and row.name in WEB_HIDDEN_ROWS)
+            if row.platform in (None, platform) and row.name not in hidden
         )
 
     @property
@@ -127,6 +126,19 @@ class SettingsTab:
 # and Skip intro (the web build never shows the splash). Their buttons leave the
 # keyboard order and the click dispatch, and the rows below close up.
 WEB_HIDDEN_ROWS = ("window_size", "frame_rate", "skip_intro")
+
+# The row with the Logs button, hidden where there is no logs folder to open
+# (the browser, Android, or a session without a log file).
+LOGS_ROW = "logs"
+
+
+def hidden_rows() -> tuple[str, ...]:
+    """The rows this platform doesn't show."""
+    hidden: tuple[str, ...] = WEB_HIDDEN_ROWS if web.is_web() else ()
+    if not logs.can_open_logs_folder():
+        hidden = (*hidden, LOGS_ROW)
+    return hidden
+
 
 # DISPLAY on desktop: window size, window mode, UI scale, frame rate, then the toggles. In the
 # browser the canvas has a fixed size and there are no window modes: the size
@@ -185,11 +197,12 @@ def row_objects(name: str) -> tuple[str, ...]:
 
 
 def close_hidden_rows(objects: dict) -> None:
-    """Moves the rows below a row the browser hides up, in every tab, so the
+    """Moves the rows below a hidden row (`hidden_rows()`) up, in every tab, so the
     visible rows close up (`objects`: the settings panel's object definitions
     from panels.yaml, before they are built). Each hidden row's own pitch (the
     distance to the row below it) is taken out. A row's children move with it.
     A tab in columns (KEYS) closes up each column on its own."""
+    hidden = hidden_rows()
     for tab in SETTINGS_TABS:
         positions = {name: objects[f"{name}_row"]["position"] for name in tab.row_names}
         columns: dict[int, list[str]] = {}
@@ -199,7 +212,7 @@ def close_hidden_rows(objects: dict) -> None:
             ys = [positions[name][1] for name in names]
             taken_out = 0
             for index, name in enumerate(names):
-                if name in WEB_HIDDEN_ROWS:
+                if name in hidden:
                     if index + 1 < len(ys):
                         taken_out += ys[index + 1] - ys[index]
                 else:
@@ -216,6 +229,8 @@ _LANGUAGE_ROW = (
     SettingsRow("language_back_button", "_cycle_language", -1),
     SettingsRow("language_next_button", "_cycle_language", 1),
 )
+
+_LOGS_ROW = (SettingsRow("logs_open_button", "_open_logs_folder", 0),)
 
 _CONTROLS_TOGGLES = toggle_rows("edge_scroll", "drag_pan")
 
@@ -263,8 +278,9 @@ SETTINGS_TABS = (
             "show_tower_ranges_while_placing",
             "hide_tower_panel_while_placing",
             "language",
+            LOGS_ROW,
         ),
-        rows=(*_GAME_TOGGLES, *_LANGUAGE_ROW),
+        rows=(*_GAME_TOGGLES, *_LANGUAGE_ROW, *_LOGS_ROW),
     ),
     SettingsTab(
         "controls",

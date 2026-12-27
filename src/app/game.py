@@ -1,3 +1,4 @@
+import logging
 import random
 from collections.abc import Callable
 from typing import override
@@ -40,16 +41,20 @@ from util.config_loader import (
 )
 from pygamine import Camera
 from pygamine import VersionLabelStyle
+from pygamine import logs
 from pygamine import packaged_data_dir
 from pygamine.util.localization import DEFAULT_LANGUAGE, localization
 from pygamine import web
 from util.paths import resource_path
+from util.session_log import GAME_NAME
 from util.constants import (
     TILE_SIZE,
     TICK_MS,
     MAX_FRAME_MS,
     WIN_WAVE,
 )
+
+logger = logging.getLogger(__name__)
 
 # A mouse press this soon after the window regains focus after a focus-loss
 # pause is the click that refocused it, and is dropped. Later ones are the
@@ -138,8 +143,7 @@ class _PanelLoader(PanelLoader):
                     obj_def["padding"] = ui_steps.scale_padding(
                         obj_def["padding"], self.scale
                     )
-        if web.is_web():
-            close_hidden_rows(data["panels"]["settings"]["objects"])
+        close_hidden_rows(data["panels"]["settings"]["objects"])
 
 
 class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
@@ -157,7 +161,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
     def _make_store(name: str) -> SaveStore:
         """A SaveStore in the packaged build's user-data folder, or SaveStore's own default
         (cwd-relative `saves/`) from source and in the browser."""
-        directory = packaged_data_dir("chokepoint", "saves")
+        directory = packaged_data_dir(GAME_NAME, "saves")
         return (
             SaveStore(name)
             if directory is None
@@ -587,7 +591,13 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         # Read before the splash: it plays its clip through this same
         # GameAudio, and play_music()/stop_music() clear the paused flag.
         muted = self.audio.is_music_paused
-        super().show_splash()
+        try:
+            super().show_splash()
+        except SystemExit:
+            # The window was closed during the splash: the engine quits without
+            # ending the log session, and the next start would report a crash.
+            logs.end_session()
+            raise
         if muted:  # the music toggle was off when the settings were saved
             # The track is not started at all: in the browser a track starts
             # asynchronously, so a pause right after play() came first and was
@@ -874,6 +884,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
     def save_settings(self) -> None:
         """Writes the settings file and remembers what it holds."""
         snapshot = self.settings_snapshot()
+        logger.info("Saving the settings")
         self.settings_store.save(snapshot)
         self._saved_settings = snapshot
 
@@ -993,6 +1004,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         cleared, as if the start/pause button had been pressed. Either way,
         starting again lets the wave manager carry on to the next wave as
         usual."""
+        logger.info("Wave %d cleared", self.game_state.level)
         if not self._open_victory_if_won() and self.auto_pause:
             self._set_started(False)
 
@@ -1009,6 +1021,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         return True
 
     def _trigger_victory(self) -> None:
+        logger.info("Run won at wave %d", self.game_state.level)
         self.game_state.has_won = True
         self._set_started(False)
         self.victory_panel.open()
@@ -1016,6 +1029,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
     # ── game over popup ──────────────────────────────────────────────────────
 
     def _trigger_game_over(self) -> None:
+        logger.info("Run lost at wave %d", self.game_state.level)
         self._set_started(False)
         self.game_over_panel.open()
 

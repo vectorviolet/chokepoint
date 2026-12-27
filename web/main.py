@@ -19,6 +19,12 @@ sys.path.insert(0, str(_ROOT / "src"))
 sys.path.insert(0, str(_ROOT / "src" / "pygamine"))
 os.chdir(_ROOT)
 
+from util.session_log import start_session_log  # noqa: E402
+
+# There are no log files on the web. No `logs.run_guarded` here: under pygbag
+# `asyncio.run` returns at once, so there is nothing to guard.
+start_session_log()
+
 from app.game import Game  # noqa: E402
 
 

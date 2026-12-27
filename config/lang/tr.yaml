@@ -79,11 +79,15 @@ settings:
   keys_swap_ask: "TUŞLAR DEĞİŞTİRİLSİN Mİ?"
   keys_swap_yes: "EVET"
   keys_swap_no: "HAYIR"
+  logs: "GÜNLÜKLER"
+  logs_open: "KLASÖRÜ AÇ"
   reset: "VARSAYILANA DÖN"
 
 # Shown by pygamine itself (Application, F11 and the web notice).
 notice:
   private_window: "İlerleme bu tarayıcıya kaydedilir. Gizli pencereler bunu saklamaz."
+  last_session_crashed: "Oyun geçen sefer beklenmedik şekilde kapandı. Günlükler: Ayarlar > Oyun > Günlükler"
+  last_session_crashed_no_button: "Oyun geçen sefer beklenmedik şekilde kapandı."
 
 window_mode:
   fullscreen: "TAM EKRAN"
