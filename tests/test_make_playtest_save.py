@@ -359,3 +359,12 @@ def test_a_negative_number_of_wrecks_is_refused(script, tmp_path):
     with pytest.raises(SystemExit):
         script.main(["--out", str(tmp_path / "saves"), "--wrecks", "-1"])
     assert not (tmp_path / "saves").exists()
+
+
+def test_shots_pauses_with_shots_in_the_air(script, tmp_path, capsys):
+    script.main(["--out", str(tmp_path / "saves"), "--wrecks", "3", "--shots"])
+    saved = json.loads((tmp_path / "saves" / "save.json").read_text("utf-8"))
+    assert {s["kind"] for s in saved["shots"]} == {"missile", "bomb", "shell"}
+    assert saved["game_state"]["is_started"] is False
+    assert saved["game_state"]["money"] == script.DEFAULT_MONEY
+    assert "shots in the air:" in capsys.readouterr().out

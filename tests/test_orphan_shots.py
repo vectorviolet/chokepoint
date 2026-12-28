@@ -395,9 +395,11 @@ def test_starting_a_new_game_or_loading_drops_orphan_shots(game, tower_config):
     game._tick()
     assert game.orphan_shots
     game._init_wave_manager()  # the save needs one
-    game._save_game()  # shots in flight aren't saved
+    game._save_game()
 
-    game._load_game()
+    game._load_game()  # the saved shell comes back, once
+    assert len(game.orphan_shots) == 1
+    game._start_new_game()
     assert not game.orphan_shots
     game.game_state.is_started = True
     game._tick()

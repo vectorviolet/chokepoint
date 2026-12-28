@@ -24,6 +24,12 @@ Where each file comes from:
   treats as optional is left out, which pins each default, except
   game_state.level: it is kept so the test can tell the wave manager's
   current_level default (the restored level) from the new run's level 1.
+- shots_in_flight: not from a release. The first format with the `shots` key
+  (issue #71, ADR 0013), written by that change's own code, run headless with
+  an isolated save folder: a wave-12 run paused at x2 with missiles, plane
+  bombs and tank shells in the air, some of each kind (bar the shells' tower)
+  from a shooter still there and one from a shooter already gone (a sold
+  missile tower, a removed plane, a killed tank).
 """
 
 import json
@@ -311,6 +317,27 @@ def test_saving_after_loading_a_current_save_writes_the_same_json(new_game, name
     order, with the same values."""
     game = new_game()
     original = load_fixture(game, name)
+    assert json.dumps(saved_data(game)) == json.dumps(original)
+
+
+def test_the_shots_fixture_loads_every_shot_and_saves_the_same_json(new_game):
+    game = new_game()
+    original = load_fixture(game, "shots_in_flight")
+    assert [
+        (s["kind"], s.get("tower"), s.get("after"), s.get("tank"))
+        for s in original["shots"]
+    ] == [
+        ("missile", 0, None, None),
+        ("missile", 1, None, None),
+        ("bomb", 4, None, None),
+        ("missile", None, 0, None),
+        ("bomb", None, 4, None),
+        ("shell", None, None, 4),
+        ("shell", None, None, None),
+    ]
+    assert len(game.orphan_tower_shots) == 2
+    assert len(game.orphan_tank_shells) == 1
+    assert len([s for s in game.shots() if s.outlives_source]) == 7
     assert json.dumps(saved_data(game)) == json.dumps(original)
 
 

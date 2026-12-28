@@ -1,0 +1,232 @@
+{
+  "game_state": {
+    "money": 5750,
+    "lives": 10,
+    "level": 12,
+    "speed": 2,
+    "is_started": false,
+    "plane_level": 2,
+    "has_won": false
+  },
+  "towers": [
+    {
+      "tower_type": 2,
+      "row": 4,
+      "col": 39,
+      "level": 1,
+      "hp": 80,
+      "kills": 0,
+      "money_earned": 0,
+      "position": [
+        2528.0,
+        288.0
+      ]
+    },
+    {
+      "tower_type": 2,
+      "row": 3,
+      "col": 42,
+      "level": 3,
+      "hp": 180,
+      "kills": 0,
+      "money_earned": 0,
+      "position": [
+        2720.0,
+        224.0
+      ]
+    },
+    {
+      "tower_type": 1,
+      "row": 2,
+      "col": 42,
+      "level": 1,
+      "hp": 50,
+      "kills": 0,
+      "money_earned": 0,
+      "position": [
+        2720.0,
+        160.0
+      ]
+    },
+    {
+      "tower_type": 3,
+      "row": 4,
+      "col": 43,
+      "level": 2,
+      "hp": 200,
+      "kills": 0,
+      "money_earned": 0,
+      "position": [
+        2784.0,
+        288.0
+      ]
+    },
+    {
+      "tower_type": 4,
+      "row": 4,
+      "col": 0,
+      "level": 2,
+      "hp": null,
+      "kills": 0,
+      "money_earned": 0,
+      "position": [
+        2572.0,
+        288.0
+      ]
+    }
+  ],
+  "enemies": [
+    {
+      "id": 1,
+      "enemy_type": 2,
+      "position": [
+        2624.0,
+        300.79999999999995
+      ],
+      "hp": 888,
+      "waypoint_index": 1
+    },
+    {
+      "id": 2,
+      "enemy_type": 2,
+      "position": [
+        2624.0,
+        330.79999999999995
+      ],
+      "hp": 900,
+      "waypoint_index": 1
+    },
+    {
+      "id": 3,
+      "enemy_type": 2,
+      "position": [
+        2624.0,
+        360.79999999999995
+      ],
+      "hp": 900,
+      "waypoint_index": 1
+    },
+    {
+      "id": 4,
+      "enemy_type": 5,
+      "position": [
+        2624.0,
+        362.0
+      ],
+      "hp": 2000,
+      "waypoint_index": 1
+    }
+  ],
+  "wave_manager": {
+    "current_level": 12,
+    "spawn_queue": [],
+    "queue_index": 0,
+    "spawn_interval_ms": 1000,
+    "level_finish_pending": false,
+    "count_all_time": 5
+  },
+  "shots": [
+    {
+      "kind": "missile",
+      "level": 1,
+      "damage": 40,
+      "position": [
+        2543.963844486893,
+        288.857265358459
+      ],
+      "angle": 6.233977169054183,
+      "target": 1,
+      "target_position": [
+        2624.0,
+        300.79999999999995
+      ],
+      "tower": 0
+    },
+    {
+      "kind": "missile",
+      "level": 3,
+      "damage": 120,
+      "position": [
+        2707.0137234400727,
+        233.33694947334675
+      ],
+      "angle": 142.25562797583223,
+      "target": 1,
+      "target_position": [
+        2624.0,
+        300.79999999999995
+      ],
+      "tower": 1
+    },
+    {
+      "kind": "bomb",
+      "damage": 200,
+      "radius": 128,
+      "position": [
+        2572.7084374821115,
+        288.0
+      ],
+      "velocity": [
+        0.6095689385410815,
+        0.0
+      ],
+      "age_ms": 36.36363636364695,
+      "tower": 4
+    },
+    {
+      "kind": "missile",
+      "level": 2,
+      "damage": 70,
+      "position": [
+        2704.036155513107,
+        288.857265358459
+      ],
+      "angle": 173.76602283094581,
+      "target": 1,
+      "target_position": [
+        2624.0,
+        300.79999999999995
+      ],
+      "tower": null,
+      "after": 0
+    },
+    {
+      "kind": "bomb",
+      "damage": 200,
+      "radius": 128,
+      "position": [
+        2432.7084374821115,
+        288.0
+      ],
+      "velocity": [
+        0.6095689385410815,
+        0.0
+      ],
+      "age_ms": 36.36363636364695,
+      "tower": null,
+      "after": 4
+    },
+    {
+      "kind": "shell",
+      "damage": 20,
+      "position": [
+        2554.0518213040345,
+        307.2674928394419
+      ],
+      "angle": -143.51398792975064,
+      "target": 0,
+      "tank": 4
+    },
+    {
+      "kind": "shell",
+      "damage": 20,
+      "position": [
+        2564.062390165537,
+        325.94063965332566
+      ],
+      "angle": -133.5461045348911,
+      "target": 0,
+      "tank": null
+    }
+  ]
+}

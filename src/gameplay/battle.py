@@ -78,7 +78,7 @@ class OrphanShot:
         return not any(b is self.shot for b in self.source.bullets)
 
 
-def _in_flight(source) -> list:
+def in_flight(source) -> list:
     """`source`'s shots that outlive it: those still in flight. Instant
     hits and cosmetic flashes (no `outlives_source`) go with their source."""
     return [
@@ -275,6 +275,31 @@ class BattleSimulation:
         """Every OrphanShot in flight: towers' shots, then tanks' shells."""
         return [*self._orphan_tower_shots, *self._orphan_tank_shells]
 
+    @property
+    def orphan_tower_shots(self) -> list:
+        """Towers' orphan shots, in update order."""
+        return list(self._orphan_tower_shots)
+
+    @property
+    def orphan_tank_shells(self) -> list:
+        """Tanks' orphan shells, in update order."""
+        return list(self._orphan_tank_shells)
+
+    def restore_orphan_shot(self, source, shot, after=None) -> None:
+        """Puts back a saved orphan of a tower (`after` as in OrphanShot),
+        behind those already there: restore them in their saved order."""
+        source.bullets.append(shot)
+        orphan = OrphanShot(source, shot, after)
+        self._orphan_tower_shots = [*self._orphan_tower_shots, orphan]
+
+    def restore_orphan_shell(self, source, shell) -> None:
+        """restore_orphan_shot() for a tank's shell."""
+        source.bullets.append(shell)
+        self._orphan_tank_shells = [
+            *self._orphan_tank_shells,
+            OrphanShot(source, shell),
+        ]
+
     def shots(self) -> Iterator:
         """Every shot object the battle draws: towers' (a plane's bombs
         included), armed enemies', and the orphans'. Muzzle flashes are among
@@ -297,7 +322,7 @@ class BattleSimulation:
         before it in `towers` (None: it was first). Its shots in flight
         carry on in its place in the update order: right after `after`'s
         shots and orphans, ahead of the orphans that updated after it."""
-        shots = _in_flight(tower)
+        shots = in_flight(tower)
         orphans = self._orphan_tower_shots
         followers = [o for o in orphans if o.after is tower]
         if not shots and not followers:
@@ -319,7 +344,7 @@ class BattleSimulation:
     def _tank_removed(self, enemy) -> list:
         """`enemy` died or escaped: a tank's shells in flight carry on.
         Returns their new OrphanShots."""
-        new = [OrphanShot(enemy, shell) for shell in _in_flight(enemy)]
+        new = [OrphanShot(enemy, shell) for shell in in_flight(enemy)]
         if new:
             self._orphan_tank_shells = [*self._orphan_tank_shells, *new]
         return new
@@ -334,8 +359,8 @@ class BattleSimulation:
             ]
 
     def _clear_orphan_shots(self) -> None:
-        """The battle is reset (new game, load, a new demo run): shots in
-        flight aren't saved."""
+        """The battle is reset (new game, load, a new demo run): the orphan
+        shots go with it. A load then puts the saved ones back."""
         self._orphan_tower_shots = ()
         self._orphan_tank_shells = ()
 

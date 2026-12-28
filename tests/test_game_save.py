@@ -81,6 +81,10 @@ def make_game_panel():
 
 
 class FakeGame(GameSaveMixin):
+    # No shots in flight: what the save asks BattleSimulation for.
+    orphan_tower_shots: tuple = ()
+    orphan_tank_shells: tuple = ()
+
     def __init__(
         self,
         tower_config,
@@ -373,7 +377,6 @@ def test_load_and_new_game_share_the_start_of_a_run_in_the_same_order(
         "bomb_impacts.clear",
         "hit_feedback.clear",
         "death_feedback.clear",
-        "_clear_orphan_shots",
         "life_lost_feedback.clear",
     ]
     for start in ("_load_game", "_start_new_game"):
@@ -383,6 +386,8 @@ def test_load_and_new_game_share_the_start_of_a_run_in_the_same_order(
         getattr(game, start)()
         first = game.calls.index(expected[0])
         assert game.calls[first : first + len(expected)] == expected
+        # The run before's shots go first: a load then puts the saved ones in.
+        assert game.calls[0] == "_clear_orphan_shots"
         assert game.calls[-1] == "_show_path_entrance"
         assert game.panel_manager.current_panel == "game"
         assert game.tower_controller.buying_tower_type == 0
