@@ -44,6 +44,10 @@ After trying it, the same day:
   shapes, and the late levels hit the same ground twice. Three levels spread widely apart were
   rejected: they only made the line wider.
 - **The arrows move,** from the start of the route to its end.
+- **The button shows the plane the player has,** as the old buy button did.
+- **The bigger plane arrives at Bombs level 3** instead of 4; level 4 is the same plane, slightly
+  larger. A look only. So that each level is still larger than the one before without the planes
+  of a squadron touching, the sizes are 85, 90, 95 and 100% of the picture (Claude's choice).
 
 Choices made by Claude while building it, for review:
 

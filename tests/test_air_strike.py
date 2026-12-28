@@ -787,6 +787,44 @@ def test_aiming_builds_the_explosion_ahead_of_the_first_bomb(game):
     assert size in cache._frames_by_size
 
 
+def button_color(game) -> str:
+    """Which plane the button shows, by its picture's color."""
+    color = game.skill_bar.icon.get_at(game.skill_bar.icon.get_rect().center)
+    if color.g > color.r + 50:
+        return "green"
+    return "gray"
+
+
+def test_the_button_shows_the_plane_of_the_bombs_level(game, new_game):
+    locked = game.skill_bar.icon
+    assert button_color(game) == "gray"
+    unlocked(game)
+    first = game.skill_bar.icon
+    assert first is not locked
+    unlocked(game, bombs=2)
+    assert game.skill_bar.icon is first
+    money = game.game_state.money
+    tap(game, UPGRADES_KEY)
+    click(game, game.skill_bar.buy_rect("bombs").center)
+    assert game.game_state.money < money
+    assert button_color(game) == "green"
+    game._save_game()
+
+    loaded = new_game()
+    loaded._load_game()
+    assert button_color(loaded) == "green"
+    started(loaded)  # a new game
+    assert button_color(loaded) == "gray"
+    assert not loaded.game_state.air_strike.unlocked
+
+
+def test_the_plane_grows_with_every_bombs_level(game):
+    config = game.strike_config
+    assert config.sprites == [1, 1, 2, 2]
+    assert config.scales == sorted(set(config.scales))
+    assert max(config.scales) <= 1.0
+
+
 # ── saves ────────────────────────────────────────────────────────────────────
 
 

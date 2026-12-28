@@ -87,6 +87,19 @@ class _Button:
         return pygame.Rect(0, 0, 0, 0) if bar is None else bar.button_rect
 
 
+def _rimmed(image: pygame.Surface, width: int) -> pygame.Surface:
+    """`image` with a white rim of `width` px around its shape."""
+    shape = pygame.mask.from_surface(image).to_surface(
+        setcolor=RIM, unsetcolor=(0, 0, 0, 0)
+    )
+    rimmed = pygame.Surface(image.get_size(), pygame.SRCALPHA)
+    for dx in (-width, 0, width):
+        for dy in (-width, 0, width):
+            rimmed.blit(shape, (dx, dy))
+    rimmed.blit(image, (0, 0))
+    return rimmed
+
+
 class SkillBar:
     def __init__(
         self,
@@ -309,12 +322,28 @@ class SkillBar:
             "maxed": full,
         }
 
-    def _make_icons(self) -> dict[bool, pygame.Surface]:
-        """The plane on the button, nose up; gray while locked."""
-        plane = pygame.transform.rotate(self._assets.get_image("tower_4_lvl1"), 90)
+    def _make_icons(self) -> dict[int | None, pygame.Surface]:
+        """The button's planes, nose up: each Bombs level's picture, by its
+        number, and under None the first one grayed, for the locked button."""
         size = self._px(RADIUS * 1.35)
-        plane = pygame.transform.smoothscale(plane, (size, size))
-        return {True: plane, False: grayed(plane)}
+        first = self._strike.config.sprites[0]
+        icons: dict[int | None, pygame.Surface] = {}
+        for sprite in set(self._strike.config.sprites):
+            plane = self._assets.get_image(f"tower_4_lvl{sprite}")
+            plane = pygame.transform.rotate(plane, 90)
+            icon = pygame.transform.smoothscale(plane, (size, size))
+            # The later plane is as green as the button: rim it in white.
+            icons[sprite] = icon if sprite == first else _rimmed(icon, self._px(3))
+        icons[None] = grayed(icons[first])
+        return icons
+
+    @property
+    def icon(self) -> pygame.Surface:
+        """The plane the player has now."""
+        state = self._strike.state
+        if not state.unlocked:
+            return self._icons[None]
+        return self._icons[self._strike.config.sprites[state.levels["bombs"] - 1]]
 
     def draw(self, surface: pygame.Surface) -> None:
         if self.rect.top >= self._canvas[1]:
@@ -340,7 +369,7 @@ class SkillBar:
         elif hovered and self._can_pay(self._strike.config.price):
             fill = (135, 135, 135)
         pygame.draw.circle(surface, fill, button.center, radius)
-        icon = self._icons[state.unlocked]
+        icon = self.icon
         surface.blit(icon, icon.get_rect(center=button.center))
         if state.cooldown_left_ms > 0:
             self._draw_cooldown(surface, button)
