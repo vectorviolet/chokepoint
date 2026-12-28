@@ -1,11 +1,13 @@
-"""Tooltips on the control panel's buttons that have a key: the button's name and
-its keycap (ui/keycaps.py, the look of Settings > KEYS), after the pointer has
+"""Tooltips on the buttons that have a key, those of the control panel and the
+tower info panel's two: the button's name and its keycap (ui/keycaps.py, the look of Settings > KEYS), after the pointer has
 rested on the button for pygamine's delay (0.4 s).
 
 The tooltip is pygamine's `Tooltip` (its ADR 0004), with three changes: the key
-is the game's drawn keycap instead of an icon, it sits left of the control
-panel (the panel is at the screen's right edge, its buttons one below the
-other), and its name follows what the button does now (Start or Pause).
+is the game's drawn keycap instead of an icon, it sits beside the button's panel
+(left of the control panel, which is at the screen's right edge with its buttons
+one below the other; right of the tower info panel, at the left edge), and its
+name follows what the button does now (Start or Pause, Upgrade or Repair). A
+maxed tower's upgrade button has none.
 
 The tooltips aren't panel objects, so they take no clicks and don't change the
 cursor. `Game` runs them: events, one `update()` a frame and `draw()` over the
@@ -13,7 +15,7 @@ HUD and under the popups; `hide()` when the HUD takes no hover. The tower buy
 buttons have their own tooltip (ui/buy_tooltip.py).
 """
 
-from typing import Any
+from typing import Any, Callable
 
 import pygame
 from pygamine import ALPHA_BLIT, PanelManager
@@ -23,7 +25,9 @@ from pygamine.ui_widgets.tooltip import Tooltip, TooltipManager
 from app.key_bindings import KeyBindings
 from app.key_caps import cap_for
 from domain.game_state import GameState
+from gameplay.towers.base_tower import BaseTower
 from ui.keycaps import TOOLTIP_SCALE, KeycapRenderer
+from ui.tower_info import SELL_BUTTON, UPGRADE_BUTTON
 
 # The control panel's buttons that have a key, top to bottom.
 BUTTONS = (
@@ -33,11 +37,13 @@ BUTTONS = (
     "upgrade_plane_button",
     "repair_all_button",
 )
+# The tower info panel's buttons.
+TOWER_BUTTONS = (UPGRADE_BUTTON, SELL_BUTTON)
 FONT_SIZE = 30  # like the buy tooltip's name (panels.yaml, tower_info_title)
 TEXT_COLOR = (255, 255, 255)
 BACKGROUND = (50, 50, 50, 230)
 PADDING = 12
-GAP = 12  # between the parts, and between the tooltip and the control panel
+GAP = 12  # between the parts, and between the tooltip and the button's panel
 
 
 def content(button: str, game_state: GameState) -> tuple[str, str | None]:
@@ -58,6 +64,19 @@ def content(button: str, game_state: GameState) -> tuple[str, str | None]:
     return "settings.key_repair_all", "repair_all"
 
 
+def tower_content(button: str, tower: BaseTower | None) -> tuple[str, str] | None:
+    """content() for a button of the tower info panel on `tower`'s panel. None:
+    no tooltip (the upgrade button of a maxed tower, which does nothing)."""
+    if button == SELL_BUTTON:
+        return "hud.sell", "sell_tower"
+    assert button == UPGRADE_BUTTON, button
+    if tower is not None and tower.is_destroyed():
+        return "hud.repair", "upgrade_tower"
+    if tower is not None and tower.is_max_level():
+        return None
+    return "hud.upgrade", "upgrade_tower"
+
+
 class ButtonTooltip(Tooltip):
     """One button's tooltip."""
 
@@ -71,10 +90,12 @@ class ButtonTooltip(Tooltip):
         *,
         beside: Any,
         keycaps: KeycapRenderer,
+        on_right: bool = False,
     ) -> None:
         # Set first: the engine's __init__ already reads the properties below.
         self._beside = beside
         self._keycaps = keycaps
+        self._on_right = on_right
         super().__init__(manager, target, bounds, text_key, action)
 
     @property
@@ -95,12 +116,17 @@ class ButtonTooltip(Tooltip):
             self.refresh()
 
     def _place(self) -> None:
-        """Left of the control panel, level with the button's middle, clamped
-        inside the screen (the engine would put it over the next button)."""
-        target = self.target.rect
+        """Beside the button's panel (left of it, or right with `on_right`),
+        level with the button's middle, clamped inside the screen (the engine
+        would put it over the next button)."""
+        target, panel = self.target.rect, self._beside.rect
         placed = pygame.Rect((0, 0), self.rect.size)
-        left_edge = min(target.left, self._beside.rect.left)
-        placed.midright = (left_edge - self.manager.gap, target.centery)
+        if self._on_right:
+            right_edge = max(target.right, panel.right)
+            placed.midleft = (right_edge + self.manager.gap, target.centery)
+        else:
+            left_edge = min(target.left, panel.left)
+            placed.midright = (left_edge - self.manager.gap, target.centery)
         placed.clamp_ip(self.bounds)
         self.rect.topleft = placed.topleft
 
@@ -112,7 +138,7 @@ class ButtonTooltip(Tooltip):
 
 
 class HudTooltips:
-    """The control panel's tooltips, built anew with each panel rebuild."""
+    """The buttons' tooltips, built anew with each panel rebuild."""
 
     def __init__(
         self,
@@ -124,7 +150,9 @@ class HudTooltips:
         key_bindings: KeyBindings,
         mouse: Mouse,
         font_path: str,
+        selected_tower: Callable[[], BaseTower | None],
     ) -> None:
+        self._selected_tower = selected_tower
         self._game_state = game_state
         self._key_bindings = key_bindings
         self._mouse = mouse
@@ -155,17 +183,31 @@ class HudTooltips:
         )
         keycaps = KeycapRenderer(self._font_path, TOOLTIP_SCALE * ui_scale)
         panel = panel_manager["game"]
+        bounds = pygame.Rect((0, 0), canvas)
         self.tooltips = {
             name: ButtonTooltip(
                 manager,
                 panel[name],
-                pygame.Rect((0, 0), canvas),
+                bounds,
                 *content(name, self._game_state),
                 beside=panel["control_panel_bg"],
                 keycaps=keycaps,
             )
             for name in BUTTONS
         }
+        for name in TOWER_BUTTONS:
+            # Any content does until update() reads the selected tower's.
+            start = tower_content(name, None)
+            assert start is not None
+            self.tooltips[name] = ButtonTooltip(
+                manager,
+                panel[name],
+                bounds,
+                *start,
+                beside=panel["tower_info_bg"],
+                keycaps=keycaps,
+                on_right=True,
+            )
 
     @property
     def current(self) -> str | None:
@@ -182,9 +224,19 @@ class HudTooltips:
         for tooltip in self.tooltips.values():
             tooltip.handle_event(event, self._mouse.position)
 
-    def update(self) -> None:
+    def update(self, *, controls: bool = True, tower_info: bool = True) -> None:
+        """One frame. A panel that is slid away (its flag False) has none."""
+        tower = self._selected_tower()
+        new: tuple[str, str | None] | None
         for name, tooltip in self.tooltips.items():
-            tooltip.set_content(*content(name, self._game_state))
+            if name in TOWER_BUTTONS:
+                shown, new = tower_info, tower_content(name, tower)
+            else:
+                shown, new = controls, content(name, self._game_state)
+            if not shown or new is None:
+                tooltip.on_hidden()
+                continue
+            tooltip.set_content(*new)
             tooltip.update()
 
     def draw(self, surface: pygame.Surface) -> None:

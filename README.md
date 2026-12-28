@@ -100,9 +100,9 @@ The keys below are the defaults; change them in Settings > KEYS (Esc, F11, the a
 | Pick a tower to buy | Click it in the bottom bar, or press 1–4 |
 | Place it / cancel | Left click a green tile / right click |
 | Inspect a tower, plane or enemy | Left click it |
-| Upgrade or sell a tower | Click the tower, then the arrow or the money bag in its info panel |
+| Upgrade or sell a tower | Click the tower, then the arrow or the money bag in its info panel, or press E / X |
 | Clear a bush, plant or rock | Click it, then Clear in its panel |
-| Repair a wrecked tower | Click the wreck, then the wrench in its info panel |
+| Repair a wrecked tower | Click the wreck, then the wrench in its info panel, or press E |
 | Repair all wrecks | R, or the wrench button |
 | Keep placing | Shift, or the circular-arrows button |
 | Start / pause the rounds | Space, or the play button |

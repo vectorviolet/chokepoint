@@ -9,6 +9,8 @@ keys side by side, so it moves by position:
                                                hide HUD
              BUY TOWERS   1 2 3 4              repair all
                                                upgrade planes
+                          upgrade / repair     (pause menu)
+                          sell tower           (fullscreen)
     Back                                                   Reset
 
 A table (made from the lists of tabs, stops and keys) says where each stop
@@ -18,7 +20,13 @@ on a tab button enters that tab, and left and right on a list or slider row
 change its value.
 """
 
-from app.key_bindings import KEY_ROWS, MOVE_ACTIONS, TOWER_ACTIONS, is_fixed_action
+from app.key_bindings import (
+    KEY_ROWS,
+    MOVE_ACTIONS,
+    SELECTED_TOWER_ROWS,
+    TOWER_ACTIONS,
+    is_fixed_action,
+)
 from app.menu_actions import DOWN, LEFT, RIGHT, UP
 
 Table = dict[str, dict[str, str]]
@@ -56,17 +64,21 @@ def keys_table(tabs: list[str], open_tab: str) -> Table:
     up, down, left, right = (_key(action) for action in MOVE_ACTIONS)
     one, two, three, four = (_key(action) for action in TOWER_ACTIONS)
     rows = [_key(name) for name in KEY_ROWS if not is_fixed_action(name)]
+    upgrade, sell = (_key(name) for name in SELECTED_TOWER_ROWS)
     table: Table = {
         **_strip(tabs),
         up: {UP: open_tab, DOWN: down, LEFT: open_tab, RIGHT: rows[0]},
         left: {UP: up, DOWN: one, LEFT: open_tab, RIGHT: down},
         down: {UP: up, DOWN: two, LEFT: left, RIGHT: right},
         right: {UP: up, DOWN: three, LEFT: down, RIGHT: rows[1]},
-        one: {UP: left, DOWN: "back", LEFT: open_tab, RIGHT: two},
-        two: {UP: down, DOWN: "back", LEFT: one, RIGHT: three},
-        three: {UP: right, DOWN: "back", LEFT: two, RIGHT: four},
-        four: {UP: right, DOWN: "back", LEFT: three, RIGHT: rows[-1]},
-        "back": {UP: one, RIGHT: "reset"},
+        one: {UP: left, DOWN: upgrade, LEFT: open_tab, RIGHT: two},
+        two: {UP: down, DOWN: upgrade, LEFT: one, RIGHT: three},
+        three: {UP: right, DOWN: upgrade, LEFT: two, RIGHT: four},
+        four: {UP: right, DOWN: upgrade, LEFT: three, RIGHT: rows[-1]},
+        # Right of them is the nearest row that can be rebound.
+        upgrade: {UP: one, DOWN: sell, LEFT: open_tab, RIGHT: rows[-1]},
+        sell: {UP: upgrade, DOWN: "back", LEFT: open_tab, RIGHT: rows[-1]},
+        "back": {UP: sell, RIGHT: "reset"},
         "reset": {UP: rows[-1], LEFT: "back"},
     }
     # The right column is walked up and down; left goes to the group beside:

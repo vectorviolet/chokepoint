@@ -174,6 +174,7 @@ class GameEventsMixin:
             event, self.mouse.position, ended_drag=ended_drag
         )
         self._handle_tower_action_buttons(event)
+        self._handle_tower_action_keys(event)
         self._handle_clear_button(event)
         self._handle_upgrade_plane_button(event)
         self._handle_repair_all_button(event)
@@ -291,13 +292,32 @@ class GameEventsMixin:
         clicked = [b for b in buttons if self.activate(b, event, sound=False)]
         if not clicked or self._action_press != (clicked[0], self._selected_tower()):
             return
+        self._act_on_selected_tower(clicked[0], sell=clicked[0] is buttons[1])
+
+    def _handle_tower_action_keys(self, event) -> None:
+        """The keys of the tower panel's two buttons (E: upgrade or repair, X:
+        sell), under the same rules as the other hotkeys. They also work while
+        the panel is hidden with the HUD."""
+        for action, name in (
+            ("upgrade_tower", UPGRADE_BUTTON),
+            ("sell_tower", SELL_BUTTON),
+        ):
+            if self._is_plain_press(event, action):
+                if self._selected_tower() is not None:
+                    self._action_press = None  # a mouse press held meanwhile is over
+                button = self.panel_manager["game"][name]
+                self._act_on_selected_tower(button, sell=name == SELL_BUTTON)
+
+    def _act_on_selected_tower(self, button, *, sell: bool) -> None:
+        """Upgrades (repairs) or sells the selected tower, for a click on
+        `button` or its key; nothing while a tower is being placed."""
         if self.tower_controller.is_construct_mode():
             return
-        if clicked[0] is buttons[1]:
+        if sell:
             self.tower_controller.sell_selected()  # its coin clink is the sound
         elif self.tower_controller.upgrade_or_repair_selected():
-            self.play_click(clicked[0])
-        # At once, so a second click in the same frame meets the new state.
+            self.play_click(button)
+        # At once, so a second press in the same frame meets the new state.
         self.tower_info.show(self._selected_tower())
 
     def _handle_clear_button(self, event) -> None:

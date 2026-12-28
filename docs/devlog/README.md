@@ -77,6 +77,7 @@ PR. "Owner" is the project owner; "Claude" is the Claude Code session that imple
 | 2026-12-28 | [Clear obstacles for money](2026-12-28-clear-obstacles.md) | Gameplay, UI | #20, PR #279 |
 | 2026-12-28 | [Every menu by keyboard alone](2026-12-28-keyboard-navigation.md) | UI, controls | #271, PR #278 |
 | 2026-12-28 | [Upgrade and sell buttons move into the tower info panel](2026-12-28-tower-buttons-in-the-panel.md) | UI | #32, PR #273 |
+| 2026-12-28 | [Keys for the selected tower: upgrade, repair, sell](2026-12-28-tower-keys.md) | Controls, UI | #272, PR #280 |
 <!-- index:end -->
 
 ## Adding an entry
