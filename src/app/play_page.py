@@ -163,6 +163,7 @@ class PlayPage:
             popup.is_open = self.popup.is_open
         popup.rebind(self.game.panel_manager)
         self.popup = popup
+        self._block_page(popup.is_open)
         self.refresh()
         if focus is not None:
             self._menu.focus(focus)
@@ -303,12 +304,18 @@ class PlayPage:
         self.deleting = slot
         self._menu.focus_slot(SLOTS.index(slot))
         self._menu.focus(len(SLOTS) + SLOTS.index(slot))  # back to the bin after
-        for button in (*self._cards, *self._bins):
-            button.blocked = True
-            button.clear_hover()
-        self._unlight_behind()
+        self._block_page(True)
         self.popup.open()
         self.refresh()
+
+    def _block_page(self, blocked: bool) -> None:
+        """Whether the question is over the cards and bins."""
+        for button in (*self._cards, *self._bins):
+            button.blocked = blocked
+            if blocked:
+                button.clear_hover()
+        if blocked:
+            self._unlight_behind()
 
     def _unlight_behind(self) -> None:
         """Back and the music button are ordinary buttons, which the mouse
@@ -319,8 +326,7 @@ class PlayPage:
     def _close_question(self) -> None:
         assert self.popup is not None
         self.deleting = None
-        for button in (*self._cards, *self._bins):
-            button.blocked = False
+        self._block_page(False)
         self.popup.close()
 
     def _delete(self) -> None:

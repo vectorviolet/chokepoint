@@ -349,6 +349,8 @@ def test_the_question_survives_a_rebuild(game):
     game.update()
     assert game.play_page.open_popup is not None
     assert focused(game) == "delete_confirm"
+    motion(game, page(game)["slot1_card"].rect.center)
+    assert "slot1_card" not in lit(game)
     tap(game, ENTER)
     assert raw(game, 2) is None
 
