@@ -47,6 +47,9 @@ class GameSaveMixin:
         shots = shots_to_save(cast("Game", self))
         if shots:  # no key at all without one
             data["shots"] = shots
+        cleared = self.tilemap.cleared_to_save()
+        if cleared:  # no key at all without one
+            data["cleared_obstacles"] = cleared
         self.save_store.save(data)
 
     # ── load ─────────────────────────────────────────────────────────────────
@@ -60,6 +63,8 @@ class GameSaveMixin:
 
         self._clear_orphan_shots()  # none left from the run before
         self.game_state.restore(data.get("game_state", {}))
+        # Before the towers: one on a cleared tile must not be refunded.
+        self.tilemap.restore_cleared(data.get("cleared_obstacles"))
         towers = self._restore_towers(data.get("towers", []))
         self._restore_enemies(data.get("enemies", []))
         self.wave_manager.restore(
@@ -150,6 +155,7 @@ class GameSaveMixin:
         self.towers.clear()
         self.enemies.clear()
         self.game_state.reset(self._starting_money, self._starting_lives)
+        self.tilemap.restore_obstacles()
         self._init_wave_manager()
         self._log_run_start("new game")
         self._enter_run()

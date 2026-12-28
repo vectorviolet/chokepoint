@@ -87,6 +87,7 @@ def test_every_english_key_is_used_or_built_from_a_known_pattern():
         r"tower_[1-4]\.(name|strength|weakness)",
         r"pause\.music_(on|off)",
         r"tower_info\.(kills|earned|range|min_range|damage|fire_rate|hp|plane_\w+)",
+        r"obstacle\.(bush|plant|rock)",  # config/obstacles.yaml kinds
         r"settings\.(on|off)",
         r"settings\.key_(move_(up|down|left|right)|tower_[1-4])",  # the swap question
     )

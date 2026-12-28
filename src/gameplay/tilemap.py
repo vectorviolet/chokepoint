@@ -20,10 +20,16 @@ TMX conventions this loader expects:
   assert; zero-area objects are ignored). Their bounds block construction, even
   when they have no image. A hidden group, or a hidden object, is ignored: it
   neither draws nor blocks.
+
+An obstacle whose picture has a kind in config/obstacles.yaml can be cleared for
+money (`clear()`), which frees its tiles until `restore_obstacles()`. Its identity,
+also in the saves (ADR 0014), is the object's Tiled id.
 """
 
 from __future__ import annotations
 
+import copy
+import logging
 from dataclasses import dataclass
 from math import ceil, floor
 from pathlib import Path
@@ -36,20 +42,29 @@ import pytmx
 
 from pygamine import TiledMap
 
+from domain.game_state import ObstacleKind
+from util.config_loader import load_obstacle_kinds
+
+logger = logging.getLogger(__name__)
+
 
 _WAY_LAYER = "Road"
 _MARKERS_GROUP = "Markers"
 _PATHS_GROUP = "Paths"
 _OBSTACLES_GROUP = "Obstacles"
 _UNSUPPORTED_SHAPE_TAGS = ("polygon", "polyline", "ellipse", "point")
+_FLIP_BITS = 0xF0000000  # the flip flags Tiled keeps in a gid's top bits
 
 
 @dataclass(frozen=True)
 class Obstacle:
-    """A static map obstacle: its art (None for a bare rectangle) and its bounds."""
+    """A static map obstacle: its art (None for a bare rectangle), its bounds, its
+    Tiled object id and what it is (None: it can't be cleared)."""
 
     image: pygame.Surface | None
     bounds: pygame.FRect
+    id: int
+    kind: ObstacleKind | None = None
 
 
 class Tilemap(TiledMap):
@@ -60,8 +75,13 @@ class Tilemap(TiledMap):
         self.waypoints: list[Vector2] = self._load_first_path()
         self._spawn_col, self._spawn_row = self._load_marker("spawn")
         self._unsupported_shape_ids = self._find_unsupported_shape_ids(tmx_path)
-        self.obstacles: list[Obstacle] = self._load_obstacles()
+        self._kinds_by_id = self._find_kinds(tmx_path)
+        self._all_obstacles = self._load_obstacles()
+        # The obstacles still standing: what is drawn and what blocks.
+        self.obstacles: list[Obstacle] = list(self._all_obstacles)
         self.buildable_grid: list[list[bool]] = self._compute_buildable()
+        # The map with every obstacle, baked once and shared with copies.
+        self._uncleared_surfaces: dict[bool, pygame.Surface] = {}
 
     # ── loaders ───────────────────────────────────────────────────────────
 
@@ -104,9 +124,32 @@ class Tilemap(TiledMap):
                     continue  # zero-area objects neither draw nor block
                 # pytmx already converts tile-object y from bottom to top.
                 bounds = pygame.FRect(obj.x, obj.y, obj.width, obj.height)
-                obstacles.append(Obstacle(self._obstacle_image(obj, bounds), bounds))
+                obstacles.append(
+                    Obstacle(
+                        self._obstacle_image(obj, bounds),
+                        bounds,
+                        obj.id,
+                        self._kinds_by_id.get(obj.id),
+                    )
+                )
 
         return obstacles
+
+    @staticmethod
+    def _find_kinds(tmx_path: str | Path) -> dict[int, ObstacleKind]:
+        """Obstacle object id -> its kind, from the tileset gid in the .tmx
+        (pytmx renumbers gids, so it can't tell)."""
+        kinds = load_obstacle_kinds()
+        root = ElementTree.parse(tmx_path).getroot()
+        found = {}
+        for group in root.iter("objectgroup"):
+            if group.get("name") != _OBSTACLES_GROUP:
+                continue
+            for obj in group.iter("object"):
+                kind = kinds.get(int(obj.get("gid", 0)) & ~_FLIP_BITS)
+                if kind is not None:
+                    found[int(obj.get("id", 0))] = kind
+        return found
 
     @staticmethod
     def _obstacle_image(
@@ -152,13 +195,9 @@ class Tilemap(TiledMap):
                     grid[y][x] = False
 
         for obs in self.obstacles:
-            bounds = obs.bounds
-            first_col = max(0, floor(bounds.left / self.tile_size))
-            first_row = max(0, floor(bounds.top / self.tile_size))
-            end_col = min(self.cols, ceil(bounds.right / self.tile_size))
-            end_row = min(self.rows, ceil(bounds.bottom / self.tile_size))
-            for row in range(first_row, end_row):
-                for col in range(first_col, end_col):
+            rows, cols = self.cells(obs)
+            for row in rows:
+                for col in cols:
                     grid[row][col] = False
 
         return grid
@@ -166,11 +205,89 @@ class Tilemap(TiledMap):
     @override
     def pre_render(self, alpha: bool = False) -> pygame.Surface:
         """Bake static obstacle images into the map before the base class caches it."""
+        uncleared = len(self.obstacles) == len(self._all_obstacles)
+        if uncleared and alpha in self._uncleared_surfaces:
+            return self._uncleared_surfaces[alpha]
         surface = super().pre_render(alpha=alpha)
         for obs in self.obstacles:
             if obs.image is not None:
                 surface.blit(obs.image, (floor(obs.bounds.left), floor(obs.bounds.top)))
+        if uncleared:
+            self._uncleared_surfaces[alpha] = surface
         return surface
+
+    # ── clearing ──────────────────────────────────────────────────────────
+
+    def cells(self, obstacle: Obstacle) -> tuple[range, range]:
+        """The (rows, cols) of the tiles `obstacle` blocks: every one its bounds
+        intersect, clipped to the map."""
+        bounds, size = obstacle.bounds, self.tile_size
+        rows = range(
+            max(0, floor(bounds.top / size)), min(self.rows, ceil(bounds.bottom / size))
+        )
+        cols = range(
+            max(0, floor(bounds.left / size)), min(self.cols, ceil(bounds.right / size))
+        )
+        return rows, cols
+
+    def clearable_at(self, row: int, col: int) -> Obstacle | None:
+        """The standing obstacle with a kind that covers tile (row, col), the one
+        drawn on top if several do; None."""
+        for obstacle in reversed(self.obstacles):
+            rows, cols = self.cells(obstacle)
+            if obstacle.kind is not None and row in rows and col in cols:
+                return obstacle
+        return None
+
+    def clear(self, *obstacles: Obstacle) -> None:
+        """Removes `obstacles` from the map: their tiles are free unless something
+        else blocks them, and the next draw bakes the map without them."""
+        ids = {obstacle.id for obstacle in obstacles}
+        self._set_standing([o for o in self.obstacles if o.id not in ids])
+
+    def restore_obstacles(self) -> None:
+        """Every obstacle back, as a new run has them."""
+        if len(self.obstacles) != len(self._all_obstacles):
+            self._set_standing(list(self._all_obstacles))
+
+    def _set_standing(self, obstacles: list[Obstacle]) -> None:
+        self.obstacles = obstacles
+        self.buildable_grid = self._compute_buildable()
+        self._native_surface = None  # baked again, once, by the next draw()
+        self._scaled_surface = None
+
+    def pristine_copy(self) -> Tilemap:
+        """This map with every obstacle and a cleared state of its own, for the
+        menu demo. The baked map is shared while nothing is cleared."""
+        other = copy.copy(self)
+        other._set_standing(list(self._all_obstacles))
+        return other
+
+    def cleared_to_save(self) -> list[int]:
+        """The ids of the cleared obstacles, sorted."""
+        standing = {obstacle.id for obstacle in self.obstacles}
+        return sorted(o.id for o in self._all_obstacles if o.id not in standing)
+
+    def restore_cleared(self, saved: object) -> None:
+        """Clears what a save's `cleared_to_save()` names, on top of every
+        obstacle back (`saved` None: a save without any). An entry that names no
+        clearable obstacle of this map is skipped with a warning."""
+        self.restore_obstacles()
+        if saved is None:
+            return
+        if not isinstance(saved, list):
+            logger.warning("Ignored the save's cleared obstacles: not a list")
+            return
+        clearable = {o.id: o for o in self._all_obstacles if o.kind is not None}
+        found = []
+        for entry in saved:
+            # type(), not isinstance(): True would count as the id 1
+            if type(entry) is int and entry in clearable:
+                found.append(clearable[entry])
+            else:
+                logger.warning("Skipped a saved cleared obstacle: %r", entry)
+        if found:
+            self.clear(*found)
 
     # ── public API ────────────────────────────────────────────────────────
 

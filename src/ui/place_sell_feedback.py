@@ -1,6 +1,6 @@
-"""Tower placed / sold: a sound and a short effect on the tower's tile.
+"""Tower placed / sold, obstacle cleared: a sound and a short effect on the tile.
 
-- Placing: a thud and a puff of dust spreading out from the tile.
+- Placing a tower or clearing an obstacle: a thud and a puff of dust spreading out from the tile.
 - Selling: a coin clink and a few coins bursting up from the tile and
   falling back as they fade.
 
@@ -137,6 +137,11 @@ class PlaceSellFeedback:
                     self.now_ms,
                 )
             )
+
+    def obstacle_cleared(self, world_pos) -> None:
+        """An obstacle centered on `world_pos` was cleared: the thud and the dust
+        of a placement."""
+        self.tower_placed(world_pos)
 
     def tower_sold(self, world_pos) -> None:
         """A tower with its center at `world_pos` was sold."""

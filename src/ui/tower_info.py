@@ -77,7 +77,7 @@ PLANE_LABELS = {
 }
 
 
-def _lighter(image: pygame.Surface) -> pygame.Surface:
+def lighter(image: pygame.Surface) -> pygame.Surface:
     lit = image.copy()
     lit.fill((HOVER_LIFT,) * 3, special_flags=pygame.BLEND_RGB_ADD)
     return lit
@@ -227,7 +227,7 @@ class TowerInfoPanel:
         self._sell_button = panel[SELL_BUTTON]
         self._sell_price = panel["tower_info_sell_price"]
         for button in (self._upgrade_button, self._sell_button):
-            button.add_surface(LIT, _lighter(button.images[None]))
+            button.add_surface(LIT, lighter(button.images[None]))
         icon = self._upgrade_icon
         icon.add_surface(SHORT, grayed(icon.images[None]))
         icon.add_surface("wreck_short", grayed(icon.images["wreck"]))

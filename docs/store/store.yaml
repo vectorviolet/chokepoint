@@ -150,6 +150,7 @@ description:
     blocks:
       - ul:
           - "**Four towers** with upgrade paths: a rapid gun, a homing missile, a heavy cannon and a bombing plane."
+          - "**Clear the ground:** pay to remove a bush, a plant or a rock and build on its tile."
           - "**Enemies that fight back:** armed tanks shoot your towers and can knock them out. A wreck keeps its place: repair it or sell it."
           - "**25 rounds, then endless mode.** Your run is saved, so you can quit and continue later."
           - "**Your pace:** x1, x2 and x4 speed, auto-pause between rounds, and continuous placement."
@@ -171,6 +172,7 @@ description:
       - ul:
           - "**Buy a tower:** click it in the bottom bar, or press 1-4. Left click a green tile to place it; right click cancels."
           - "**Inspect, upgrade or sell:** click a tower, then the arrow or the money bag in its panel."
+          - "**Clear an obstacle:** click a bush, a plant or a rock, then Clear."
           - "**Repair a wreck:** click it, then the wrench. **Repair all:** R."
           - "**Keep placing:** Shift."
           - "**Start or pause the rounds:** Space."
