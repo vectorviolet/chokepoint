@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from pygamine import PanelManager
 
 from domain.game_state import GameState
+from ui.obstacle_info import OBSTACLE_INFO_OBJECTS
 from ui.placement_overlay import shortcut_overhang
 from ui.tower_info import TOWER_INFO_OBJECTS
 
@@ -20,7 +21,8 @@ GROUPS = {
     "level": (("level_text",), (-1, 0)),
     "lives": (("live_text", "live_image"), (-1, 0)),
     "money": (("coin_text", "coin_image"), (-1, 0)),
-    "tower_info": (TOWER_INFO_OBJECTS, (-1, 0)),
+    # the obstacle panel takes the tower panel's place, so they slide together
+    "tower_info": ((*TOWER_INFO_OBJECTS, *OBSTACLE_INFO_OBJECTS), (-1, 0)),
     "controls": (
         (
             "control_panel_bg",

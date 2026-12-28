@@ -1047,6 +1047,47 @@ panels:
         color: white
         text: "0 $"
 
+      # Obstacle panel -- shown while a map obstacle is selected, where the tower
+      # info panel goes (ui/obstacle_info.py names it and picks the button's look).
+      obstacle_info_bg:
+        parent: ui_corner
+        position: [15, 205]
+        size: [340, 130]
+        color: [50, 50, 50, 200]
+      obstacle_info_title_text:
+        extends: tower_info_title
+        parent: obstacle_info_bg
+        position: [16, 10]
+      obstacle_info_clear_button:
+        parent: obstacle_info_bg
+        position: [16, 58]
+        size: [308, 56]
+        asset: btn
+        nine_slice: 9
+        states:  # as the tower panel's upgrade button
+          lit:
+            asset: btn
+          short:
+            asset: btn_hover
+      obstacle_info_clear_label:
+        type: text
+        parent: obstacle_info_clear_button
+        anchor: center
+        position: [-45, -2]
+        font: fira_sans_bold
+        font_size: 24
+        color: white
+        text_key: "obstacle.clear"
+      obstacle_info_clear_price:
+        type: text
+        parent: obstacle_info_clear_button
+        anchor: center
+        position: [65, -2]
+        font: fira_sans_bold
+        font_size: 24
+        color: white
+        text: "0 $"
+
       # Buy button tooltip -- shown while a buy button is hovered
       # (ui/buy_tooltip.py toggles .active, fills in the tower's name and
       # its strength/weakness from config/towers.yaml, sizes the background

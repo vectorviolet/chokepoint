@@ -7,6 +7,7 @@ from pygamine.util.localization import tr
 from pygamine import web
 from app.menu_actions import CONFIRM, action_of
 from gameplay.towers.wrecks import repair_all
+from ui.obstacle_info import CLEAR_BUTTON
 from ui.tower_info import SELL_BUTTON, UPGRADE_BUTTON
 from util.constants import GAME_SPEEDS
 
@@ -39,8 +40,9 @@ class GameEventsMixin:
     # repeating), and when the next one is due (see _hold_music_paused).
     _repause_until: int | None = None
     _next_repause: int = 0
-    # The tower panel button the left button was pressed on, and the tower the
-    # panel showed: (button, tower). None once that press is over or cut off.
+    # The tower or obstacle panel button the left button was pressed on, and what
+    # the panel showed: (button, tower or obstacle). None once that press is over or
+    # cut off.
     _action_press: tuple | None = None
 
     def activate(self, button, event, *, sound: bool = True) -> bool:
@@ -172,6 +174,7 @@ class GameEventsMixin:
             event, self.mouse.position, ended_drag=ended_drag
         )
         self._handle_tower_action_buttons(event)
+        self._handle_clear_button(event)
         self._handle_upgrade_plane_button(event)
         self._handle_repair_all_button(event)
         self._handle_start_pause(event)
@@ -297,20 +300,35 @@ class GameEventsMixin:
         # At once, so a second click in the same frame meets the new state.
         self.tower_info.show(self._selected_tower())
 
+    def _handle_clear_button(self, event) -> None:
+        """The obstacle panel's Clear button, under the same press rule as the
+        tower panel's."""
+        button = self.panel_manager["game"][CLEAR_BUTTON]
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if button.active and button.is_mouse_over(self.mouse.position):
+                self._action_press = (button, self.obstacle_info.obstacle)
+        if not self.activate(button, event, sound=False):
+            return
+        if self._action_press != (button, self.game_state.selected_obstacle):
+            return
+        if self.tower_controller.clear_selected_obstacle():  # its thud is the sound
+            self.obstacle_info.show(None)
+
     def _drop_cut_off_press(self) -> None:
-        """Forgets the press on a tower panel button once something has come
+        """Forgets the press on a tower or obstacle panel button once something has come
         between it and its release: a popup or another page, the panel hidden
         (Tab, placing) or rebuilt, or another selection. A left press or release
         anywhere and a lost focus end it too (Game.handle_event and update())."""
         if self._action_press is None:
             return
-        button, tower = self._action_press
+        button, subject = self._action_press
         if (
             self.panel_manager.current_panel != "game"
             or self._any_popup_open()
             or button not in self.panel_manager["game"].values()
             or not (button.active and button.visible)
-            or self._selected_tower() is not tower
+            or (self._selected_tower() or self.game_state.selected_obstacle)
+            is not subject
         ):
             self._action_press = None
 

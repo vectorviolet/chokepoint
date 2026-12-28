@@ -48,6 +48,7 @@ The game keeps a log of each session (the last 10), with the traceback if it cra
 ## Features
 
 - Four towers (rapid gun, homing missile, heavy cannon, plane) with upgrade paths, buy tooltips and a stats panel with upgrade previews.
+- Obstacles you can pay to clear, opening new build tiles.
 - Armed tanks that shoot back and can knock out your towers: repair the wrecks or sell them.
 - 25 rounds, a victory screen, then endless mode; runs are saved and can be continued.
 - Game speed x1, x2 and x4, auto-pause between rounds and continuous placement.
@@ -100,6 +101,7 @@ The keys below are the defaults; change them in Settings > KEYS (Esc, F11, the a
 | Place it / cancel | Left click a green tile / right click |
 | Inspect a tower, plane or enemy | Left click it |
 | Upgrade or sell a tower | Click the tower, then the arrow or the money bag in its info panel |
+| Clear a bush, plant or rock | Click it, then Clear in its panel |
 | Repair a wrecked tower | Click the wreck, then the wrench in its info panel |
 | Repair all wrecks | R, or the wrench button |
 | Keep placing | Shift, or the circular-arrows button |

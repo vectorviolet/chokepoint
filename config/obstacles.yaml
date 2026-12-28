@@ -1,0 +1,8 @@
+# The map's clearable obstacles: what each tileset picture is and what clearing it
+# costs. `tiles` are the tileset gids of the objects in the map's Obstacles group.
+# A picture listed under no kind (or an obstacle without a picture) can't be
+# selected or cleared. Each kind needs its `obstacle.<kind>` name in config/lang.
+kinds:
+  bush: {price: 50, tiles: [131, 132, 134]}  # big, small and round bush
+  plant: {price: 50, tiles: [133, 135]}  # three leaves, star
+  rock: {price: 100, tiles: [136, 137, 138]}

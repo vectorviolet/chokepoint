@@ -8,7 +8,7 @@ from app.key_bindings import TOWER_ACTIONS, KeyBindings
 from util.constants import TILE_SIZE
 from domain.game_state import PLANE_TYPE, GameState, TowerConfig
 from gameplay.combat.enemy import Enemy
-from gameplay.tilemap import Tilemap
+from gameplay.tilemap import Obstacle, Tilemap
 from gameplay.towers import BaseTower, PlaneTower
 from ui.game_cursor import BUY_BUTTON, PLACE, SELECT
 
@@ -105,7 +105,8 @@ class TowerPlacementController:
         panels' hover covers: BUY_BUTTON over a tower's buy button; on the map PLACE
         while a tower is being placed (a click places it) or SELECT over what a click
         selects (in its order: a plane, else an enemy, which gets no hand, else a
-        ground tower); else None. Nothing over the rest of the HUD or outside the map."""
+        ground tower, else a clearable obstacle); else None. Nothing over the rest of
+        the HUD or outside the map."""
         for i in range(4):
             btn = self._panel_manager["game"][f"buy_tower_{i + 1}"]
             if btn.active and btn.is_mouse_over(mouse_pos):
@@ -120,7 +121,9 @@ class TowerPlacementController:
             return SELECT
         if self.get_clicked_enemy(mouse_pos) is not None:
             return None
-        return SELECT if self.get_clicked_tower() else None
+        if self.get_clicked_tower() or self.get_clicked_obstacle(mouse_pos):
+            return SELECT
+        return None
 
     def get_clicked_tower(self) -> BaseTower | None:
         return self._tower_on_tile(self.cursor_row, self.cursor_col)
@@ -133,10 +136,16 @@ class TowerPlacementController:
                 return tower
         return None
 
-    def object_at(self, mouse_pos: tuple) -> BaseTower | Enemy | None:
+    def get_clicked_obstacle(self, mouse_pos: tuple) -> Obstacle | None:
+        """The clearable obstacle on the map tile under `mouse_pos` (screen)."""
+        if not self._game_area.collidepoint(mouse_pos):
+            return None
+        return self._tilemap.clearable_at(*self.tile_at(mouse_pos))
+
+    def object_at(self, mouse_pos: tuple) -> BaseTower | Enemy | Obstacle | None:
         """What a click on the map at `mouse_pos` (screen) would pick, in
         _handle_selection()'s order: a plane, else an enemy, else a ground
-        tower; None over the HUD, outside the map and while a
+        tower, else a clearable obstacle; None over the HUD, outside the map and while a
         tower is being placed (the click places it instead). Changes nothing."""
         if (
             self.is_construct_mode()
@@ -150,7 +159,8 @@ class TowerPlacementController:
         enemy = self.get_clicked_enemy(mouse_pos)
         if enemy is not None:
             return enemy
-        return self._tower_on_tile(*self.tile_at(mouse_pos))
+        tower = self._tower_on_tile(*self.tile_at(mouse_pos))
+        return tower or self.get_clicked_obstacle(mouse_pos)
 
     def get_clicked_enemy(self, mouse_pos: tuple):
         """The enemy under `mouse_pos` (screen), or None. An enemy is hit
@@ -203,6 +213,7 @@ class TowerPlacementController:
         self.buying_tower_type = 0
         self._game_state.selected_tower = None
         self._game_state.selected_enemy = None
+        self._game_state.selected_obstacle = None
 
     def is_over_ui(self, mouse_pos: tuple) -> bool:
         """Whether `mouse_pos` is on an active, visible HUD object."""
@@ -236,6 +247,7 @@ class TowerPlacementController:
         else:
             self.buying_tower_type = tower_type
             self._game_state.selected_tower = None
+            self._game_state.selected_obstacle = None
 
     def upgrade_or_repair_selected(self) -> bool:
         """Upgrades the selected tower, or repairs it if it is a wreck. True when
@@ -271,14 +283,34 @@ class TowerPlacementController:
             self._feedback.tower_sold(tower.position)
         return True
 
+    def clear_selected_obstacle(self) -> bool:
+        """Pays for and removes the selected obstacle, and clears the selection.
+        True when it did; without the money, on_denied is told."""
+        obstacle = self._game_state.selected_obstacle
+        if obstacle is None or obstacle not in self._tilemap.obstacles:
+            return False
+        assert obstacle.kind is not None  # only a clearable one can be selected
+        if self._game_state.money < obstacle.kind.price:
+            if self._on_denied is not None:
+                self._on_denied(None)
+            return False
+        self._tilemap.clear(obstacle)
+        self._game_state.selected_obstacle = None
+        self._game_state.decrease_money(obstacle.kind.price)
+        if self._feedback is not None:
+            self._feedback.obstacle_cleared(obstacle.bounds.center)
+        return True
+
     def _handle_selection(self, mouse_pos: tuple) -> None:
         """A click on the map (not in placement mode): a plane under the
         cursor is selected first, as planes fly over everything; else an
         enemy, as enemies are drawn over ground towers; else a ground tower;
-        else the click clears both selections. A plane or a ground tower
-        clicked again while selected is deselected."""
+        else a clearable obstacle; else the click clears the selection. A plane,
+        a ground tower or an obstacle clicked again while selected is deselected."""
         if self.is_construct_mode():
             return  # the click places a tower instead
+        previous = self._game_state.selected_obstacle
+        self._game_state.selected_obstacle = None
         plane = self.get_clicked_plane(mouse_pos)
         if plane is not None:
             self._game_state.selected_enemy = None
@@ -292,6 +324,10 @@ class TowerPlacementController:
             return
         self._game_state.selected_enemy = None
         self._handle_tower_selection()
+        if self.get_clicked_tower() is None:
+            obstacle = self.get_clicked_obstacle(mouse_pos)
+            if obstacle is not previous:
+                self._game_state.selected_obstacle = obstacle
 
     def _handle_tower_selection(self) -> None:
         clicked = self.get_clicked_tower()

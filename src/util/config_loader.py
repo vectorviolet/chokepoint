@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 import yaml
 
-from domain.game_state import TowerConfig, WaveDef
+from domain.game_state import ObstacleKind, TowerConfig, WaveDef
 from util.paths import resource_path
 
 # Anchored to the resource root (not this file) so it resolves inside a
@@ -162,6 +162,25 @@ def parse_tower_tooltips(
 def load_tower_tooltips(language: str = "en") -> dict[int, TowerTooltip]:
     with open(LANG_DIR / f"{language}.yaml", encoding="utf-8") as f:
         return parse_tower_tooltips(yaml.safe_load(f))
+
+
+def load_obstacle_kinds() -> dict[int, ObstacleKind]:
+    """config/obstacles.yaml as tileset gid -> the kind of obstacle it pictures.
+    Raises ValueError for a price that isn't a positive whole number or a gid
+    listed twice."""
+    with open(_CONFIG_DIR / "obstacles.yaml") as f:
+        data = yaml.safe_load(f)
+    kinds: dict[int, ObstacleKind] = {}
+    for name, entry in data["kinds"].items():
+        price = entry["price"]
+        if type(price) is not int or price <= 0:
+            raise ValueError(f"config/obstacles.yaml: {name}: bad price {price!r}")
+        kind = ObstacleKind(name, price)
+        for gid in entry["tiles"]:
+            if gid in kinds:
+                raise ValueError(f"config/obstacles.yaml: tile {gid} listed twice")
+            kinds[gid] = kind
+    return kinds
 
 
 def load_enemy_stats() -> dict[int, EnemyStats]:

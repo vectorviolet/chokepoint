@@ -33,6 +33,7 @@ from gameplay.combat.enemy import Enemy
 from gameplay.combat.projectile import Bomb, Projectile
 from gameplay.combat.tank import Tank, TankBullet
 from gameplay.combat.tower_placement import click_rect, tile_rect
+from gameplay.tilemap import Obstacle
 from gameplay.towers import BaseTower, GroundTower, PlaneTower
 from pygamine import Camera, Debug
 
@@ -147,7 +148,7 @@ def draw_world_borders(
     camera: Camera,
     battle: BattleSimulation,
     game_area: pygame.Rect,
-    hovered: BaseTower | Enemy | None,
+    hovered: BaseTower | Enemy | Obstacle | None,
     selected: BaseTower | None,
 ) -> None:
     """Outlines everything `battle._draw_battle()` draws, clipped to
@@ -260,6 +261,12 @@ def _draw_range(surface, camera, tower: BaseTower) -> None:
 
 
 def _draw_hovered(surface, camera, entity) -> None:
+    if isinstance(entity, Obstacle):
+        assert entity.kind is not None  # only a clearable one is under the mouse
+        box = world_to_screen_rect(camera, pygame.Rect(entity.bounds))
+        label = f"{entity.kind.name.title()} {entity.id}"
+        Debug.draw_rect(surface, box, HOVER_COLOR, label, width=2)
+        return
     box = drawn_boxes(camera, entity)[0]
     Debug.draw_rect(surface, box, HOVER_COLOR, label_for(entity), width=2)
 

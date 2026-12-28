@@ -133,6 +133,7 @@ def make_game(**overrides):
     game.tower_controller = SimpleNamespace(is_construct_mode=lambda: False)
     game.life_lost_feedback = SimpleNamespace(lives_lost=Spy(), update=Spy())
     game.tower_info = SimpleNamespace(show=Spy(), draw_hp_fill=Spy())
+    game.obstacle_info = SimpleNamespace(show=Spy(), draw_outline=Spy())
     game.buy_tooltip = SimpleNamespace(update=Spy())
     game.hud_tooltips = SimpleNamespace(
         update=Spy(), hide=Spy(), handle_event=Spy(), draw=Spy()

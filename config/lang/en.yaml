@@ -143,6 +143,13 @@ tower_info:
   tiles_per_second: "{value} tiles/s"
   per_second: "{value}/s"
 
+# The obstacle panel: the kinds of config/obstacles.yaml and its button.
+obstacle:
+  bush: "Bush"
+  plant: "Plant"
+  rock: "Rock"
+  clear: "Clear"
+
 buy_tooltip:
   good: "Good"
   weak: "Weak"
