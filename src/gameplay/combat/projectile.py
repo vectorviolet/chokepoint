@@ -4,7 +4,14 @@ import pygame
 from pygame.math import Vector2
 
 from domain.game_state import MISSILE_TYPE
-from gameplay.combat.shots import discard_shot, is_out_of_bounds
+from gameplay.combat.shots import (
+    discard_shot,
+    is_out_of_bounds,
+    saved_amount,
+    saved_number,
+    saved_point,
+    saved_size,
+)
 from gameplay.rotatable_object import RotatableObject
 from pygamine import angle_between_points
 
@@ -12,17 +19,36 @@ if TYPE_CHECKING:
     from domain.protocols import IGameContext
 
 
+class LostTarget:
+    """What a restored missile flies at when its target had already died or
+    escaped as the run was saved: the spot it was left at. It is no enemy
+    (no id matches it) and takes no damage, as a dead one doesn't."""
+
+    id = None
+
+    def __init__(self, position: Vector2) -> None:
+        self.position = Vector2(position)
+
+    def decrease_hp(self, *args) -> None:
+        pass
+
+
 class Projectile(RotatableObject):
+    save_kind = "missile"
     outlives_source = True  # flies on if its tower is sold or destroyed
     EXPLODE_DISTANCE = 30
     BULLET_SPEED = 2
     FLAME_SCALE = 0.7  # tower-2 trail flame size relative to the missile sprite
 
-    def __init__(self, target, tower) -> None:
+    def __init__(self, target, tower, level: int | None = None) -> None:
+        """`level`: the tower's level when it fired, if not its level now (a
+        restored shot of a tower upgraded since)."""
+        self.level = tower.level if level is None else level
         super().__init__(
-            tower.assets.image_path(f"bullet_{tower.tower_type}_lvl{tower.level}"),
+            tower.assets.image_path(f"bullet_{tower.tower_type}_lvl{self.level}"),
             tower.position,
         )
+        self.angle = 0.0  # where it is drawn pointing (the sprite's own way)
         self.tower_type = tower.tower_type
         self.target = target
         self.tower = tower
@@ -33,7 +59,7 @@ class Projectile(RotatableObject):
 
     def _attach_trail_flame(self, tower) -> None:
         missile = self._sprite_image()
-        flame_key = f"muzzle_flash_3_lvl{min(tower.level, 2)}"
+        flame_key = f"muzzle_flash_3_lvl{min(self.level, 2)}"
         flame_src = tower.assets.get_image(flame_key)
         flame_w = max(1, int(missile.get_width() * self.FLAME_SCALE))
         flame_h = max(1, int(missile.get_height() * self.FLAME_SCALE))
@@ -80,7 +106,8 @@ class Projectile(RotatableObject):
                 self.target = enemy
                 break
 
-        self.rotate_to_angle(angle_between_points(self.position, self.target.position))
+        self.angle = angle_between_points(self.position, self.target.position)
+        self.rotate_to_angle(self.angle)
 
         distance = self.target.position - self.position
         if distance.length() <= self.EXPLODE_DISTANCE:
@@ -88,6 +115,29 @@ class Projectile(RotatableObject):
             return
 
         self._move(distance, ctx.speed)
+
+    def to_save(self, ctx: "IGameContext") -> dict:
+        """What a save file keeps of this missile; who fired it is added by
+        the save code (app.shot_save). A target no longer on the map is
+        saved as only its last position."""
+        alive = any(e.id == self.target.id for e in ctx.enemies)
+        return {
+            "kind": self.save_kind,
+            "level": self.level,
+            "damage": self.damage,
+            "position": [self.position.x, self.position.y],
+            "angle": self.angle,
+            "target": self.target.id if alive else None,
+            "target_position": [self.target.position.x, self.target.position.y],
+        }
+
+    def restore(self, saved: dict, ctx: "IGameContext") -> None:
+        """Loads the rest of a `to_save()` dict onto a missile built with the
+        saved level and target."""
+        self.damage = saved_amount(saved["damage"])
+        self.position = saved_point(saved["position"])
+        self.angle = saved_number(saved["angle"])
+        self.rotate_to_angle(self.angle)  # also centers the rect
 
     def _remove(self) -> None:
         discard_shot(self.tower.bullets, self)
@@ -164,8 +214,13 @@ class Bomb(RotatableObject):
     tower's level.
     """
 
+    save_kind = "bomb"
     outlives_source = True  # falls on after its plane leaves the map
     FALL_DURATION_MS = 600
+    # Game time is a sum of float ticks: without this the fall would last a
+    # tick longer or not depending on the clock's value at the drop, and a
+    # bomb restored from a save (another clock) could land a tick off.
+    TIME_TOLERANCE_MS = 1e-6
     DRAG = 0.94  # per-tick velocity multiplier at x1 (air resistance)
     SPRITE_SCALE = 0.6  # bullet_2_lvl1 is sized for missiles; scale down for bombs
 
@@ -213,11 +268,32 @@ class Bomb(RotatableObject):
     # Takes the battle's state, unlike GameObject.update() (mypy: override).
     def update(self, ctx: "IGameContext") -> None:  # type: ignore[override]
         elapsed = ctx.time_ms - self._created_at
-        if elapsed >= self.FALL_DURATION_MS:
+        if elapsed >= self.FALL_DURATION_MS - self.TIME_TOLERANCE_MS:
             self._detonate(ctx)
             return
         self.position += self._velocity * ctx.speed
         self._velocity *= self.DRAG**ctx.speed  # x2 covers two x1 ticks' worth of drag
+        self.rect.center = self.position
+
+    def to_save(self, ctx: "IGameContext") -> dict:
+        """What a save file keeps of this falling bomb: how long it has been
+        falling, not when it was dropped (game time restarts)."""
+        return {
+            "kind": self.save_kind,
+            "damage": self.damage,
+            "radius": self.radius,
+            "position": [self.position.x, self.position.y],
+            "velocity": [self._velocity.x, self._velocity.y],
+            "age_ms": ctx.time_ms - self._created_at,
+        }
+
+    def restore(self, saved: dict, ctx: "IGameContext") -> None:
+        """Loads the rest of a `to_save()` dict onto a bomb built with the
+        saved velocity."""
+        self.damage = saved_amount(saved["damage"])
+        self.radius = saved_size(saved["radius"])
+        self._created_at = ctx.time_ms - saved_size(saved["age_ms"])
+        self.position = saved_point(saved["position"])
         self.rect.center = self.position
 
     def _detonate(self, ctx: "IGameContext") -> None:

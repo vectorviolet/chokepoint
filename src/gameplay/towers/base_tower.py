@@ -164,6 +164,11 @@ class BaseTower(RotatableObject):
         self.position = Vector2(saved["position"])
         self.rect.center = self.position
 
+    def start_reload(self, now: float) -> None:
+        """Waits a full reload from `now`: a loaded tower, as reload times
+        aren't saved. (A plane times its bombs from its first update.)"""
+        self.last_reload_time = now
+
     def record_kill(self, money: int) -> None:
         """This tower's shot/bomb killed an enemy that paid `money`."""
         self.kills += 1

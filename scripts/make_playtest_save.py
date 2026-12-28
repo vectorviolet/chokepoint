@@ -9,7 +9,9 @@ ones reach the end while it fills, so fewer); one tower of every type at
 every level on build tiles beside the path, the plane upgrade bought and one
 plane starting its flight at the map's left edge. --wrecks N (none by
 default) adds N more towers that are already wrecks, on the tiles nearest
-the entrance, to try repairing and selling. The settings: master,
+the entrance, to try repairing and selling. --shots lets the battle run on
+until shots are in the air (adding a tank if none is on the path) and pauses
+there, to see them land after Continue. The settings: master,
 music and SFX volume 0, music on, auto-pause off, Skip intro on, windowed.
 
 It builds all of this with the real game: a Game() whose saving is
@@ -53,6 +55,8 @@ PLANE_PATH_TILES = 4.0
 # back to 1 for the save.
 FILL_SPEED = 4
 MAX_FILL_TICKS = 100_000
+# --shots gives up waiting for every kind of shot at once after this long.
+MAX_SHOT_TICKS = 1500
 
 
 class RefusedError(Exception):
@@ -235,16 +239,23 @@ def plane_tile(game) -> tuple[int, int]:
     PLANE_PATH_TILES along it from the entrance."""
     from util.constants import TILE_SIZE
 
+    point, _ = path_point(game, PLANE_PATH_TILES)
+    return int(point.y // TILE_SIZE), 0
+
+
+def path_point(game, tiles: float) -> tuple:
+    """(the point `tiles` along the path from the entrance, the index of the
+    waypoint after it)."""
+    from util.constants import TILE_SIZE
+
     path = game.tilemap.waypoints
-    left = PLANE_PATH_TILES * TILE_SIZE
-    point = path[-1]
-    for a, b in zip(path, path[1:]):
+    left = tiles * TILE_SIZE
+    for index, (a, b) in enumerate(zip(path, path[1:]), start=1):
         length = a.distance_to(b)
         if left <= length:
-            point = a.lerp(b, left / length) if length else a
-            break
+            return (a.lerp(b, left / length) if length else a), index
         left -= length
-    return int(point.y // TILE_SIZE), 0
+    return path[-1], len(path)
 
 
 def tower_specs(tower_config) -> list[tuple[int, int]]:
@@ -314,9 +325,52 @@ def wreck_specs(tower_config, count: int) -> list[tuple[int, int]]:
     return [specs[i % len(specs)] for i in range(count)]
 
 
-def build_run(game, money: int, level: int, wrecks: int = 0) -> int:
-    """The play-test run in `game`, with `wrecks` extra wrecked towers;
-    returns fill_wave()'s escape count."""
+def add_tank(game) -> None:
+    """A tank among the towers, unless one is on the path already (a wave's
+    tanks mostly spawn after its first half)."""
+    from gameplay.combat.enemy_factory import TANK_TYPES, create_enemy
+    from gameplay.combat.tank import Tank
+
+    if any(isinstance(e, Tank) for e in game.enemies):
+        return
+    wm = game.wave_manager
+    wm._count_all_time += 1  # enemy ids stay unique
+    tank = create_enemy(
+        wm._count_all_time,
+        min(TANK_TYPES),
+        game.game_state.level,
+        game.tilemap.waypoints,
+        game.assets,
+    )
+    tank.position, tank.waypoint_index = path_point(game, PLANE_PATH_TILES)
+    tank.rect.center = tank.position
+    game.enemies.append(tank)
+
+
+def fire_shots(game) -> list[str]:
+    """Adds a tank if there is none, then runs the battle until a missile, a
+    plane's bomb and a tank's shell are in the air at once, or MAX_SHOT_TICKS
+    pass, and pauses. Returns the kinds in flight, one entry per shot."""
+    add_tank(game)
+
+    def in_the_air() -> list[str]:
+        return [s.save_kind for s in game.shots() if hasattr(s, "save_kind")]
+
+    gs = game.game_state
+    gs.is_started = True
+    for _ in range(MAX_SHOT_TICKS):
+        game._tick()
+        if {"missile", "bomb", "shell"} <= set(in_the_air()):
+            break
+    gs.is_started = False
+    return in_the_air()
+
+
+def build_run(
+    game, money: int, level: int, wrecks: int = 0, shots: bool = False
+) -> int:
+    """The play-test run in `game`, with `wrecks` extra wrecked towers and,
+    with `shots`, shots in the air; returns fill_wave()'s escape count."""
     from gameplay.towers import PLANE_TYPE
 
     game._start_new_game()
@@ -333,6 +387,8 @@ def build_run(game, money: int, level: int, wrecks: int = 0) -> int:
     # The plane last: placed before, it would fly off the map while filling.
     game.game_state.plane_level = 2  # UPG PLANES bought
     add_tower(game, PLANE_TYPE, 2, *plane_tile(game))
+    if shots:
+        fire_shots(game)
     gs = game.game_state
     gs.money = money
     gs.selected_tower = None
@@ -368,6 +424,7 @@ def make_playtest_save(
     money: int = DEFAULT_MONEY,
     level: int = DEFAULT_LEVEL,
     wrecks: int = 0,
+    shots: bool = False,
     overwrite: bool = False,
     report=print,
 ) -> list[Path]:
@@ -385,7 +442,7 @@ def make_playtest_save(
 
         with saves_redirected():
             game = Game()
-            escaped = build_run(game, money, level, wrecks)
+            escaped = build_run(game, money, level, wrecks, shots)
             settings_for_playtest(game)
             game._save_game()
             game.save_settings()
@@ -401,6 +458,9 @@ def make_playtest_save(
         f"wave {level}: {wm.spawned_count} of {wm.wave_size} enemies spawned, "
         f"{len(game.enemies)} on the path{note}"
     )
+    if shots:
+        kinds = [s.save_kind for s in game.shots() if hasattr(s, "save_kind")]
+        report(f"shots in the air: {', '.join(sorted(kinds)) or 'none'}")
     return written
 
 
@@ -422,6 +482,9 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument(
         "--wrecks", type=int, default=0, help="extra towers that are already wrecks"
     )
+    parser.add_argument(
+        "--shots", action="store_true", help="pause with shots in the air"
+    )
     args = parser.parse_args(argv)
     if args.wrecks < 0:
         parser.error("--wrecks can't be negative")
@@ -440,6 +503,7 @@ def main(argv=None) -> None:
             money=args.money,
             level=args.level,
             wrecks=args.wrecks,
+            shots=args.shots,
             overwrite=args.overwrite,
         )
     except RefusedError as e:

@@ -135,7 +135,8 @@ def test_an_orphan_bomb_lands_on_the_same_tick_as_with_its_plane(game, tower_con
     while game.orphan_shots:
         game._tick()
 
-    assert landing_at <= game.game_state.time_ms < landing_at + TICK_MS
+    earliest = landing_at - Bomb.TIME_TOLERANCE_MS
+    assert earliest <= game.game_state.time_ms < earliest + TICK_MS
 
 
 def test_an_orphan_bomb_waits_while_the_game_is_paused(game, tower_config):
@@ -156,9 +157,11 @@ def test_starting_a_new_game_or_loading_drops_orphan_shots(game, tower_config):
     plane_at_the_edge(game, tower_config, game.assets)
     drop_and_leave(game)
     game._init_wave_manager()  # the save needs one
-    game._save_game()  # in-flight bombs aren't saved
+    game._save_game()
 
-    game._load_game()
+    game._load_game()  # the saved bomb comes back, once
+    assert len(game.orphan_shots) == 1
+    game._start_new_game()
     assert not game.orphan_shots
 
     plane_at_the_edge(game, tower_config, game.assets)

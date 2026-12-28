@@ -25,6 +25,10 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - Settings > KEYS shows the camera keys and the tower keys as two groups of keys; fixed keys are just gray, with a lock cursor over them, and the arrows move around the tab by position ([#269](https://github.com/vectorviolet/chokepoint/pull/269), [devlog](docs/devlog/2026-12-27-grouped-keys.md)).
 - The selected tower's upgrade (repair) and sell buttons moved from the map to the bottom of its info panel; an unaffordable one is grayed and its click is refused with a sound ([#273](https://github.com/vectorviolet/chokepoint/pull/273), [devlog](docs/devlog/2026-12-28-tower-buttons-in-the-panel.md)).
 
+### Fixed
+
+- Continue keeps the shots that were in the air: missiles, falling bombs and tank shells land as they would have ([#270](https://github.com/vectorviolet/chokepoint/pull/270), [devlog](docs/devlog/2026-12-27-shots-in-the-save.md)).
+
 ### Development
 
 - Bump pygamine to v2.1.0 (the log module); the `web-smoke.yml` workflow pins it ([#264](https://github.com/vectorviolet/chokepoint/pull/264)).
