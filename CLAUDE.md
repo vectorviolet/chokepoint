@@ -15,6 +15,12 @@ and every test gets its own `tmp_path` (so its own saves folder). The tests must
 of each other and of order. Mark a test `@pytest.mark.slow` (a whole simulated battle or script
 run of 3+ seconds) only if it can't be made cheaper; the marker is registered in `pyproject.toml`.
 
+CI runs the full suite in three parts on separate machines (`app-test-parts` in `ci.yml`; the plugin
+`scripts/ci_split.py` deals the sorted test ids out in turn, so there is nothing to keep up to date).
+The required check "App game-logic test suite" is the job after them: it fails unless every part
+passed and every collected test ran in exactly one, and it combines their coverage. Changing the
+number of parts means the matrix and that job's file lists.
+
 `tests/conftest.py` runs pygame headless (`SDL_VIDEODRIVER=dummy`) and points every
 `SaveStore` at a temporary folder (the autouse `saves_in_tmp` fixture).
 
