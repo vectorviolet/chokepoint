@@ -164,7 +164,7 @@ jobs:
           COVERAGE_CORE: sysmon
           COVERAGE_FILE: coverage-data.${{ matrix.part }}
         run: >-
-          uv run --group dev python -m pytest -q -m "" -n auto --durations=0
+          uv run --group dev python -m pytest -q -m "" -n auto --durations=25
           --cov --cov-report=
           -p scripts.ci_split
           --split-part ${{ matrix.part }}/${{ strategy.job-total }}
