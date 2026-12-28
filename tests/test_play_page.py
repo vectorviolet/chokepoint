@@ -2,7 +2,8 @@
 do with the mouse and the keyboard, and that no action on one slot touches
 another's file."""
 
-from datetime import datetime
+import json
+from datetime import datetime, timezone
 from functools import partial
 
 import pygame
@@ -12,7 +13,7 @@ import app.game
 import app.save_slots
 from app import ui_steps
 from app.game import Game
-from app.save_slots import SLOTS
+from app.save_slots import MAX_SHOWN_WAVE, SLOTS
 from pygamine import SaveStore
 from pygamine.util.localization import localization, tr
 
@@ -572,3 +573,90 @@ def test_the_page_fits_at_every_ui_scale(game, language, size):
         game.draw()
         tap(game, ESC)
     game.draw()
+
+
+# ── odd files ────────────────────────────────────────────────────────────────
+
+
+def write(game, slot, text):
+    """Puts `text` in the slot's file as it is."""
+    store = game.save_slots.store(slot)
+    if game.web:
+        store._web.setItem(store._web_key, text)
+    else:
+        store.path.parent.mkdir(parents=True, exist_ok=True)
+        store.path.write_text(text, encoding="utf-8")
+
+
+ODD_TIMES = [
+    "2026-12-28T10:00:00+00:00",
+    "2026-12-28T10:00:00Z",
+    "2026-12-28T10:00:00-11:30",
+    "0001-01-01T00:00:00",
+    "0001-01-01T00:00:00+14:00",
+    "9999-12-31T23:59:59",
+    "9999-12-31T23:59:59-14:00",
+    "1960-01-01T00:00:00Z",
+]
+
+
+@pytest.mark.parametrize("other", [None, "2026-12-01T10:00:00", "2026-12-01T10:00Z"])
+@pytest.mark.parametrize("value", ODD_TIMES)
+def test_an_odd_time_never_stops_the_page(game, value, other):
+    write(game, 1, json.dumps({"game_state": {"level": 3}, "saved_at": value}))
+    if other is not None:
+        write(game, 2, json.dumps({"game_state": {"level": 4}, "saved_at": other}))
+    game.play_page.open()
+    game.update()
+    game.draw()
+    assert game.panel_manager.current_panel == "play_menu"
+    for summary in game.play_page.summaries:
+        assert summary.saved_at is None or summary.saved_at.tzinfo is None
+    assert page(game)["slot1_round_text"].text == "ROUND 3"
+
+
+@pytest.mark.parametrize("value", ["2026-12-28T10:00:00+00:00", "2026-12-28T10:00Z"])
+def test_a_time_with_an_offset_is_shown_as_local_time(game, value):
+    write(game, 1, json.dumps({"game_state": {"level": 3}, "saved_at": value}))
+    local = datetime(2026, 12, 28, 10, tzinfo=timezone.utc).astimezone()
+    assert game.save_slots.summary(1).saved_at == local.replace(tzinfo=None)
+
+
+@pytest.mark.parametrize(
+    "level",
+    ["-4", "0", "1000", "1" + "0" * 4000, "1" + "0" * 5000, "2.5", "1e999",
+     "true", "null", '"12"', "[12]", "{}"],
+    ids=lambda v: v if len(v) < 20 else f"{len(v)} digits",
+)  # fmt: skip
+def test_an_odd_level_never_stops_the_page(game, level):
+    write(game, 1, '{"game_state": {"level": %s}}' % level)
+    game.play_page.open()
+    game.update()
+    game.draw()
+    assert game.panel_manager.current_panel == "play_menu"
+    assert not page(game)["slot1_round_text"].active
+    assert page(game)["slot1_delete"].active
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["null", "[]", "[1, 2]", "12", '"run"', "{}", '{"game_state": null}',
+     '{"game_state": []}', "[" * 100000, ""],
+    ids=lambda v: v[:30],
+)  # fmt: skip
+def test_an_odd_file_shows_as_unreadable(game, text):
+    write(game, 2, text)
+    game.play_page.open()
+    game.update()
+    game.draw()
+    assert page(game)["slot2_unreadable_text"].active
+
+
+def test_the_longest_shown_round_fits_its_card(game):
+    write(game, 1, json.dumps({"game_state": {"level": MAX_SHOWN_WAVE}}))
+    for language in ("en", "tr"):
+        game.set_language(language)
+        game.play_page.open()
+        game.update()
+        card = page(game)["slot1_card"].rect
+        assert card.contains(page(game)["slot1_round_text"].rect), language

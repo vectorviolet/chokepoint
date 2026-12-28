@@ -23,6 +23,9 @@ SLOT_COUNT = 3
 SLOTS = tuple(range(1, SLOT_COUNT + 1))
 # The key a save keeps the time it was written under (local time, ISO 8601).
 SAVED_AT_KEY = "saved_at"
+# The highest round a card shows: the widest that fits it. Beyond it (or below
+# 1) the number is left out; a long enough one couldn't even be drawn.
+MAX_SHOWN_WAVE = 999
 
 
 class SlotState(Enum):
@@ -107,20 +110,27 @@ class SaveSlots:
             logger.warning("Save slot %d holds no readable run", slot)
             return SlotSummary(slot, SlotState.BROKEN)
         wave = state.get("level")
+        if type(wave) is not int or not 1 <= wave <= MAX_SHOWN_WAVE:
+            wave = None
         return SlotSummary(
             slot,
             SlotState.USED,
-            wave if type(wave) is int else None,
+            wave,
             _saved_at(data, store),
         )
 
 
 def _saved_at(data: dict, store: SaveStore) -> datetime | None:
     """The save's own time; for one from before saves had it, its file's
-    modification time (the browser has no file, so no date)."""
+    modification time (the browser has no file, so no date). Always naive local
+    time: the menu compares the slots' times."""
     try:
-        return datetime.fromisoformat(data[SAVED_AT_KEY])
-    except (KeyError, TypeError, ValueError):
+        when = datetime.fromisoformat(data[SAVED_AT_KEY])
+        if when.tzinfo is not None:  # not written by the game
+            when = when.astimezone().replace(tzinfo=None)
+        return when
+    # OSError, OverflowError: a time at the edge of what can be converted.
+    except (KeyError, TypeError, ValueError, OSError, OverflowError):
         pass
     try:
         return datetime.fromtimestamp(store.path.stat().st_mtime)
