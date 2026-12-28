@@ -384,22 +384,18 @@ def test_the_keyboard_visits_the_display_rows_top_to_bottom(game):
         game.settings_screen.tabs.name_of(b)
         for b in game.settings_screen.tabs.focus_order()
     ]
-    # One stop per checkbox row (its box), two per `< value >` row (`<` then `>`).
+    # One stop per row: a checkbox's box, a `< value >` row by its own name.
     stops = [
-        f"{row}_{kind}_button"
-        for row, kind in (
-            ("window_size", "back"),
-            ("window_mode", "back"),
-            ("frame_rate", "back"),
-            ("show_fps", "check"),
-            ("reduce_flashing", "check"),
-            ("version_label", "check"),
-        )
+        "window_size",
+        "window_mode",
+        "frame_rate",
+        "show_fps_check_button",
+        "reduce_flashing_check_button",
+        "version_label_check_button",
     ]
     assert [n for n in names if n in stops] == stops
     assert "show_fps_next_button" not in names and "show_fps_back_button" not in names
-    panel = settings_panel(game)
-    tops = [panel[name].rect.top for name in stops]
+    tops = [game.settings_screen.tabs.stop(name).rect.top for name in stops]
     assert tops == sorted(tops)  # the order on screen is the order of the focus
 
 

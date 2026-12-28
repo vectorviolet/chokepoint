@@ -202,12 +202,11 @@ def test_the_row_is_on_the_web_too(make_game, browser):
 def test_a_live_change_keeps_the_tab_and_the_keyboard_focus(game):
     game.settings_screen.open("main_menu")
     game.settings_screen.show_tab("display")
-    ui_next = settings(game)["ui_scale_next_button"]
-    game.settings_screen.build_controller(ui_next)
+    game.settings_screen.build_controller("ui_scale")
     game._set_ui_scale(80)
     assert game.panel_manager.current_panel == "settings"
     assert game.settings_screen.tabs.active == "display"
-    assert game.settings_screen.focused_button() == "ui_scale_next_button"
+    assert game.settings_screen.focused_button() == "ui_scale"
 
 
 def test_a_live_change_from_the_pause_menu_keeps_the_paused_run(game):
