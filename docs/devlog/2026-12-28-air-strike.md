@@ -1,7 +1,7 @@
 # The plane becomes the air strike, a skill with upgrades
-<!-- index | refs: #16, #281, PR #282 | area: Gameplay, UI -->
+<!-- index | refs: #16, #281, PR #283 | area: Gameplay, UI -->
 
-**Date:** 2026-12-28 · **Area:** Gameplay, UI · **Issues:** [#16](https://github.com/vectorviolet/chokepoint/issues/16), [#281](https://github.com/vectorviolet/chokepoint/issues/281) · **PR:** [#282](https://github.com/vectorviolet/chokepoint/pull/282)
+**Date:** 2026-12-28 · **Area:** Gameplay, UI · **Issues:** [#16](https://github.com/vectorviolet/chokepoint/issues/16), [#281](https://github.com/vectorviolet/chokepoint/issues/281) · **PR:** [#283](https://github.com/vectorviolet/chokepoint/pull/283)
 
 ## Context
 

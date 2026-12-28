@@ -27,7 +27,7 @@ links; a changed decision gets a new ADR that supersedes the old one.
 | [0012](0012-game-time-for-gameplay-real-time-for-feedback.md) | Game time for gameplay, real time for feedback | Accepted | 2026-11-29 | #215, PR #216 |
 | [0013](0013-shots-in-flight-in-the-save.md) | Shots in flight are saved with the run | Accepted | 2026-12-27 | #71, PR #270 |
 | [0014](0014-cleared-obstacles-in-the-save.md) | Cleared obstacles are saved by their map object id | Accepted | 2026-12-28 | #20, PR #279 |
-| [0015](0015-air-strike-in-the-save.md) | The air strike is saved as its own entry, beside the old plane keys | Accepted | 2026-12-28 | #16, #281, PR #282 |
+| [0015](0015-air-strike-in-the-save.md) | The air strike is saved as its own entry, beside the old plane keys | Accepted | 2026-12-28 | #16, #281, PR #283 |
 <!-- index:end -->
 
 ## Adding an ADR

@@ -1,9 +1,9 @@
 # 0015. The air strike is saved as its own entry, beside the old plane keys
-<!-- index | refs: #16, #281, PR #282 -->
+<!-- index | refs: #16, #281, PR #283 -->
 
 - **Status:** Accepted
 - **Date:** 2026-12-28
-- **Issues / PRs:** [#16](https://github.com/vectorviolet/chokepoint/issues/16), [#281](https://github.com/vectorviolet/chokepoint/issues/281), [PR #282](https://github.com/vectorviolet/chokepoint/pull/282)
+- **Issues / PRs:** [#16](https://github.com/vectorviolet/chokepoint/issues/16), [#281](https://github.com/vectorviolet/chokepoint/issues/281), [PR #283](https://github.com/vectorviolet/chokepoint/pull/283)
 
 ## Context
 
