@@ -7,7 +7,14 @@ import pytest
 from pygamine.util.input_map import KeyBindingError
 from pygamine.util.localization import localization
 
-from app.key_bindings import ACTIONS, ROW_NAMES, SAVE_KEY, KeyBindings
+from app.key_bindings import (
+    ACTIONS,
+    KEY_ROWS,
+    MOVE_ACTIONS,
+    SAVE_KEY,
+    TOWER_ACTIONS,
+    KeyBindings,
+)
 from app.key_names import key_label
 from app.key_rebinder import KeyRebinder
 
@@ -25,7 +32,7 @@ def bindings():
 
 
 def test_the_defaults_are_the_keys_the_game_always_had(bindings):
-    assert {name: bindings.key_for(name) for name in ROW_NAMES} == {
+    assert {name: bindings.key_for(name) for name in (a.name for a in ACTIONS)} == {
         "move_up": pygame.K_w,
         "move_down": pygame.K_s,
         "move_left": pygame.K_a,
@@ -44,19 +51,34 @@ def test_the_defaults_are_the_keys_the_game_always_had(bindings):
     }
 
 
-def test_the_tab_has_a_column_of_eight_rows_and_one_of_seven(bindings):
-    from app.key_bindings import LEFT_COLUMN, RIGHT_COLUMN
-
-    assert (len(LEFT_COLUMN), len(RIGHT_COLUMN)) == (8, 7)
-    assert LEFT_COLUMN[-1].name == "repair_all"
-    assert [a.name for a in LEFT_COLUMN][:4] == [
-        "move_up",
-        "move_down",
-        "move_left",
-        "move_right",
-    ]
-    assert [a.name for a in RIGHT_COLUMN][-2:] == ["pause_menu", "fullscreen"]
+def test_the_tab_shows_every_action_once_in_its_groups_or_rows():
+    shown = [*MOVE_ACTIONS, *TOWER_ACTIONS, *KEY_ROWS]
+    assert sorted(shown) == sorted(a.name for a in ACTIONS)
+    assert KEY_ROWS[-2:] == ("pause_menu", "fullscreen")
     assert [a.name for a in ACTIONS if a.locked] == ["pause_menu", "fullscreen"]
+
+
+def test_an_entry_saved_before_the_grouped_keys_loads_and_saves_unchanged(bindings):
+    """The settings file's format: these names, in this order (1.2.1's)."""
+    entry = {
+        "move_up": "i",
+        "move_down": "k",
+        "move_left": "j",
+        "move_right": "l",
+        "start_pause": "p",
+        "keep_placing": "left shift",
+        "hide_hud": "tab",
+        "repair_all": "r",
+        "tower_1": "4",
+        "tower_2": "3",
+        "tower_3": "2",
+        "tower_4": "1",
+        "upgrade_planes": "u",
+    }
+    assert bindings.load(dict(entry)) is True
+    assert list(bindings.to_dict().items()) == list(entry.items())
+    assert bindings.display_keys("move_up")[1] == (pygame.K_UP, True)
+    assert bindings.display_keys("tower_1")[1] == (pygame.K_KP1, True)
 
 
 def test_the_fixed_alternates_are_shown_locked_after_the_key(bindings):

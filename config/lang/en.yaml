@@ -77,6 +77,8 @@ settings:
   key_repair_all: "REPAIR ALL"
   key_pause_menu: "PAUSE MENU"
   key_fullscreen: "FULLSCREEN"
+  keys_move_camera: "MOVE CAMERA"
+  keys_buy_towers: "BUY TOWERS"
   keys_waiting: "PRESS A KEY"
   keys_reserved: "RESERVED KEY"
   keys_swap_used: "{name} IS USED BY {action}."

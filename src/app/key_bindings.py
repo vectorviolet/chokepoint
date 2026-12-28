@@ -66,11 +66,18 @@ ACTIONS = (
     KeyAction("fullscreen", None, (pygame.K_F11,)),
 )
 
-# The KEYS tab: two columns (eight rows and seven), each top to bottom. The
-# keyboard focus goes down the first column, then the second.
-LEFT_COLUMN = ACTIONS[:8]
-RIGHT_COLUMN = ACTIONS[8:]
-ROW_NAMES = tuple(action.name for action in (*LEFT_COLUMN, *RIGHT_COLUMN))
+# The KEYS tab: on the left the camera keys and the tower keys, each as a group
+# of keycaps (MOVE_ACTIONS, TOWER_ACTIONS); on the right one row per other
+# action, top to bottom. `ACTIONS` keeps its own order (the saved bindings').
+KEY_ROWS = (
+    "start_pause",
+    "keep_placing",
+    "hide_hud",
+    "repair_all",
+    "upgrade_planes",
+    "pause_menu",
+    "fullscreen",
+)
 
 # Reserved with no row: the engine's debug keys, and the modifiers (the hotkeys
 # ignore a press with Ctrl, Alt or Meta held, so a key bound to one could never
@@ -100,6 +107,11 @@ SAVE_KEY = "key_bindings"  # the entry in the settings file
 # bindings: the action then takes the first of _SPARE_KEYS that is free.
 _LATER_ACTIONS = ("repair_all",)
 _SPARE_KEYS = "tyfghvbnqezxcjklmiop"
+
+
+def is_fixed_action(name: str) -> bool:
+    """True for an action whose keys can't be changed (Esc, F11)."""
+    return next(action for action in ACTIONS if action.name == name).locked
 
 
 def canonical(key: int) -> int:

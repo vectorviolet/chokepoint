@@ -85,10 +85,13 @@ object_templates:
     size: [1210, 80]
     anchor: left
     position: [0, 0]
-  # The KEYS tab: two columns of rows 605 px wide (half a tab group), each row a
-  # name on the left and its drawn keycaps from `caps_x` in (ui/keycaps.py). A row
-  # you can rebind has a click target over the whole row, which is also its
-  # keyboard stop; a locked row (Esc, F11) has none.
+  # The KEYS tab: two columns, each 605 px wide (half a tab group). On the right,
+  # rows: a name on the left and its drawn keycaps from `caps_x` in
+  # (ui/keycaps.py). A row you can rebind has a click target over the whole row,
+  # which is also its keyboard stop; a locked row (Esc, F11) has none. On the
+  # left, the camera and tower keys in two groups under a title each: a key is a
+  # click target and keyboard stop of its own, its keycap `width` px wide, and
+  # the fixed alternates are gray keycaps with no click target.
   settings_key_row:
     size: [605, 80]
   settings_key_button:
@@ -101,6 +104,25 @@ object_templates:
     size: [605, 80]
     position: [0, 0]
     caps_x: 372
+  settings_group_key:
+    type: settings_tab  # a hoverable click target with no picture
+    size: [52, 52]  # one keycap
+  settings_group_key_caps:
+    type: key_caps
+    size: [52, 52]
+    position: [0, 0]
+    caps_x: 0
+    width: 52
+    part: key
+  settings_fixed_caps:
+    extends: settings_group_key_caps
+    part: fixed
+  settings_prompt_caps:
+    type: key_caps
+    size: [605, 80]
+    position: [0, 0]
+    caps_x: 0
+    part: prompt
   settings_back_text:
     extends: button_text
     font_size: 36
@@ -632,57 +654,55 @@ panels:
       drag_speed_slider: { extends: settings_slider, parent: drag_speed_row }
       drag_speed_value_text: { extends: settings_percent_text, parent: drag_speed_row, text: "100%" }
 
-      # KEYS: two columns (src/app/key_bindings.py), eight rows on the left and seven on
-      # the right, the left one first.
-      # A row's keycaps are drawn by its `_key_caps` object; no `_key_button` on a locked row.
-      move_up_row: { extends: settings_key_row, parent: keys_tab, position: [0, 0] }
-      move_up_key_button: { extends: settings_key_button, parent: move_up_row }
-      move_up_label_text: { extends: settings_row_label, parent: move_up_row, text_key: "settings.key_move_up" }
-      move_up_key_caps: { extends: settings_key_caps, parent: move_up_row, action: move_up }
-      move_down_row: { extends: settings_key_row, parent: keys_tab, position: [0, 80] }
-      move_down_key_button: { extends: settings_key_button, parent: move_down_row }
-      move_down_label_text: { extends: settings_row_label, parent: move_down_row, text_key: "settings.key_move_down" }
-      move_down_key_caps: { extends: settings_key_caps, parent: move_down_row, action: move_down }
-      move_left_row: { extends: settings_key_row, parent: keys_tab, position: [0, 160] }
-      move_left_key_button: { extends: settings_key_button, parent: move_left_row }
-      move_left_label_text: { extends: settings_row_label, parent: move_left_row, text_key: "settings.key_move_left" }
-      move_left_key_caps: { extends: settings_key_caps, parent: move_left_row, action: move_left }
-      move_right_row: { extends: settings_key_row, parent: keys_tab, position: [0, 240] }
-      move_right_key_button: { extends: settings_key_button, parent: move_right_row }
-      move_right_label_text: { extends: settings_row_label, parent: move_right_row, text_key: "settings.key_move_right" }
-      move_right_key_caps: { extends: settings_key_caps, parent: move_right_row, action: move_right }
-      start_pause_row: { extends: settings_key_row, parent: keys_tab, position: [0, 320] }
+      # KEYS (src/app/key_bindings.py): the two groups of keys on the left (W over
+      # A S D as on a keyboard, the arrows beside them; 1 2 3 4 and the number pad),
+      # one row per other action on the right. A keycap is drawn by a `_caps`
+      # object; only a key that can be rebound has a `_key_button`.
+      camera_keys_group: { position: [0, 0], size: [605, 220], parent: keys_tab }
+      camera_keys_title: { position: [0, 0], size: [605, 80], parent: camera_keys_group }
+      camera_keys_label_text: { extends: settings_row_label, parent: camera_keys_title, text_key: "settings.keys_move_camera" }
+      camera_keys_prompt_caps: { extends: settings_prompt_caps, parent: camera_keys_title, action: camera_keys, after: camera_keys_label_text }
+      move_up_key_button: { extends: settings_group_key, parent: camera_keys_group, position: [94, 74] }
+      move_up_key_caps: { extends: settings_group_key_caps, parent: move_up_key_button, action: move_up }
+      move_left_key_button: { extends: settings_group_key, parent: camera_keys_group, position: [32, 136] }
+      move_left_key_caps: { extends: settings_group_key_caps, parent: move_left_key_button, action: move_left }
+      move_down_key_button: { extends: settings_group_key, parent: camera_keys_group, position: [94, 136] }
+      move_down_key_caps: { extends: settings_group_key_caps, parent: move_down_key_button, action: move_down }
+      move_right_key_button: { extends: settings_group_key, parent: camera_keys_group, position: [156, 136] }
+      move_right_key_caps: { extends: settings_group_key_caps, parent: move_right_key_button, action: move_right }
+      move_up_fixed_caps: { extends: settings_fixed_caps, parent: camera_keys_group, action: move_up, position: [320, 74] }
+      move_left_fixed_caps: { extends: settings_fixed_caps, parent: camera_keys_group, action: move_left, position: [258, 136] }
+      move_down_fixed_caps: { extends: settings_fixed_caps, parent: camera_keys_group, action: move_down, position: [320, 136] }
+      move_right_fixed_caps: { extends: settings_fixed_caps, parent: camera_keys_group, action: move_right, position: [382, 136] }
+      tower_keys_group: { position: [0, 220], size: [605, 150], parent: keys_tab }
+      tower_keys_title: { position: [0, 0], size: [605, 80], parent: tower_keys_group }
+      tower_keys_label_text: { extends: settings_row_label, parent: tower_keys_title, text_key: "settings.keys_buy_towers" }
+      tower_keys_prompt_caps: { extends: settings_prompt_caps, parent: tower_keys_title, action: tower_keys, after: tower_keys_label_text }
+      tower_1_key_button: { extends: settings_group_key, parent: tower_keys_group, position: [32, 74] }
+      tower_1_key_caps: { extends: settings_group_key_caps, parent: tower_1_key_button, action: tower_1 }
+      tower_2_key_button: { extends: settings_group_key, parent: tower_keys_group, position: [94, 74] }
+      tower_2_key_caps: { extends: settings_group_key_caps, parent: tower_2_key_button, action: tower_2 }
+      tower_3_key_button: { extends: settings_group_key, parent: tower_keys_group, position: [156, 74] }
+      tower_3_key_caps: { extends: settings_group_key_caps, parent: tower_3_key_button, action: tower_3 }
+      tower_4_key_button: { extends: settings_group_key, parent: tower_keys_group, position: [218, 74] }
+      tower_4_key_caps: { extends: settings_group_key_caps, parent: tower_4_key_button, action: tower_4 }
+      tower_numpad_caps: { extends: settings_fixed_caps, parent: tower_keys_group, action: tower_keys, part: numpad, position: [320, 74], size: [129, 52], width: 129 }
+      start_pause_row: { extends: settings_key_row, parent: keys_tab, position: [605, 0] }
       start_pause_key_button: { extends: settings_key_button, parent: start_pause_row }
       start_pause_label_text: { extends: settings_row_label, parent: start_pause_row, text_key: "settings.key_start_pause" }
       start_pause_key_caps: { extends: settings_key_caps, parent: start_pause_row, action: start_pause }
-      keep_placing_row: { extends: settings_key_row, parent: keys_tab, position: [0, 400] }
+      keep_placing_row: { extends: settings_key_row, parent: keys_tab, position: [605, 80] }
       keep_placing_key_button: { extends: settings_key_button, parent: keep_placing_row }
       keep_placing_label_text: { extends: settings_row_label, parent: keep_placing_row, text_key: "settings.key_keep_placing" }
       keep_placing_key_caps: { extends: settings_key_caps, parent: keep_placing_row, action: keep_placing }
-      hide_hud_row: { extends: settings_key_row, parent: keys_tab, position: [0, 480] }
+      hide_hud_row: { extends: settings_key_row, parent: keys_tab, position: [605, 160] }
       hide_hud_key_button: { extends: settings_key_button, parent: hide_hud_row }
       hide_hud_label_text: { extends: settings_row_label, parent: hide_hud_row, text_key: "settings.key_hide_hud" }
       hide_hud_key_caps: { extends: settings_key_caps, parent: hide_hud_row, action: hide_hud }
-      repair_all_row: { extends: settings_key_row, parent: keys_tab, position: [0, 560] }
+      repair_all_row: { extends: settings_key_row, parent: keys_tab, position: [605, 240] }
       repair_all_key_button: { extends: settings_key_button, parent: repair_all_row }
       repair_all_label_text: { extends: settings_row_label, parent: repair_all_row, text_key: "settings.key_repair_all" }
       repair_all_key_caps: { extends: settings_key_caps, parent: repair_all_row, action: repair_all }
-      tower_1_row: { extends: settings_key_row, parent: keys_tab, position: [605, 0] }
-      tower_1_key_button: { extends: settings_key_button, parent: tower_1_row }
-      tower_1_label_text: { extends: settings_row_label, parent: tower_1_row, text_key: "settings.key_tower_1" }
-      tower_1_key_caps: { extends: settings_key_caps, parent: tower_1_row, action: tower_1 }
-      tower_2_row: { extends: settings_key_row, parent: keys_tab, position: [605, 80] }
-      tower_2_key_button: { extends: settings_key_button, parent: tower_2_row }
-      tower_2_label_text: { extends: settings_row_label, parent: tower_2_row, text_key: "settings.key_tower_2" }
-      tower_2_key_caps: { extends: settings_key_caps, parent: tower_2_row, action: tower_2 }
-      tower_3_row: { extends: settings_key_row, parent: keys_tab, position: [605, 160] }
-      tower_3_key_button: { extends: settings_key_button, parent: tower_3_row }
-      tower_3_label_text: { extends: settings_row_label, parent: tower_3_row, text_key: "settings.key_tower_3" }
-      tower_3_key_caps: { extends: settings_key_caps, parent: tower_3_row, action: tower_3 }
-      tower_4_row: { extends: settings_key_row, parent: keys_tab, position: [605, 240] }
-      tower_4_key_button: { extends: settings_key_button, parent: tower_4_row }
-      tower_4_label_text: { extends: settings_row_label, parent: tower_4_row, text_key: "settings.key_tower_4" }
-      tower_4_key_caps: { extends: settings_key_caps, parent: tower_4_row, action: tower_4 }
       upgrade_planes_row: { extends: settings_key_row, parent: keys_tab, position: [605, 320] }
       upgrade_planes_key_button: { extends: settings_key_button, parent: upgrade_planes_row }
       upgrade_planes_label_text: { extends: settings_row_label, parent: upgrade_planes_row, text_key: "settings.key_upgrade_planes" }

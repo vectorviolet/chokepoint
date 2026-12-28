@@ -22,6 +22,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 
 ### Changed
 
+- Settings > KEYS shows the camera keys and the tower keys as two groups of keys; fixed keys are just gray, with a lock cursor over them, and the arrows move around the tab by position ([#269](https://github.com/vectorviolet/chokepoint/pull/269), [devlog](docs/devlog/2026-12-27-grouped-keys.md)).
 - The selected tower's upgrade (repair) and sell buttons moved from the map to the bottom of its info panel; an unaffordable one is grayed and its click is refused with a sound ([#PRNUM](https://github.com/vectorviolet/chokepoint/pull/PRNUM), [devlog](docs/devlog/2026-12-28-tower-buttons-in-the-panel.md)).
 
 ### Development

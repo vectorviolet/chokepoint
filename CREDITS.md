@@ -18,9 +18,9 @@ freely available.
 | [UI Pack](https://kenney.nl/assets/ui-pack) | Kenney | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | buttons, checkboxes, menu sounds | 11 |
 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | shot, hit, life-lost, tower placed and sold sounds | 6 |
 | [Mobile Controls](https://kenney.nl/assets/mobile-controls) | Kenney | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | HUD icons (play, pause, music, menu) | 6 |
+| [Cursor Pack](https://kenney.nl/assets/cursor-pack) | Kenney | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | mouse cursors | 4 |
 | [Fira Sans](https://fonts.google.com/specimen/Fira+Sans) | Mozilla Foundation, Telefonica S.A. | [SIL Open Font License 1.1](https://openfontlicense.org) | text font | 3 |
 | [Board Game Icons](https://kenney.nl/assets/board-game-icons) | Kenney | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | sell button icon, auto-pause hourglass icon, keep-placing toggle icon | 3 |
-| [Cursor Pack](https://kenney.nl/assets/cursor-pack) | Kenney | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | mouse cursors | 3 |
 | [Sci-Fi Sounds](https://kenney.nl/assets/sci-fi-sounds) | Kenney | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | bomb impact and death explosion sounds | 3 |
 | [Anton](https://fonts.google.com/specimen/Anton) | Vernon Adams | [SIL Open Font License 1.1](https://openfontlicense.org) | display font | 2 |
 | [Interface Sounds](https://kenney.nl/assets/interface-sounds) | Kenney | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | denied sound (unaffordable tower) | 1 |

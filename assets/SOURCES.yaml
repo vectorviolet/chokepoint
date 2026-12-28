@@ -324,6 +324,9 @@ files:
   "images/ui/cursors/cursor_crosshair.png":
     source: kenney-cursor-pack
     original: "PNG/Outline/Default/target_a.png"
+  "images/ui/cursors/cursor_lock.png":
+    source: kenney-cursor-pack
+    original: "PNG/Outline/Default/lock.png"
   "images/ui/placement/block.png":
     source: kenney-tower-defense-top-down
     original: "PNG/Default size/towerDefense_tile017.png"
