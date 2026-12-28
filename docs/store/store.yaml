@@ -170,8 +170,8 @@ description:
       - p: "These are the default keys; you can change them in Settings > KEYS."
       - ul:
           - "**Buy a tower:** click it in the bottom bar, or press 1-4. Left click a green tile to place it; right click cancels."
-          - "**Inspect, upgrade or sell:** click a tower, then the arrow or the money bag in its panel."
-          - "**Repair a wreck:** click it, then the wrench. **Repair all:** R."
+          - "**Inspect, upgrade or sell:** click a tower, then the arrow or the money bag in its panel, or press E to upgrade and X to sell."
+          - "**Repair a wreck:** click it, then the wrench or E. **Repair all:** R."
           - "**Keep placing:** Shift."
           - "**Start or pause the rounds:** Space."
           - "**Upgrade the planes:** U."

@@ -72,6 +72,8 @@ settings:
   key_tower_4: "KULE 4"
   key_upgrade_planes: "UÇAKLARI GELİŞTİR"
   key_repair_all: "HEPSİNİ ONAR"
+  key_upgrade_tower: "GELİŞTİR / ONAR"
+  key_sell_tower: "KULEYİ SAT"
   key_pause_menu: "DURAKLATMA MENÜSÜ"
   key_fullscreen: "TAM EKRAN"
   keys_move_camera: "KAMERAYI HAREKET ETTİR"
@@ -117,6 +119,10 @@ hud:
   start: "BAŞLAT"
   pause: "DURAKLAT"
   planes_upgraded: "UÇAKLAR GELİŞTİRİLDİ"
+  # The tower info panel buttons' tooltips.
+  upgrade: "GELİŞTİR"
+  repair: "ONAR"
+  sell: "SAT"
 
 tower_info:
   kills: "Öldürme"

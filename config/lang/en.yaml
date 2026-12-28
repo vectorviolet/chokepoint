@@ -75,6 +75,8 @@ settings:
   key_tower_4: "TOWER 4"
   key_upgrade_planes: "UPGRADE PLANES"
   key_repair_all: "REPAIR ALL"
+  key_upgrade_tower: "UPGRADE / REPAIR"
+  key_sell_tower: "SELL TOWER"
   key_pause_menu: "PAUSE MENU"
   key_fullscreen: "FULLSCREEN"
   keys_move_camera: "MOVE CAMERA"
@@ -125,6 +127,10 @@ hud:
   start: "START"
   pause: "PAUSE"
   planes_upgraded: "PLANES UPGRADED"
+  # The tower info panel buttons' tooltips.
+  upgrade: "UPGRADE"
+  repair: "REPAIR"
+  sell: "SELL"
 
 tower_info:
   kills: "Kills"

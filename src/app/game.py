@@ -533,7 +533,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         return OverlayPanel(self.panel_manager, names, buttons, self.menu_controller)
 
     def _build_tooltips(self) -> None:
-        """The HUD buttons' tooltips: the towers' and the control panel's."""
+        """The HUD buttons' tooltips: the towers', the control panel's and the
+        tower info panel's."""
         bold = str(self.assets.font_path("fira_sans_bold"))
         self.buy_tooltip = BuyTooltip(
             self.panel_manager, self.size, self.ui_scale, self.key_bindings, bold
@@ -546,6 +547,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             key_bindings=self.key_bindings,
             mouse=self.mouse,
             font_path=bold,
+            selected_tower=self._selected_tower,
         )
 
     def _build_feedback_and_demo(self, rng: Callable[[], random.Random | None]) -> None:
@@ -1273,8 +1275,12 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         away or sliding."""
         usable = not self._any_popup_open() and not self.hud_slide.is_sliding
         self.buy_tooltip.update(self.mouse.position, usable and self.hud_slide.shown)
-        if usable and self.hud_slide.groups["controls"].shown:
-            self.hud_tooltips.update()
+        if usable:
+            groups = self.hud_slide.groups
+            self.hud_tooltips.update(
+                controls=groups["controls"].shown,
+                tower_info=groups["tower_info"].shown,
+            )
         else:
             self.hud_tooltips.hide()
 

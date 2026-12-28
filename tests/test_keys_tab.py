@@ -19,6 +19,7 @@ from app.key_bindings import (
     KEY_ROWS,
     MOVE_ACTIONS,
     SAVE_KEY,
+    SELECTED_TOWER_ROWS,
     TOWER_ACTIONS,
     KeyBindings,
     is_fixed_action,
@@ -32,7 +33,8 @@ from ui.game_cursor import HAND, LOCK, POINTER, is_over_widget
 SIZES = [(1920, 1080), (1280, 720), (960, 540)]
 GROUP_KEYS = [*MOVE_ACTIONS, *TOWER_ACTIONS]
 UNLOCKED_ROWS = [name for name in KEY_ROWS if not is_fixed_action(name)]
-UNLOCKED = [*GROUP_KEYS, *UNLOCKED_ROWS]  # every keyboard stop, in order
+ROW_KEYS = [*SELECTED_TOWER_ROWS, *UNLOCKED_ROWS]  # the stops that are rows
+UNLOCKED = [*GROUP_KEYS, *ROW_KEYS]  # every keyboard stop, in order
 # Every gray keycap object of the tab.
 FIXED_CAPS = [f"{name}_fixed_caps" for name in MOVE_ACTIONS] + ["tower_numpad_caps"]
 
@@ -128,7 +130,7 @@ def test_keys_is_the_fifth_tab_after_controls():
 
 def test_the_tab_has_two_groups_on_the_left_and_rows_on_the_right(game):
     tab = next(t for t in SETTINGS_TABS if t.key == "keys")
-    assert list(tab.row_names) == list(KEY_ROWS)
+    assert list(tab.row_names) == [*KEY_ROWS, *SELECTED_TOWER_ROWS]
     assert [row.name for row in tab.rows] == UNLOCKED  # a locked row is no stop
     open_keys(game)
     p = settings(game)
@@ -153,6 +155,13 @@ def test_the_tab_has_two_groups_on_the_left_and_rows_on_the_right(game):
     assert len({r.y for r in towers}) == 1
     assert [r.x for r in towers] == sorted(r.x for r in towers)
     assert towers[0].top > key["move_down"].bottom
+    # The selected tower's rows under the groups, like the right column's rows
+    # and level with the two locked ones.
+    for name, locked in zip(SELECTED_TOWER_ROWS, ("pause_menu", "fullscreen")):
+        row, level = p[f"{name}_row"].rect, p[f"{locked}_row"].rect
+        assert (row.top, row.size) == (level.top, level.size)
+        assert row.left == group.left and row.right <= rows[0].left + 1
+        assert row.top >= towers[0].bottom
     numpad = p["tower_numpad_caps"].cap_rects()[0]
     assert numpad.left > towers[-1].right and numpad.y == towers[0].y
 
@@ -204,7 +213,7 @@ def test_the_hand_shows_over_every_rebindable_key_and_row_and_no_gray_one(game):
     p = settings(game)
     for name in GROUP_KEYS:
         assert is_over_widget(p, p[f"{name}_key_button"].rect.center), name
-    for name in UNLOCKED_ROWS:
+    for name in ROW_KEYS:
         row = p[f"{name}_row"].rect
         for point in (row.center, p[f"{name}_label_text"].rect.center):
             assert is_over_widget(p, point), name
@@ -216,7 +225,7 @@ def test_lines_run_between_the_rows_and_between_the_two_groups(game):
     open_keys(game)
     backdrop = settings(game)["settings_backdrop"]
     rows = backdrop.rows
-    assert len(rows) == len(KEY_ROWS) == 7
+    assert len(rows) == len(KEY_ROWS) + 2 == 9
     assert backdrop.rules == [settings(game)["tower_keys_group"].rect]
     surface = pygame.Surface(game.window.get_size(), pygame.SRCALPHA)
     backdrop.draw(surface)
@@ -226,7 +235,9 @@ def test_lines_run_between_the_rows_and_between_the_two_groups(game):
         inside = surface.get_at((rect.centerx, rect.top + 4))
         return top != inside
 
-    assert [is_line(row) for row in rows] == [i != 0 for i in range(7)]
+    # One above every row but the very first; the upgrade row's parts it from
+    # the tower keys.
+    assert [is_line(row) for row in rows] == [i != 0 for i in range(9)]
     assert is_line(backdrop.rules[0])
     screen = game.settings_screen
     screen.show_tab("display")
@@ -348,13 +359,22 @@ def button_name(name):
         ("move_up", RIGHT, "start_pause"),
         ("move_up", UP, "tab_keys"),
         ("move_down", DOWN, "tower_2"),
+        ("tower_1", DOWN, "upgrade_tower"),
+        ("tower_4", DOWN, "upgrade_tower"),
+        ("upgrade_tower", DOWN, "sell_tower"),
+        ("upgrade_tower", UP, "tower_1"),
+        ("sell_tower", UP, "upgrade_tower"),
+        ("sell_tower", DOWN, "back"),
+        ("upgrade_tower", LEFT, "tab_keys"),
+        ("sell_tower", LEFT, "tab_keys"),
+        ("upgrade_tower", RIGHT, "upgrade_planes"),
+        ("sell_tower", pygame.K_d, "upgrade_planes"),
         ("tower_2", UP, "move_down"),
         ("tower_1", RIGHT, "tower_2"),
         ("tower_3", LEFT, "tower_2"),
         ("tower_4", RIGHT, "upgrade_planes"),
         ("tower_1", LEFT, "tab_keys"),
-        ("tower_1", DOWN, "back"),
-        ("back", UP, "tower_1"),
+        ("back", UP, "sell_tower"),
         ("back", RIGHT, "reset"),
         ("reset", LEFT, "back"),
         ("reset", UP, "upgrade_planes"),
@@ -1073,6 +1093,15 @@ def test_the_groups_and_rows_fit_the_panel_with_nothing_overlapping(
         pairs = [(a, b) for a in keys for b in keys if a < b]
         for a, b in pairs:
             assert not keys[a].colliderect(keys[b]), (a, b, where)
+        for name in SELECTED_TOWER_ROWS:
+            row = p[f"{name}_row"].rect
+            assert group.inflate(2, 2).contains(row), (name, where)
+            assert backdrop.contains(row) and row.right <= left + 1, (name, where)
+            label = p[f"{name}_label_text"].rect
+            (cap,) = caps_object(game, name).cap_rects()
+            assert row.contains(label) and row.contains(cap), (name, where)
+            assert label.right + 8 * scale <= cap.left, (name, where)
+            assert not any(row.colliderect(k) for k in keys.values()), (name, where)
         # The line between the groups runs under the camera keys, over the rest.
         line = p["tower_keys_group"].rect.top
         assert max(keys[n].bottom for n in MOVE_ACTIONS) < line, where
@@ -1107,7 +1136,7 @@ def test_waiting_refused_and_long_named_keycaps_fit(game, language, size):
                 screen.rebinder.waiting = name
                 screen.rebinder.reserved = reserved
                 (cap,) = caps_object(game, name).cap_rects()
-                if name in UNLOCKED_ROWS:
+                if name in ROW_KEYS:
                     row = p[f"{name}_row"].rect
                     assert row.contains(cap), (name, reserved, where)
                     label = p[f"{name}_label_text"].rect
@@ -1127,7 +1156,7 @@ def test_waiting_refused_and_long_named_keycaps_fit(game, language, size):
         for name, key in zip(("move_up", "tower_1", "move_down"), LONG_KEYS):
             game.key_bindings.rebind(name, key)
             assert caps_object(game, name).cap_rects()[0].size == widths[name], where
-        for name, key in zip(("start_pause", "hide_hud"), LONG_KEYS):
+        for name, key in zip(("start_pause", "hide_hud", "sell_tower"), LONG_KEYS):
             game.key_bindings.rebind(name, key)
             (cap,) = caps_object(game, name).cap_rects()
             assert p[f"{name}_row"].rect.contains(cap), (name, where)

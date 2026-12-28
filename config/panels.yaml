@@ -720,6 +720,15 @@ panels:
       fullscreen_row: { extends: settings_key_row, parent: keys_tab, position: [605, 480] }
       fullscreen_label_text: { extends: settings_row_label, parent: fullscreen_row, text_key: "settings.key_fullscreen" }
       fullscreen_key_caps: { extends: settings_key_caps, parent: fullscreen_row, action: fullscreen }
+      # The selected tower's keys, under the groups, level with the two locked rows.
+      upgrade_tower_row: { extends: settings_key_row, parent: keys_tab, position: [0, 400] }
+      upgrade_tower_key_button: { extends: settings_key_button, parent: upgrade_tower_row }
+      upgrade_tower_label_text: { extends: settings_row_label, parent: upgrade_tower_row, text_key: "settings.key_upgrade_tower" }
+      upgrade_tower_key_caps: { extends: settings_key_caps, parent: upgrade_tower_row, action: upgrade_tower }
+      sell_tower_row: { extends: settings_key_row, parent: keys_tab, position: [0, 480] }
+      sell_tower_key_button: { extends: settings_key_button, parent: sell_tower_row }
+      sell_tower_label_text: { extends: settings_row_label, parent: sell_tower_row, text_key: "settings.key_sell_tower" }
+      sell_tower_key_caps: { extends: settings_key_caps, parent: sell_tower_row, action: sell_tower }
 
       # Back lines up with the tab strip (same left edge and width as the panel's
       # strip), Reset with the panel's right edge, 24 px below the panel.
