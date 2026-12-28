@@ -16,6 +16,13 @@ object_templates:
     asset: btn
     hover: btn_hover
     nine_slice: 10
+  # A button the game grays out (ui/game_hud.py). It has no `hover:` of its own,
+  # which the engine would also show on a grayed button; the usable look is the
+  # `ready` state, with its hover picture.
+  btn-sm-grayable:
+    size: [64, 64]
+    asset: btn
+    nine_slice: 10
   btn-lg:
     size: [1000, 100]
     asset: btn
@@ -843,15 +850,22 @@ panels:
                 x4_active:
                     asset: btn_active_2
           upgrade_plane_button:  # grayed when unaffordable (ui/game_hud.py); the yellow "on" look once bought
-            extends: btn-sm
+            extends: btn-sm-grayable
             size: [60, 60]
             states:
+              ready:
+                asset: btn
+                hover: btn_hover
               maxed:
                 asset: btn_active
                 hover: btn_active
           repair_all_button:  # grayed while no wreck can be repaired (ui/game_hud.py)
-            extends: btn-sm
+            extends: btn-sm-grayable
             size: [60, 60]
+            states:
+              ready:
+                asset: btn
+                hover: btn_hover
 
       menu_button_icon:
         parent: menu_button

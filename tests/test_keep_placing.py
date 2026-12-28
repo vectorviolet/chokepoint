@@ -433,7 +433,7 @@ def test_the_unaffordable_plane_upgrade_is_grayed_like_a_buy_button(game):
 def test_the_affordable_plane_upgrade_looks_normal(game):
     set_money(game, upgrade_price(game))
 
-    assert plane_upgrade_looks(game) == (None, None)
+    assert plane_upgrade_looks(game) == ("ready", None)
 
 
 def test_the_plane_upgrade_look_follows_the_money_both_ways(game):
@@ -442,22 +442,10 @@ def test_the_plane_upgrade_look_follows_the_money_both_ways(game):
     assert plane_upgrade_looks(game) == ("disabled", "disabled")
 
     game.game_state.increase_money(1)
-    assert plane_upgrade_looks(game) == (None, None)
+    assert plane_upgrade_looks(game) == ("ready", None)
 
     game.game_state.decrease_money(1)
     assert plane_upgrade_looks(game) == ("disabled", "disabled")
-
-
-def test_the_unaffordable_plane_upgrade_shows_the_normal_hover_look(game, mouse):
-    """Like the buy buttons: the gray gives way to the normal hover look."""
-    set_money(game, upgrade_price(game) - 1)
-    button = panel(game)["upgrade_plane_button"]
-    pos = button.rect.center
-    mouse["pos"] = pos
-    game.mouse.update()
-    game.handle_event(pygame.event.Event(pygame.MOUSEMOTION, pos=pos, rel=(0, 0)))
-
-    assert button._active_surface is button._hover_images[None]
 
 
 def test_pressing_u_while_unaffordable_is_still_denied_and_stays_gray(game):
@@ -517,7 +505,7 @@ def assert_maxed(game):
 
 def test_before_the_upgrade_it_shows_the_plane_icon_and_no_text(game):
     set_money(game, upgrade_price(game))
-    assert panel(game)["upgrade_plane_button"].state is None
+    assert panel(game)["upgrade_plane_button"].state == "ready"
     assert panel(game)["upgrade_plane_button_icon"].state is None
     assert "upgrade_plane_button_text" not in panel(game)
 
@@ -579,7 +567,7 @@ def test_a_new_game_brings_the_upgrade_back(game, mouse):
     game._start_new_game()
     set_money(game, upgrade_price(game))
 
-    assert panel(game)["upgrade_plane_button"].state is None
+    assert panel(game)["upgrade_plane_button"].state == "ready"
     assert panel(game)["upgrade_plane_button_icon"].state is None
 
 
