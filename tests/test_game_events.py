@@ -178,6 +178,7 @@ def make_game_panel():
         "repair_all_button": FakeButton(),
         "tower_info_upgrade_button": FakeButton(),
         "tower_info_sell_button": FakeButton(),
+        "obstacle_info_clear_button": FakeButton(),
         "buy_tower_4": FakeButton(),
         "victory_continue": FakeButton(),
         "victory_play_again": FakeButton(),
@@ -263,6 +264,7 @@ class FakeGame(GameEventsMixin):
         self.camera = FakeCamera()
         self.tower_controller = FakeTowerController()
         self.tower_info = SimpleNamespace(tower=None)  # no tower panel open
+        self.obstacle_info = SimpleNamespace(obstacle=None)
         self.hud = FakeHud()
         self.hud_slide = FakeHudSlide()
         self.assets = FakeAssets()

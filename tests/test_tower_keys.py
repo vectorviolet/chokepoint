@@ -7,6 +7,7 @@ from functools import partial
 
 import pygame
 import pytest
+from pygame.math import Vector2
 from pygamine import SaveStore
 from pygamine.ui_widgets.tooltip import DEFAULT_DELAY_MS, TooltipManager
 
@@ -18,6 +19,7 @@ from gameplay.towers import PLANE_TYPE, TowerFactory
 from ui.hud_slide import SLIDE_MS
 from ui.hud_tooltips import TOWER_BUTTONS
 from ui.keycaps import TOOLTIP_SCALE, KeycapRenderer
+from ui.obstacle_info import CLEAR_BUTTON, OBSTACLE_INFO_OBJECTS
 from ui.tower_info import SELL_BUTTON, UPGRADE_BUTTON
 
 UPGRADE_KEY, SELL_KEY = pygame.K_e, pygame.K_x
@@ -612,3 +614,66 @@ def test_a_click_after_the_cut_off_press_works(game, name):
         assert tower not in game.towers
     else:
         assert tower.level == 3
+
+
+# ── with a map obstacle selected (#20) ───────────────────────────────────────
+
+
+def select_obstacle(game):
+    """Selects a bush by a real click on it."""
+    obstacle = next(
+        o for o in game.tilemap.obstacles if o.kind and o.kind.name == "bush"
+    )
+    game.camera.center_on(Vector2(obstacle.bounds.center))
+    point = game.camera.world_to_screen(obstacle.bounds.center)
+    pos = (int(point.x), int(point.y))
+    game.test_mouse["pos"] = pos
+    game.mouse.position = pos
+    frame(game)
+    for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+        game.handle_event(pygame.event.Event(kind, button=1, pos=pos))
+    frame(game, SLIDE_MS + 50)
+    assert game.game_state.selected_obstacle is obstacle
+    return obstacle
+
+
+def test_e_and_x_do_nothing_with_an_obstacle_selected(game):
+    tower = add_tower(game, select=False)
+    obstacle = select_obstacle(game)
+    game.played.clear()
+
+    for key in (UPGRADE_KEY, SELL_KEY):
+        tap(game, key)
+
+    assert game.game_state.selected_obstacle is obstacle
+    assert game.game_state.money == MONEY
+    assert tower in game.towers and tower.level == 1
+    assert not game.played
+
+
+@pytest.mark.parametrize("key", [UPGRADE_KEY, SELL_KEY])
+def test_a_key_leaves_the_press_held_on_clear_alone(game, key):
+    obstacle = select_obstacle(game)
+
+    mouse(game, pygame.MOUSEBUTTONDOWN, CLEAR_BUTTON)
+    tap(game, key)
+    mouse(game, pygame.MOUSEBUTTONUP, CLEAR_BUTTON)
+    mouse(game, pygame.MOUSEBUTTONUP, CLEAR_BUTTON)  # a stray second release
+    frame(game)
+
+    assert obstacle not in game.tilemap.obstacles
+    assert game.game_state.money == MONEY - obstacle.kind.price
+
+
+def test_the_obstacle_panel_and_the_tower_tooltips_never_show_together(game):
+    add_tower(game)
+    hover(game, SELL_BUTTON)
+    assert shown(game) == SELL_BUTTON
+
+    select_obstacle(game)
+
+    assert shown(game) is None
+    assert all(panel(game)[name].active for name in OBSTACLE_INFO_OBJECTS)
+    for name in (*TOWER_BUTTONS, CLEAR_BUTTON):
+        hover(game, name)
+        assert shown(game) is None, name

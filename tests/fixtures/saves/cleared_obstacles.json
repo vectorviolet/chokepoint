@@ -1,0 +1,39 @@
+{
+  "game_state": {
+    "money": 690,
+    "lives": 10,
+    "level": 1,
+    "speed": 1,
+    "is_started": false,
+    "plane_level": 1,
+    "has_won": false
+  },
+  "towers": [
+    {
+      "tower_type": 2,
+      "row": 12,
+      "col": 39,
+      "level": 1,
+      "hp": 80,
+      "kills": 0,
+      "money_earned": 0,
+      "position": [
+        2528.0,
+        800.0
+      ]
+    }
+  ],
+  "enemies": [],
+  "wave_manager": {
+    "current_level": -1,
+    "spawn_queue": [],
+    "queue_index": 0,
+    "spawn_interval_ms": 1000,
+    "level_finish_pending": false,
+    "count_all_time": 0
+  },
+  "cleared_obstacles": [
+    102,
+    149
+  ]
+}

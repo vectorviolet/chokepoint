@@ -59,6 +59,7 @@ from util.config_loader import (  # noqa: E402
     TowerTooltip,
     gameplay_settings,
     load_enemy_stats,
+    load_obstacle_kinds,
     load_tower_config,
     load_tower_tooltips,
     load_wave_compositions,
@@ -127,6 +128,7 @@ class Config:
     enemy_pictures: dict[int, Picture]
     start_money: int
     start_lives: int
+    obstacle_prices: dict[str, int]
 
     @property
     def last_authored(self) -> int:
@@ -148,6 +150,7 @@ def load_config() -> Config:
         enemy_pictures=enemy_pictures(enemies, assets),
         start_money=gameplay["starting_money"],
         start_lives=gameplay["starting_lives"],
+        obstacle_prices={k.name: k.price for k in load_obstacle_kinds().values()},
     )
 
 
@@ -408,6 +411,10 @@ def index_page(config: Config, link: Link) -> str:
         "- A ground tower whose HP runs out stays on its tile as a wreck, which "
         f"doesn't fire. Repairing it costs {REPAIR_SHARE:.0%} of everything spent "
         f"on it; selling it refunds {WRECK_SELL_REFUND:.0%}.",
+        "- An obstacle on the map can be cleared, which frees its tile for the rest of "
+        "the run: "
+        + ", ".join(f"{n} {money(p)}" for n, p in config.obstacle_prices.items())
+        + ".",
         "",
         "## Units",
         "",
@@ -423,7 +430,8 @@ def index_page(config: Config, link: Link) -> str:
         "",
         f"The pages are generated from [`config/towers.yaml`]({REPO}/blob/main/config/"
         f"towers.yaml), [`config/enemies.yaml`]({REPO}/blob/main/config/enemies.yaml), "
-        f"[`config/waves.yaml`]({REPO}/blob/main/config/waves.yaml) and "
+        f"[`config/waves.yaml`]({REPO}/blob/main/config/waves.yaml), "
+        f"[`config/obstacles.yaml`]({REPO}/blob/main/config/obstacles.yaml) and "
         f"[`config/settings.yaml`]({REPO}/blob/main/config/settings.yaml). CI fails "
         "when they no longer match, and the wiki copy is refreshed from them on every "
         "change merged to `main`.",

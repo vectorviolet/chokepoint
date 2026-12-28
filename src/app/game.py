@@ -84,6 +84,7 @@ from ui.buy_tooltip import BuyTooltip
 from ui.hud_tooltips import HudTooltips
 from ui.enemy_hp_label import EnemyHpLabel
 from ui.tower_info import TowerInfoPanel
+from ui.obstacle_info import ObstacleInfoPanel
 from ui.placement_overlay import PlacementOverlay
 from ui.overlay_panel import (
     GAMEOVER_POPUP_OBJECTS,
@@ -518,6 +519,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self.panel_manager, self.size, self.game_state, self.ui_scale
         )
         self.tower_info = TowerInfoPanel(self.panel_manager, self.game_state)
+        self.obstacle_info = ObstacleInfoPanel(self.panel_manager, self.game_state)
         self.pause_panel = self._popup(PAUSE_PANEL_OBJECTS, PAUSE_BUTTONS)
         self.victory_panel = self._popup(VICTORY_POPUP_OBJECTS, VICTORY_BUTTONS)
         self.game_over_panel = self._popup(GAMEOVER_POPUP_OBJECTS, GAMEOVER_BUTTONS)
@@ -575,7 +577,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
         # Behind the menus: a battle playing itself, in a world of its own.
         self.menu_demo = MenuDemo(
-            self.tilemap,
+            self.tilemap.pristine_copy(),  # clearing in a run leaves it alone
             self.assets,
             self.tower_config,
             self.size,
@@ -832,6 +834,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         """The in-run texts built in code: HUD, tower panel, open tooltip."""
         self.hud.refresh_language()
         self.tower_info.show(self.tower_info.tower)
+        self.obstacle_info.show(self.obstacle_info.obstacle)
         self.buy_tooltip.refresh()
 
     def set_camera_speed(self, key: str, percent: int) -> None:
@@ -1115,6 +1118,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._load_panel_layout(Transform((0, 0), new_size))
         self.hud.rebind_panel(self.panel_manager)
         self.tower_info.rebind(self.panel_manager)
+        self.obstacle_info.rebind(self.panel_manager)
         self.pause_panel.rebind(self.panel_manager)
         self.victory_panel.rebind(self.panel_manager)
         self.game_over_panel.rebind(self.panel_manager)
@@ -1268,6 +1272,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self._tick_backlog_ms -= TICK_MS
             self._tick()
         self.tower_info.show(self._selected_tower())
+        self.obstacle_info.show(self.game_state.selected_obstacle)
         self._update_tooltips()
 
     def _update_tooltips(self) -> None:
@@ -1573,6 +1578,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._draw_battle(canvas, self.camera)
         self.place_sell_feedback.draw(canvas, self.camera)
         self.kill_feedback.draw_texts(canvas, self.camera)
+        self.obstacle_info.draw_outline(canvas, self.camera)
         self.placement_overlay.draw(canvas, self.mouse.position)
         self.enemy_hp_label.draw(canvas, self.camera, self._selected_enemy())
         if self._show_debug_borders and not self._any_popup_open():

@@ -105,7 +105,13 @@ class FakeGame(GameSaveMixin):
         if buildable_grid is None:
             buildable_grid = [[True] * 20 for _ in range(20)]
         self.tilemap = SimpleNamespace(
-            map_width=MAP_WIDTH, waypoints=WAYPOINTS, buildable_grid=buildable_grid
+            map_width=MAP_WIDTH,
+            waypoints=WAYPOINTS,
+            buildable_grid=buildable_grid,
+            # no obstacles, so nothing is ever cleared
+            cleared_to_save=lambda: [],
+            restore_cleared=lambda saved: None,
+            restore_obstacles=lambda: None,
         )
         self.wave_manager = WaveManager(WAYPOINTS, assets)
         self._starting_money = money

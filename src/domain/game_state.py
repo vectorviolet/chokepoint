@@ -5,6 +5,7 @@ from util.constants import TICK_MS
 
 if TYPE_CHECKING:
     from gameplay.combat.enemy import Enemy
+    from gameplay.tilemap import Obstacle
     from gameplay.towers.base_tower import BaseTower
 
 
@@ -97,6 +98,15 @@ class TowerConfig:
         return self.price_at(PLANE_TYPE, 2)
 
 
+@dataclass(frozen=True)
+class ObstacleKind:
+    """What a clearable obstacle is (config/obstacles.yaml): `name` is also its
+    language key (`obstacle.<name>`), `price` what clearing it costs."""
+
+    name: str
+    price: int
+
+
 class GameState:
     """Pure game state — no pygame, no rendering, no game-object lists."""
 
@@ -108,8 +118,10 @@ class GameState:
         self.is_started: bool = False
         self.selected_tower: "BaseTower | None" = None
         # The enemy clicked for its HP numbers; never saved. At most one of
-        # selected_tower / selected_enemy is set at a time.
+        # selected_tower / selected_enemy / selected_obstacle is set at a time.
         self.selected_enemy: "Enemy | None" = None
+        # The map obstacle clicked, for its Clear panel; never saved.
+        self.selected_obstacle: "Obstacle | None" = None
         self.plane_level: int = 1  # 1, or 2 once the global upgrade is bought
         self.has_won: bool = False
         # Game time in ms: advances one TICK_MS * speed per tick while the
@@ -137,6 +149,7 @@ class GameState:
         self.has_won = False
         self.selected_tower = None
         self.selected_enemy = None
+        self.selected_obstacle = None
 
     def to_save(self) -> dict:
         """The part of the run a save file keeps (the `game_state` entry)."""
@@ -163,6 +176,7 @@ class GameState:
         self.has_won = saved.get("has_won", False)
         self.selected_tower = None
         self.selected_enemy = None
+        self.selected_obstacle = None
 
     @property
     def planes_upgraded(self) -> bool:

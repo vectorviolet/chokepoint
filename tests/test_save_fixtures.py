@@ -30,6 +30,10 @@ Where each file comes from:
   bombs and tank shells in the air, some of each kind (bar the shells' tower)
   from a shooter still there and one from a shooter already gone (a sold
   missile tower, a removed plane, a killed tank).
+- cleared_obstacles: not from a release. The first format with the
+  `cleared_obstacles` key (issue #20, ADR 0014), written by that change's own
+  code, run headless with an isolated save folder: a new run with a bush and a
+  rock cleared and a missile tower on the rock's tile.
 """
 
 import json
@@ -410,3 +414,16 @@ def test_a_loaded_run_can_keep_playing(new_game, fake_ticks, name):
         game.update()
     assert game.game_state.time_ms > 0
     assert progress() != before  # the wave moved on: enemies walked or spawned
+
+
+def test_the_cleared_obstacles_fixture_keeps_its_tower_and_saves_the_same_json(
+    new_game,
+):
+    game = new_game()
+    original = load_fixture(game, "cleared_obstacles")
+    assert original["cleared_obstacles"] == game.tilemap.cleared_to_save()
+    assert len(game.tilemap.obstacles) == 61
+    (tower,) = game.towers
+    assert game.tilemap.buildable_grid[tower.row][tower.col]
+    assert game.game_state.money == original["game_state"]["money"]  # no refund
+    assert json.dumps(saved_data(game)) == json.dumps(original)

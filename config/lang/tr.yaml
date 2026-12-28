@@ -141,6 +141,12 @@ tower_info:
   tiles_per_second: "{value} kare/sn"
   per_second: "{value}/sn"
 
+obstacle:
+  bush: "Çalı"
+  plant: "Bitki"
+  rock: "Kaya"
+  clear: "Temizle"
+
 buy_tooltip:
   good: "İyi"
   weak: "Zayıf"
