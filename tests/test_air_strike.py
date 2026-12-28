@@ -1,0 +1,631 @@
+"""The air strike skill (#16, #281): unlocking, aiming, launching, the cooldown,
+the upgrade panel, the HUD and saves, through real events on a real Game(), on
+the desktop and in the fake browser. Saves go to a temporary folder (conftest)."""
+
+import gc
+import logging
+from functools import partial
+
+import pygame
+import pytest
+from pygame.math import Vector2
+from pygamine import SaveStore
+from pygamine.util.localization import set_language
+
+import app.game
+from app.game import Game
+from domain.air_strike import TRACKS
+from gameplay.combat.enemy_factory import create_enemy
+from gameplay.towers import PlaneTower
+from util.constants import TICK_MS
+
+KEY, UPGRADES_KEY = pygame.K_4, pygame.K_u
+MONEY = 20_000
+
+
+@pytest.fixture
+def new_game(monkeypatch, tmp_path, fake_ticks):
+    monkeypatch.setattr(app.game, "SaveStore", partial(SaveStore, directory=tmp_path))
+    mouse = {"pos": (0, 0)}
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: mouse["pos"])
+
+    def make():
+        g = Game()
+        g.test_mouse = mouse
+        g.test_ticks = fake_ticks
+        g.played = []
+        monkeypatch.setattr(g.audio, "play_sfx", g.played.append)
+        return g
+
+    yield make
+    # A Game is full of reference cycles and large surfaces: free them now, so
+    # this file's many games don't pile up on a small machine.
+    gc.collect()
+
+
+def started(g, money=MONEY) -> Game:
+    """A run with no wave spawning."""
+    g._start_new_game()
+    g.wave_manager._current_level = g.game_state.level
+    gs = g.game_state
+    if money > gs.money:
+        gs.increase_money(money - gs.money)
+    else:
+        gs.decrease_money(gs.money - money)
+    g.towers.clear()
+    g.enemies.clear()
+    frame(g)
+    return g
+
+
+@pytest.fixture(params=["desktop", "web"])
+def game(request, new_game):
+    if request.param == "web":
+        request.getfixturevalue("browser")
+    return started(new_game())
+
+
+def frame(game, ms=0):
+    game.test_ticks["t"] += ms
+    game.update()
+
+
+def move(game, pos):
+    pos = (round(pos[0]), round(pos[1]))
+    game.test_mouse["pos"] = pos
+    game.handle_event(
+        pygame.event.Event(pygame.MOUSEMOTION, pos=pos, rel=(0, 0), buttons=(0, 0, 0))
+    )
+    frame(game)
+
+
+def click(game, pos, button=1):
+    move(game, pos)
+    for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+        game.handle_event(
+            pygame.event.Event(kind, button=button, pos=game.test_mouse["pos"])
+        )
+    frame(game)
+
+
+def tap(game, key):
+    for kind in (pygame.KEYDOWN, pygame.KEYUP):
+        game.handle_event(
+            pygame.event.Event(kind, key=key, mod=0, unicode="", scancode=0)
+        )
+    frame(game)
+
+
+def wheel(game, y):
+    game.handle_event(pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=y))
+    frame(game)
+
+
+def map_point(game) -> tuple[int, int]:
+    """A spot of the map at the screen's center."""
+    return game.game_area.center
+
+
+def unlocked(game, **levels) -> Game:
+    state = game.game_state.air_strike
+    state.unlocked = True
+    state.levels.update(levels)
+    frame(game)
+    return game
+
+
+def planes(game) -> list[PlaneTower]:
+    return [t for t in game.towers if isinstance(t, PlaneTower)]
+
+
+def sounds(game, name) -> int:
+    return game.played.count(str(game.assets.sound_path(name)))
+
+
+def run(game, seconds, speed=1):
+    """`seconds` of real time at `speed`, in ticks."""
+    game._set_started(True)
+    game.game_state.speed = speed
+    for _ in range(round(seconds * 1000 / TICK_MS)):
+        game._tick()
+
+
+# ── unlocking ────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("how", ["key", "click"])
+def test_the_skill_starts_locked_and_is_bought_once(game, how):
+    state = game.game_state.air_strike
+    assert not state.unlocked
+    price = game.strike_config.price
+    button = game.skill_bar.button_rect.center
+
+    tap(game, KEY) if how == "key" else click(game, button)
+
+    assert state.unlocked and state.is_ready
+    assert game.game_state.money == MONEY - price
+    assert not game.aiming  # unlocking doesn't aim
+
+
+def test_without_the_money_the_unlock_is_denied(new_game, monkeypatch):
+    game = started(new_game(), money=599)
+    flashes = []
+    monkeypatch.setattr(game.hud, "flash_money", lambda: flashes.append(True))
+
+    tap(game, KEY)
+
+    assert not game.game_state.air_strike.unlocked
+    assert game.game_state.money == 599
+    assert sounds(game, "denied") == 1 and flashes == [True]
+
+
+def test_u_does_nothing_while_locked(game):
+    tap(game, UPGRADES_KEY)
+    assert not game.skill_bar.is_open
+
+
+# ── aiming ───────────────────────────────────────────────────────────────────
+
+
+def test_the_key_starts_and_stops_aiming(game):
+    unlocked(game)
+    tap(game, KEY)
+    assert game.aiming
+    tap(game, KEY)
+    assert not game.aiming
+
+
+def test_a_right_click_cancels_and_launches_nothing(game):
+    unlocked(game)
+    tap(game, KEY)
+    click(game, map_point(game), button=3)
+    assert not game.aiming and not planes(game)
+
+
+def test_the_wheel_turns_in_15_degree_steps_and_wraps_without_zooming(game):
+    unlocked(game)
+    tap(game, KEY)
+    zoom = game.camera.scale
+    state = game.game_state.air_strike
+
+    wheel(game, -1)
+    assert state.angle == 15
+    wheel(game, 1)
+    wheel(game, 1)
+    assert state.angle == 345
+    wheel(game, -3)  # one step a notch
+    assert state.angle == 0
+    assert game.camera.scale == zoom
+
+
+def test_the_wheel_zooms_when_not_aiming(game):
+    unlocked(game)
+    zoom = game.camera.scale
+    move(game, map_point(game))
+    wheel(game, 1)
+    for _ in range(30):
+        frame(game, 16)
+    assert game.camera.scale != zoom
+    assert game.game_state.air_strike.angle == 0
+
+
+def test_picking_a_tower_ends_the_aiming_and_aiming_ends_the_placement(game):
+    unlocked(game)
+    tap(game, KEY)
+    tap(game, pygame.K_1)
+    assert not game.aiming and game.tower_controller.buying_tower_type == 1
+    tap(game, KEY)
+    assert game.aiming and game.tower_controller.buying_tower_type == 0
+
+
+def test_the_band_is_as_wide_as_the_bombs_cover(game):
+    config = game.strike_config
+    assert game.strike.band_width == 2 * config.radius[0]
+    unlocked(game, squadron=3, bombs=4)
+    assert game.strike.band_width == 2 * config.plane_spacing + 2 * config.radius[3]
+
+
+def test_the_band_is_drawn_once_while_nothing_moves(game):
+    unlocked(game)
+    tap(game, KEY)
+    move(game, map_point(game))
+    game.draw()
+    built = game.strike_aim.rebuilds
+    for _ in range(5):
+        frame(game, 16)
+        game.draw()
+    assert game.strike_aim.rebuilds == built
+    wheel(game, -1)
+    game.draw()
+    assert game.strike_aim.rebuilds == built + 1
+
+
+# ── launching and the cooldown ───────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("squadron", [1, 2, 3])
+def test_a_click_launches_the_squadron_from_off_the_map(game, squadron):
+    unlocked(game, squadron=squadron)
+    tap(game, KEY)
+
+    click(game, map_point(game))
+
+    assert not game.aiming
+    flying = planes(game)
+    assert len(flying) == squadron
+    target = game.camera.screen_to_world(map_point(game))
+    for plane in flying:
+        assert plane.position.x <= 0  # outside the left edge, flying right
+    assert sum(p.position.y for p in flying) / squadron == pytest.approx(
+        target.y, abs=2
+    )
+    assert game.game_state.air_strike.cooldown_left_ms == pytest.approx(45_000)
+
+
+@pytest.mark.parametrize("angle", range(0, 360, 45))
+def test_planes_cross_the_whole_map_at_any_angle(game, angle):
+    unlocked(game)
+    game.game_state.air_strike.angle = angle
+    tap(game, KEY)
+    click(game, map_point(game))
+    (plane,) = planes(game)
+    start = Vector2(plane.position)
+    size = (game.tilemap.map_width, game.tilemap.map_height)
+    seen_on_map = False
+    bombs = []
+    for _ in range(4000):
+        if plane not in game.towers:
+            break
+        run(game, TICK_MS * 4 / 1000, speed=4)
+        seen_on_map |= 0 < plane.position.x < size[0] and 0 < plane.position.y < size[1]
+        bombs += [Vector2(b.position) for b in plane.bullets]
+    assert plane not in game.towers and seen_on_map
+    assert plane.position.distance_to(start) > 1000
+    assert bombs
+    assert all(-70 <= b.x <= size[0] + 70 and -70 <= b.y <= size[1] + 70 for b in bombs)
+
+
+def test_the_cooldown_runs_on_game_time(game):
+    unlocked(game)
+    tap(game, KEY)
+    click(game, map_point(game))
+    state = game.game_state.air_strike
+    full = state.cooldown_left_ms
+
+    for _ in range(100):  # paused
+        game._tick()
+    assert state.cooldown_left_ms == full
+    run(game, 1, speed=1)
+    assert state.cooldown_left_ms == pytest.approx(full - 1000, abs=10)
+    run(game, 1, speed=4)
+    assert state.cooldown_left_ms == pytest.approx(full - 5000, abs=40)
+
+
+def test_a_cooling_skill_is_denied_without_a_money_flash(game, monkeypatch):
+    unlocked(game)
+    tap(game, KEY)
+    click(game, map_point(game))
+    flashes = []
+    monkeypatch.setattr(game.hud, "flash_money", lambda: flashes.append(True))
+    game.played.clear()
+
+    tap(game, KEY)
+    click(game, game.skill_bar.button_rect.center)
+
+    assert not game.aiming and not flashes
+    assert sounds(game, "denied") == 2
+
+
+def test_it_is_ready_again_and_pulses_unless_reduced(game):
+    unlocked(game)
+    game.strike.state.start_cooldown(1)
+    frame(game)
+    run(game, 1.1)
+    frame(game, 16)
+    assert game.strike.state.is_ready
+    assert game.skill_bar._pulse_left > 0
+
+    game.set_toggle("reduce_flashing", True)
+    game.skill_bar.reset()
+    game.strike.state.start_cooldown(1)
+    frame(game)
+    run(game, 1.1)
+    frame(game, 16)
+    assert game.skill_bar._pulse_left == 0
+
+
+def test_aim_and_launch_work_while_paused_but_not_behind_a_popup(game):
+    unlocked(game)
+    assert not game.game_state.is_started
+    tap(game, KEY)
+    click(game, map_point(game))
+    assert planes(game)
+
+    game.strike.state.cooldown_left_ms = 0
+    game.pause_panel.open()
+    frame(game)
+    tap(game, KEY)
+    assert not game.aiming
+
+
+@pytest.mark.parametrize("popup", ["game_over_panel", "victory_panel"])
+def test_a_game_over_or_victory_ends_the_aiming(game, popup):
+    unlocked(game)
+    tap(game, KEY)
+    getattr(game, popup).open()
+    frame(game)
+    assert not game.aiming
+    game.draw()
+
+
+def test_a_new_run_starts_locked_with_the_route_flying_right(game):
+    unlocked(game, bombs=3)
+    tap(game, KEY)
+    wheel(game, -1)
+    game._start_new_game()
+    frame(game)
+    state = game.game_state.air_strike
+    assert not game.aiming and not state.unlocked and state.angle == 0
+    assert set(state.levels.values()) == {1}
+
+
+# ── the upgrade panel ────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("track", TRACKS)
+def test_the_panel_buys_each_level_of_a_track(game, track):
+    unlocked(game)
+    tap(game, UPGRADES_KEY)
+    assert game.skill_bar.is_open
+    spent = 0
+    for price in game.strike_config.prices[track]:
+        click(game, game.skill_bar.buy_rect(track).center)
+        spent += price
+    assert game.game_state.air_strike.levels[track] == game.strike_config.max_level(
+        track
+    )
+    assert game.game_state.money == MONEY - spent
+    game.played.clear()
+    click(game, game.skill_bar.buy_rect(track).center)  # MAX
+    assert game.game_state.money == MONEY - spent and not game.played
+
+
+def test_an_unaffordable_level_is_denied(new_game, monkeypatch):
+    game = unlocked(started(new_game(), money=10))
+    flashes = []
+    monkeypatch.setattr(game.hud, "flash_money", lambda: flashes.append(True))
+    tap(game, UPGRADES_KEY)
+    click(game, game.skill_bar.buy_rect("bombs").center)
+    assert game.game_state.air_strike.levels["bombs"] == 1
+    assert game.game_state.money == 10 and flashes == [True]
+
+
+def test_a_press_that_ends_elsewhere_buys_nothing(game):
+    unlocked(game)
+    tap(game, UPGRADES_KEY)
+    move(game, game.skill_bar.buy_rect("bombs").center)
+    game.handle_event(
+        pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=game.test_mouse["pos"])
+    )
+    move(game, game.skill_bar.buy_rect("squadron").center)
+    game.handle_event(
+        pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=game.test_mouse["pos"])
+    )
+    assert game.game_state.money == MONEY
+
+
+def test_the_arrow_opens_and_closes_the_panel(game):
+    unlocked(game)
+    click(game, game.skill_bar.arrow_rect.center)
+    assert game.skill_bar.is_open
+    click(game, game.skill_bar.arrow_rect.center)
+    assert not game.skill_bar.is_open
+
+
+@pytest.mark.parametrize("closer", ["u", "map", "aim", "place", "tab"])
+def test_what_closes_the_panel(game, closer):
+    unlocked(game)
+    tap(game, UPGRADES_KEY)
+    if closer == "u":
+        tap(game, UPGRADES_KEY)
+    elif closer == "map":
+        click(game, map_point(game))
+    elif closer == "aim":
+        tap(game, KEY)
+    elif closer == "place":
+        tap(game, pygame.K_1)
+    else:
+        tap(game, pygame.K_TAB)
+    assert not game.skill_bar.is_open
+
+
+# ── the HUD ──────────────────────────────────────────────────────────────────
+
+
+def slide(game):
+    for _ in range(30):
+        frame(game, 40)
+
+
+def test_tab_slides_the_button_away_and_it_takes_no_clicks(game):
+    unlocked(game)
+    at = game.skill_bar.button_rect.center
+    tap(game, pygame.K_TAB)
+    slide(game)
+    assert (
+        game.skill_bar.rect.top >= game.game_area.bottom or not game.skill_bar.visible
+    )
+    assert game.skill_bar.target_at(at) is None
+    tap(game, pygame.K_TAB)
+    slide(game)
+    assert game.skill_bar.button_rect.center == at
+
+
+@pytest.mark.parametrize("hide", [False, True])
+def test_placing_hides_the_button_only_with_the_setting(game, hide):
+    unlocked(game)
+    game.set_toggle("hide_tower_panel_while_placing", hide)
+    tap(game, pygame.K_1)
+    slide(game)
+    assert game.hud_slide.groups["skill"].shown is not hide
+
+
+def test_aiming_keeps_the_button_and_hides_like_placing(game):
+    unlocked(game)
+    game.set_toggle("hide_tower_panel_while_placing", True)
+    tap(game, KEY)
+    slide(game)
+    assert game.hud_slide.groups["skill"].shown
+    assert not game.hud_slide.groups["tower_bar"].shown
+
+
+@pytest.mark.parametrize("language", ["en", "tr"])
+@pytest.mark.parametrize("step", [80, 100, 125])
+@pytest.mark.parametrize("size", [(1280, 720), (1920, 1080), (2560, 1440)])
+def test_the_bar_and_panel_stay_on_screen(new_game, size, step, language):
+    game = new_game()
+    set_language(language)
+    game.set_resolution(size)
+    started(game)
+    game._set_ui_scale(step)
+    unlocked(game)
+    tap(game, UPGRADES_KEY)
+    screen = game.game_area
+    bar = game.skill_bar
+    for rect in (bar.button_rect, bar.arrow_rect, bar.panel_rect):
+        assert screen.contains(rect), rect
+    assert not bar.panel_rect.colliderect(bar.button_rect)
+    for track in TRACKS:
+        assert bar.panel_rect.contains(bar.buy_rect(track))
+    game.draw()
+
+
+def test_a_resize_while_aiming_with_the_panel_open(game):
+    unlocked(game)
+    tap(game, KEY)
+    game.set_resolution((1280, 720))
+    frame(game)
+    game.draw()
+    assert game.aiming
+    assert game.game_area.contains(game.skill_bar.button_rect)
+    tap(game, KEY)
+    tap(game, UPGRADES_KEY)
+    game.set_resolution((1920, 1080))
+    frame(game)
+    game.draw()
+    assert game.skill_bar.is_open
+    assert game.skill_bar.panel_rect.bottom < game.skill_bar.button_rect.top
+
+
+# ── saves ────────────────────────────────────────────────────────────────────
+
+
+def with_enemies(game, count=6):
+    a, b = game.tilemap.waypoints[:2]
+    for i in range(count):
+        enemy = create_enemy(100 + i, 2, 1, game.tilemap.waypoints, game.assets)
+        enemy.position = a.lerp(b, i / count)
+        enemy.rect.center = enemy.position
+        game.enemies.append(enemy)
+
+
+def snapshot(game):
+    state = game.game_state.air_strike
+    return (
+        state.unlocked,
+        dict(state.levels),
+        round(state.cooldown_left_ms, 3),
+        state.angle,
+        state.kills,
+        state.money_earned,
+        game.game_state.money,
+        sorted((round(p.position.x, 3), round(p.position.y, 3)) for p in planes(game)),
+        sorted(
+            (round(b.position.x, 3), round(b.position.y, 3))
+            for p in planes(game)
+            for b in p.bullets
+        ),
+        sorted((e.id, round(e.hp, 3)) for e in game.enemies),
+    )
+
+
+@pytest.mark.parametrize("angle", [0, 90, 225])
+def test_a_strike_in_flight_is_saved_like_the_run_that_went_on(new_game, angle):
+    game = unlocked(started(new_game()), bombs=3, squadron=3, cooldown=2)
+    with_enemies(game)
+    game.game_state.air_strike.angle = angle
+    assert game.strike.launch(
+        Vector2(game.tilemap.waypoints[0].lerp(game.tilemap.waypoints[1], 0.5))
+    )
+    game._set_started(True)
+    for _ in range(100_000):
+        game._tick()
+        if any(p.bullets for p in planes(game)):
+            break
+    assert any(p.bullets for p in planes(game))
+    game._save_game()
+
+    loaded = new_game()
+    loaded._load_game()
+    loaded.auto_pause = game.auto_pause = False
+    loaded._set_started(True)
+    for g in (game, loaded):
+        g.wave_manager._current_level = g.game_state.level
+    assert snapshot(loaded) == snapshot(game)
+    for _ in range(3000):
+        game._tick()
+        loaded._tick()
+        assert snapshot(loaded) == snapshot(game)
+    assert not planes(game)
+
+
+def test_an_unused_skill_adds_nothing_to_the_save(new_game):
+    game = started(new_game())
+    game._save_game()
+    assert "air_strike" not in game.save_store.load()
+
+
+def test_an_old_save_with_the_plane_upgrade_loads_unlocked(new_game):
+    game = started(new_game())
+    game._save_game()
+    data = game.save_store.load()
+    data["game_state"]["plane_level"] = 2
+    game.save_store.save(data)
+
+    loaded = new_game()
+    loaded._load_game()
+
+    state = loaded.game_state.air_strike
+    assert state.unlocked and state.is_ready
+    assert state.levels == {"bombs": 4, "squadron": 1, "cooldown": 1}
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        {"unlocked": "yes"},
+        {"bombs": 9},
+        {"squadron": 0},
+        {"cooldown_left_ms": -1},
+        {"cooldown_total_ms": "long"},
+        {"angle": None},
+        {"kills": -3},
+        {"money_earned": 1.5},
+    ],
+)
+def test_a_broken_saved_value_takes_its_default(new_game, caplog, broken):
+    game = unlocked(started(new_game()))
+    game._save_game()
+    data = game.save_store.load()
+    data["air_strike"].update(broken)
+    game.save_store.save(data)
+
+    loaded = new_game()
+    with caplog.at_level(logging.WARNING):
+        loaded._load_game()
+
+    state = loaded.game_state.air_strike
+    assert state.unlocked is ("unlocked" not in broken)
+    assert state.levels == {"bombs": 1, "squadron": 1, "cooldown": 1}
+    assert (state.cooldown_left_ms, state.angle, state.kills) == (0, 0, 0)
+    assert "broken" in caplog.text

@@ -13,6 +13,7 @@ button is placed from `rect`. A second skill would take the slot to the left
 """
 
 import math
+import weakref
 
 import pygame
 from pygamine import ALPHA_BLIT, AssetManager, nine_slice_scale
@@ -67,18 +68,23 @@ MONEY_SHORT = (255, 40, 40)
 
 
 class _Button:
-    """What a tooltip hovers: the round button where it is now."""
+    """What a tooltip hovers: the round button where it is now.
+
+    It holds the bar weakly: pygamine's localization keeps every tooltip for
+    good, and a strong chain from there to the bar would keep the whole Game."""
 
     def __init__(self, bar: "SkillBar") -> None:
-        self._bar = bar
+        self._bar = weakref.ref(bar)
 
     @property
     def active(self) -> bool:
-        return self._bar.visible
+        bar = self._bar()
+        return bar is not None and bar.visible
 
     @property
     def rect(self) -> pygame.Rect:
-        return self._bar.button_rect
+        bar = self._bar()
+        return pygame.Rect(0, 0, 0, 0) if bar is None else bar.button_rect
 
 
 class SkillBar:
