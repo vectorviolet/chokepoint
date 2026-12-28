@@ -9,6 +9,11 @@ flight speed) for Blind spot, "Bombs" (bombs per second) for Fire rate,
 and HP "-" with no bar, since planes have no HP. Its previews are for the
 global plane upgrade (the plane-upgrade button), which every plane follows.
 
+A ground tower's panel ends in its two buttons: upgrade (grayed with a red price
+when the money is short, MAX at the top level; on a wreck the wrench and the
+repair price) and sell. A plane's panel has neither. What a click on them does
+is the game's (`GameEventsMixin._handle_tower_action_buttons`).
+
 The panel's objects are declared in config/panels.yaml (`tower_info_*` on
 the game panel), so they scale with the rest of the HUD; this module fills
 in their text, toggles them on and off with the selection, and draws the
@@ -20,7 +25,9 @@ import pygame
 from pygamine import PanelManager, clamp01
 from pygamine.util.localization import localization, tr
 
+from domain.game_state import GameState
 from ui import hp_bar
+from ui.game_hud import MAXED, grayed
 from util.constants import TICKS_PER_SECOND, TILE_SIZE
 from util.text import decimal, money
 
@@ -29,12 +36,31 @@ ARROW = "→"  # Anton and Fira Sans both have this glyph; the values use Anton
 # Stat rows in display order: (key, label object, value object).
 ROWS = ("kills", "earned", "range", "min_range", "damage", "fire_rate", "hp")
 
+UPGRADE_BUTTON = "tower_info_upgrade_button"
+SELL_BUTTON = "tower_info_sell_button"
+# Shown only for a tower with actions (a ground tower): the bottom of the panel.
+ACTION_OBJECTS = (
+    "tower_info_actions_bg",
+    UPGRADE_BUTTON,
+    "tower_info_upgrade_icon",
+    "tower_info_upgrade_price",
+    "tower_info_upgrade_max",
+    SELL_BUTTON,
+    "tower_info_sell_icon",
+    "tower_info_sell_price",
+)
+# The upgrade button's look while the money doesn't cover it, and its price's colors.
+SHORT = "short"
+PRICE_COLOR = (255, 255, 255, 255)
+SHORT_PRICE_COLOR = (200, 40, 40, 255)
+
 TOWER_INFO_OBJECTS = (
     "tower_info_bg",
     "tower_info_title_text",
     *(f"tower_info_{key}_label" for key in ROWS),
     *(f"tower_info_{key}_value" for key in ROWS),
     "tower_info_hp_bar",
+    *ACTION_OBJECTS,
 )
 
 # The label column's text keys (config/lang), for ground towers and planes.
@@ -163,7 +189,9 @@ class TowerInfoPanel:
     """Shows the selected tower's info on the game panel's `tower_info_*`
     objects, or hides them when nothing is selected."""
 
-    def __init__(self, panel_manager: PanelManager) -> None:
+    def __init__(self, panel_manager: PanelManager, game_state: GameState) -> None:
+        """game_state: the money the upgrade (repair) button's look follows."""
+        self._game_state = game_state
         self.tower = None
         self._label_set: tuple[str, bool] | None = None
         self.rebind(panel_manager)
@@ -172,12 +200,24 @@ class TowerInfoPanel:
         """Pick up the objects of a freshly (re)built game panel."""
         panel = panel_manager["game"]
         self._objects = [panel[name] for name in TOWER_INFO_OBJECTS]
+        self._action_objects = [panel[name] for name in ACTION_OBJECTS]
         self._title = panel["tower_info_title_text"]
         self._values = {key: panel[f"tower_info_{key}_value"] for key in ROWS}
         self._labels = {key: panel[f"tower_info_{key}_label"] for key in ROWS}
         self._hp_bar = panel["tower_info_hp_bar"]
+        self._bind_buttons(panel)
         self._label_set = None  # new label objects
         self.show(self.tower)
+
+    def _bind_buttons(self, panel) -> None:
+        self._upgrade_button = panel[UPGRADE_BUTTON]
+        self._upgrade_icon = panel["tower_info_upgrade_icon"]
+        self._upgrade_price = panel["tower_info_upgrade_price"]
+        self._upgrade_max = panel["tower_info_upgrade_max"]
+        self._sell_price = panel["tower_info_sell_price"]
+        icon = self._upgrade_icon
+        icon.add_surface(SHORT, grayed(icon.images[None]))
+        icon.add_surface("wreck_short", grayed(icon.images["wreck"]))
 
     @property
     def is_open(self) -> bool:
@@ -186,11 +226,15 @@ class TowerInfoPanel:
     def show(self, tower) -> None:
         """Open the panel on `tower`, refreshing its texts, or close it with
         None. Cheap to call every frame: unchanged texts aren't re-rendered."""
-        for obj in self._objects:
-            obj.active = tower is not None  # a no-op when unchanged
+        has_actions = tower is not None and tower.has_actions
+        for obj in self._objects:  # a no-op when unchanged
+            obj.active = tower is not None
+        for obj in self._action_objects:
+            obj.active = has_actions
         self.tower = tower
         if tower is None:
             return
+        self._show_buttons(tower)
         self._hp_bar.active = tower.max_hp is not None  # planes have no HP
         texts = stat_texts(tower)
         self._title.set_text(texts["title"])
@@ -201,6 +245,34 @@ class TowerInfoPanel:
             self._label_set = label_set
             for key, text in labels(tower).items():
                 self._labels[key].set_text(text)
+
+    def _show_buttons(self, tower) -> None:
+        """The upgrade (repair) and sell buttons' looks and prices; a tower
+        without actions (a plane) has neither."""
+        if not tower.has_actions:
+            return
+        wreck = tower.is_destroyed()
+        maxed = not wreck and tower.is_max_level()
+        self._upgrade_max.active = maxed
+        self._upgrade_icon.active = self._upgrade_price.active = not maxed
+        self._sell_price.set_text(money(tower.sell_price))
+        if maxed:
+            self._set_state(self._upgrade_button, MAXED)
+            return
+        price = tower.repair_price if wreck else tower.upgrade_price
+        short = self._game_state.money < price
+        self._set_state(self._upgrade_button, SHORT if short else None)
+        icon_state = "wreck" if wreck else None
+        if short:
+            icon_state = "wreck_short" if wreck else SHORT
+        self._set_state(self._upgrade_icon, icon_state)
+        self._upgrade_price.set_text(money(price))
+        self._upgrade_price.set_color(SHORT_PRICE_COLOR if short else PRICE_COLOR)
+
+    @staticmethod
+    def _set_state(obj, state) -> None:
+        if obj.state != state:  # called every frame: skip needless redraws
+            obj.set_state(state)
 
     def draw_hp_fill(self, surface: pygame.Surface) -> None:
         """The HP bar's fill, over its background object (drawn with the

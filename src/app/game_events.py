@@ -6,6 +6,7 @@ from pygamine.util.localization import tr
 
 from pygamine import web
 from gameplay.towers.wrecks import repair_all
+from ui.tower_info import SELL_BUTTON, UPGRADE_BUTTON
 from util.constants import GAME_SPEEDS
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,9 @@ class GameEventsMixin:
     # repeating), and when the next one is due (see _hold_music_paused).
     _repause_until: int | None = None
     _next_repause: int = 0
+    # The tower whose panel was up when the left button was last pressed: its
+    # buttons act only on a release over the same tower's panel.
+    _action_press_tower = None
 
     def activate(self, button, event, *, sound: bool = True) -> bool:
         """True when the button was activated (click or focused-Space/Enter).
@@ -164,6 +168,7 @@ class GameEventsMixin:
         self.tower_controller.handle_event(
             event, self.mouse.position, ended_drag=ended_drag
         )
+        self._handle_tower_action_buttons(event)
         self._handle_upgrade_plane_button(event)
         self._handle_repair_all_button(event)
         self._handle_start_pause(event)
@@ -262,6 +267,28 @@ class GameEventsMixin:
             and not getattr(event, "repeat", False)
             and not getattr(event, "mod", 0) & chord
         )
+
+    def _handle_tower_action_buttons(self, event) -> None:
+        """The tower info panel's upgrade (a wreck's: repair) and sell buttons.
+        A click acts on the tower the panel showed when the button was pressed,
+        and on no other; never while a tower is being placed."""
+        panel = self.panel_manager["game"]
+        shown = self.tower_info.tower
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            self._action_press_tower = shown
+        upgrade = panel[UPGRADE_BUTTON]
+        upgraded = self.activate(upgrade, event, sound=False)
+        sold = self.activate(panel[SELL_BUTTON], event, sound=False)
+        if not (upgraded or sold) or self.tower_controller.is_construct_mode():
+            return
+        if shown is not self._action_press_tower or shown is not self._selected_tower():
+            return
+        if sold:
+            self.tower_controller.sell_selected()  # its coin clink is the sound
+        elif self.tower_controller.upgrade_or_repair_selected():
+            self._play_click(upgrade)
+        # At once, so a second click in the same frame meets the new state.
+        self.tower_info.show(self._selected_tower())
 
     def _handle_upgrade_plane_button(self, event) -> None:
         """The HUD's plane-upgrade button, or a press of its key (U): the same action
@@ -371,8 +398,8 @@ class GameEventsMixin:
         )
 
     def _deny_purchase(self, tower_type: int | None = None) -> None:
-        """A tower (or the plane upgrade) the player can't afford was
-        picked: a short "denied" sound and a red flash of the money counter,
+        """A tower, the plane upgrade, or a tower's upgrade or repair the player
+        can't afford was asked for: a short "denied" sound and a red flash of the money counter,
         which peeks back if the HUD is hidden."""
         self.audio.play_sfx(str(self.assets.sound_path("denied")))
         self.hud.flash_money()

@@ -8,7 +8,6 @@ import pytest
 
 from app.game import Game
 from gameplay.towers import TowerFactory
-from ui.tower_actions import TowerActionButtons
 from ui.game_hud import SPEND_TINT_MS
 from ui.hud_slide import PLACEMENT_HIDDEN, SLIDE_MS
 from ui.spend_feedback import TEXT_LIFE_MS
@@ -170,22 +169,20 @@ def test_visible_tower_bar_still_switches_by_click_when_the_setting_is_off(game)
     assert game.tower_controller.buying_tower_type == 2
 
 
-def test_the_selected_towers_buttons_are_neither_drawn_nor_clickable(game):
+def test_the_selected_towers_buttons_are_neither_shown_nor_clickable(game):
     tower = TowerFactory.create(
         1, 5, 5, game.tower_config, game.assets, game.audio, game.tilemap.map_width
     )
     game.towers.append(tower)
     money = game.game_state.money
+    sell = game.panel_manager["game"]["tower_info_sell_button"].rect.center
     start_placing(game)
     game.game_state.selected_tower = tower  # (a pick clears it; set it after)
-    drawn = []
-    game.tower_actions.draw = lambda *args: drawn.append(args)
+    settle(game)
 
-    game._draw_selected_tower_ui()
-    sell = tower.position + pygame.Vector2(30, -60)
-    click(game, tuple(int(v) for v in game.camera.world_to_screen(sell)))
+    click(game, sell)
 
-    assert drawn == []
+    assert not game.panel_manager["game"]["tower_info_sell_button"].visible
     assert tower in game.towers  # not sold
     assert game.game_state.money <= money  # nothing refunded
 
@@ -310,7 +307,8 @@ def test_upgrading_a_tower_shows_the_effect_once(game):
     )
     game.towers.append(tower)
     game.game_state.selected_tower = tower
-    upgrade_pos = TowerActionButtons.upgrade_rect(tower, game.camera).center
+    settle(game)  # the panel opens
+    upgrade_pos = game.panel_manager["game"]["tower_info_upgrade_button"].rect.center
 
     click(game, upgrade_pos)
 

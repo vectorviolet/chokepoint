@@ -20,6 +20,10 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - A tower whose HP runs out stays as a wreck instead of vanishing: repair it (50% of what it cost) or sell it (30%), and repair them all at once with the new button or R; the fading rubble is gone ([#265](https://github.com/vectorviolet/chokepoint/pull/265), [devlog](docs/devlog/2026-12-27-tower-wrecks.md)).
 - Resting the pointer on a HUD button that has a key shows its name and key; the tower tooltips show their key too ([#267](https://github.com/vectorviolet/chokepoint/pull/267), [devlog](docs/devlog/2026-12-27-hud-tooltips.md)).
 
+### Changed
+
+- The selected tower's upgrade (repair) and sell buttons moved from the map to the bottom of its info panel; an unaffordable one is grayed and its click is refused with a sound ([#PRNUM](https://github.com/vectorviolet/chokepoint/pull/PRNUM), [devlog](docs/devlog/2026-12-28-tower-buttons-in-the-panel.md)).
+
 ### Development
 
 - Bump pygamine to v2.1.0 (the log module); the `web-smoke.yml` workflow pins it ([#264](https://github.com/vectorviolet/chokepoint/pull/264)).

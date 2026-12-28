@@ -34,13 +34,14 @@ OVERLAYS: Final = frozenset(
         "repair_all_button_icon",
         "repair_all_price_text",
         "music_toggle_icon",
+        "tower_info_upgrade_icon",
     }
 )
 
 # What the tower controller reports under the mouse (`cursor_target`).
 BUY_BUTTON: Final = "buy_button"  # a tower's buy button (not a hoverable widget)
 PLACE: Final = "place"  # the map, while a tower is being placed
-SELECT: Final = "select"  # a tower or plane to select, or the selected tower's buttons
+SELECT: Final = "select"  # a tower or plane to select
 
 
 def choose_state(*, over_widget: bool, target: str | None) -> str:
@@ -59,7 +60,7 @@ def is_over_widget(
 ) -> bool:
     """Whether the mouse is on an active, visible button or slider of `panel` that
     a click would act on: not an overlay icon, not a maxed button (the bought plane
-    upgrade ignores clicks). With `only` (ids of objects), nothing else counts: a
+    upgrade and a top-level tower's upgrade button ignore clicks). With `only` (ids of objects), nothing else counts: a
     popup blocks what is behind it. A hidden object (a slid-out HUD button, a closed
     tab's row) never is."""
     overlays = {id(panel[name]) for name in OVERLAYS if name in panel}

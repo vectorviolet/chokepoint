@@ -14,10 +14,10 @@ from app.game import Game
 from gameplay.combat.enemy import Enemy
 from gameplay.combat.tower_placement import ENEMY_CLICK_PADDING
 from gameplay.towers import TowerFactory
-from ui.tower_actions import BTN_SIZE, SELL_BTN_OFFSET
 from gameplay.towers.plane_tower import BOMB_DROP_INTERVAL_MS
 from pygamine import SaveStore
 from ui.tower_info import (
+    ACTION_OBJECTS,
     ARROW,
     ROWS,
     TOWER_INFO_OBJECTS,
@@ -173,7 +173,8 @@ def test_clicking_a_plane_opens_its_panel(game, plane):
     assert {key: label(game, key) for key in ROWS} == ENGLISH_PLANE_LABELS
     panel = game.panel_manager["game"]
     assert not panel["tower_info_hp_bar"].active  # no HP, no bar
-    others = [o for o in info_objects(game) if o is not panel["tower_info_hp_bar"]]
+    absent = [panel[name] for name in ("tower_info_hp_bar", *ACTION_OBJECTS)]
+    others = [o for o in info_objects(game) if o not in absent]
     assert all(obj.active for obj in others)
 
 
@@ -310,14 +311,14 @@ def test_clicking_the_selected_plane_again_closes_its_panel(game, plane):
     assert not game.tower_info.is_open
 
 
-def test_a_selected_plane_has_no_sell_button(game, plane):
+def test_a_selected_plane_has_no_buttons_and_no_room_for_them(game, plane):
     game.game_state.money = 10_000
+    panel = game.panel_manager["game"]
+    sell = panel["tower_info_sell_button"].rect.center  # where a tower's would be
     click(game, screen_pos(game, plane))
-    x, y = screen_pos(game, plane)
-    sell = (
-        x + SELL_BTN_OFFSET.x + BTN_SIZE[0] // 2,
-        y + SELL_BTN_OFFSET.y + BTN_SIZE[1] // 2,
-    )
+
+    assert game.tower_info.tower is plane
+    assert not any(panel[name].active for name in ACTION_OBJECTS)
 
     click(game, sell)
 

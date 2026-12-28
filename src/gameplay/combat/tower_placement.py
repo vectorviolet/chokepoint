@@ -11,7 +11,6 @@ from gameplay.combat.enemy import Enemy
 from gameplay.tilemap import Tilemap
 from gameplay.towers import BaseTower, PlaneTower
 from ui.game_cursor import BUY_BUTTON, PLACE, SELECT
-from ui.tower_actions import ActionButton, TowerActionButtons
 
 # World px added around an enemy's sprite rect when testing a click on it,
 # so a moving enemy is easy to hit.
@@ -48,7 +47,6 @@ class TowerPlacementController:
         make_tower: Callable[[int, int, int], BaseTower],
         game_area: pygame.Rect,
         key_bindings: KeyBindings,
-        action_buttons: TowerActionButtons,
         feedback=None,
         enemies: list | None = None,
         on_tower_sold=None,
@@ -58,16 +56,15 @@ class TowerPlacementController:
         tilemap: the map's buildable grid, read on each use.
         make_tower(tower_type, row, col): builds the tower a purchase places.
         key_bindings: the number keys that pick a tower.
-        action_buttons: the selected tower's sell and upgrade buttons, which a
-        click on them acts through.
         feedback: told when a tower is placed or sold (a sound and an
         effect on its tile; see ui.place_sell_feedback), or None.
         on_tower_sold(tower, index): told when a tower is sold, with the
         index it had in `towers` (the battle keeps its shots flying), or None.
         enemies: the battle's enemy list (shared by reference), whose
         enemies a click can select to show their HP numbers.
-        on_denied(tower_type): told when a tower the player can't afford is
-        picked (its buy button or number key); the pick itself is refused.
+        on_denied(tower_type): told when something the player can't afford is
+        asked for, which is refused: a tower picked (its buy button or number
+        key), or the selected tower's upgrade or repair.
         keep_placing: the "keep placing" toggle -- while on, placement mode
         stays on after a placement as long as another tower of the same type
         is affordable."""
@@ -80,7 +77,6 @@ class TowerPlacementController:
         self._make_tower = make_tower
         self._game_area = game_area
         self._key_bindings = key_bindings
-        self._action_buttons = action_buttons
         self._feedback = feedback
         self._on_tower_sold = on_tower_sold
         self._on_denied = on_denied
@@ -108,8 +104,7 @@ class TowerPlacementController:
         """What the mouse is over that changes the cursor, other than the widgets the
         panels' hover covers: BUY_BUTTON over a tower's buy button; on the map PLACE
         while a tower is being placed (a click places it) or SELECT over what a click
-        selects or acts on (the selected tower's action buttons, then what a
-        click picks, in its order: a plane, else an enemy, which gets no hand, else a
+        selects (in its order: a plane, else an enemy, which gets no hand, else a
         ground tower); else None. Nothing over the rest of the HUD or outside the map."""
         for i in range(4):
             btn = self._panel_manager["game"][f"buy_tower_{i + 1}"]
@@ -119,8 +114,6 @@ class TowerPlacementController:
             return None
         if self.is_construct_mode():
             return PLACE
-        if self._on_selected_tower_buttons(mouse_pos):
-            return SELECT
         # The click order of _handle_selection(): a plane, else an enemy (which
         # opens its HP, no hand), else a ground tower.
         if self.get_clicked_plane(mouse_pos):
@@ -128,16 +121,6 @@ class TowerPlacementController:
         if self.get_clicked_enemy(mouse_pos) is not None:
             return None
         return SELECT if self.get_clicked_tower() else None
-
-    def _on_selected_tower_buttons(self, mouse_pos: tuple) -> bool:
-        """Whether `mouse_pos` is on a button the selected
-        tower shows (it must still be on the map)."""
-        selected = self._game_state.selected_tower
-        return (
-            selected is not None
-            and selected in self._towers
-            and self._action_buttons.hits_button(selected, mouse_pos, self._camera)
-        )
 
     def get_clicked_tower(self) -> BaseTower | None:
         return self._tower_on_tile(self.cursor_row, self.cursor_col)
@@ -153,8 +136,7 @@ class TowerPlacementController:
     def object_at(self, mouse_pos: tuple) -> BaseTower | Enemy | None:
         """What a click on the map at `mouse_pos` (screen) would pick, in
         _handle_selection()'s order: a plane, else an enemy, else a ground
-        tower; None over the HUD, over the selected tower's sell or upgrade
-        button (a click there acts on that tower), outside the map and while a
+        tower; None over the HUD, outside the map and while a
         tower is being placed (the click places it instead). Changes nothing."""
         if (
             self.is_construct_mode()
@@ -162,8 +144,6 @@ class TowerPlacementController:
             or self.is_over_ui(mouse_pos)
         ):
             return None
-        if self._on_selected_tower_buttons(mouse_pos):
-            return None  # a click sells or upgrades the selected tower instead
         plane = self.get_clicked_plane(mouse_pos)
         if plane is not None:
             return plane
@@ -211,14 +191,7 @@ class TowerPlacementController:
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             if self.is_over_ui(mouse_pos):
                 return
-            # A click on the selected tower's own upgrade/sell button keeps
-            # it selected (and its info panel open) rather than counting as
-            # a click elsewhere.
-            # While placing, the click places a tower: it can't sell or
-            # upgrade a selected tower (a pick clears the selection, so this
-            # is only a safeguard).
-            if self.is_construct_mode() or not self._handle_tower_actions(mouse_pos):
-                self._handle_selection(mouse_pos)
+            self._handle_selection(mouse_pos)
             self._handle_tower_purchase(mouse_pos)
         if event.type == pygame.MOUSEBUTTONUP and event.button == 3 and not ended_drag:
             self.cancel()
@@ -264,29 +237,38 @@ class TowerPlacementController:
             self.buying_tower_type = tower_type
             self._game_state.selected_tower = None
 
-    def _handle_tower_actions(self, mouse_pos: tuple) -> bool:
-        """Upgrade, repair or sell the selected tower if its button was clicked.
-        True when the click landed on one of those buttons (an upgrade or repair
-        the money doesn't cover still counts: the click is for that button)."""
+    def upgrade_or_repair_selected(self) -> bool:
+        """Upgrades the selected tower, or repairs it if it is a wreck. True when
+        it did; without the money, on_denied is told. Nothing without a selected
+        tower that has actions, or for a standing one at its max level."""
+        tower = self._game_state.selected_tower
+        if tower is None or tower not in self._towers or not tower.has_actions:
+            return False
+        wreck = tower.is_destroyed()
+        if not wreck and tower.is_max_level():
+            return False
+        price = tower.repair_price if wreck else tower.upgrade_price
+        if self._game_state.money < price:
+            if self._on_denied is not None:
+                self._on_denied(tower.tower_type)
+            return False
+        if wreck:
+            return tower.try_repair(self._game_state)
+        return tower.try_upgrade(self._game_state)
+
+    def sell_selected(self) -> bool:
+        """Sells the selected tower and clears the selection. True when it did."""
         tower = self._game_state.selected_tower
         if tower is None or tower not in self._towers:
             return False
-        button = self._action_buttons.button_at(tower, mouse_pos, self._camera)
-        if button is None:
-            return False  # every action needs a click on its button
-        if button is ActionButton.UPGRADE:
-            tower.try_upgrade(self._game_state)
-            return True
-        if button is ActionButton.REPAIR:
-            tower.try_repair(self._game_state)
-            return True
         index = self._towers.index(tower)  # where it stood, if it's sold
-        if tower.sell(self._game_state, self._towers):
-            self._game_state.selected_tower = None
-            if self._on_tower_sold is not None:
-                self._on_tower_sold(tower, index)
-            if self._feedback is not None:
-                self._feedback.tower_sold(tower.position)
+        if not tower.sell(self._game_state, self._towers):
+            return False
+        self._game_state.selected_tower = None
+        if self._on_tower_sold is not None:
+            self._on_tower_sold(tower, index)
+        if self._feedback is not None:
+            self._feedback.tower_sold(tower.position)
         return True
 
     def _handle_selection(self, mouse_pos: tuple) -> None:

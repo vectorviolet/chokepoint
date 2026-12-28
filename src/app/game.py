@@ -84,7 +84,6 @@ from ui.buy_tooltip import BuyTooltip
 from ui.hud_tooltips import HudTooltips
 from ui.enemy_hp_label import EnemyHpLabel
 from ui.tower_info import TowerInfoPanel
-from ui.tower_actions import TowerActionButtons
 from ui.placement_overlay import PlacementOverlay
 from ui.overlay_panel import (
     GAMEOVER_POPUP_OBJECTS,
@@ -448,7 +447,6 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         )
 
     def _build_tower_controller(self, saved_settings: dict) -> None:
-        self.tower_actions = TowerActionButtons(self.assets)
         self.tower_controller = TowerPlacementController(
             self.towers,
             self.tower_config,
@@ -459,7 +457,6 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self._make_tower,
             self.game_area,
             self.key_bindings,
-            self.tower_actions,
             feedback=self.place_sell_feedback,
             enemies=self.enemies,
             on_tower_sold=self._tower_sold,
@@ -513,7 +510,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.hud_slide = HudSlide(
             self.panel_manager, self.size, self.game_state, self.ui_scale
         )
-        self.tower_info = TowerInfoPanel(self.panel_manager)
+        self.tower_info = TowerInfoPanel(self.panel_manager, self.game_state)
         self.pause_panel = OverlayPanel(self.panel_manager, PAUSE_PANEL_OBJECTS)
         self.victory_panel = OverlayPanel(self.panel_manager, VICTORY_POPUP_OBJECTS)
         self.game_over_panel = OverlayPanel(self.panel_manager, GAMEOVER_POPUP_OBJECTS)
@@ -1490,7 +1487,6 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.place_sell_feedback.draw(canvas, self.camera)
         self.kill_feedback.draw_texts(canvas, self.camera)
         self.placement_overlay.draw(canvas, self.mouse.position)
-        self._draw_selected_tower_ui()
         self.enemy_hp_label.draw(canvas, self.camera, self._selected_enemy())
         if self._show_debug_borders and not self._any_popup_open():
             self._draw_world_borders(canvas)
@@ -1528,14 +1524,6 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         (the tick clears it once it dies or escapes)."""
         selected = self.game_state.selected_enemy
         return selected if selected in self.enemies else None
-
-    def _draw_selected_tower_ui(self) -> None:
-        """The selected tower's sell and upgrade buttons, which a placement in
-        progress hides (a click then places a tower instead, so they'd be dead)."""
-        if self.tower_controller.is_construct_mode():
-            return
-        if selected := self._selected_tower():
-            self.tower_actions.draw(self.window, selected, self.game_state, self.camera)
 
     # ── debug ─────────────────────────────────────────────────────────────────
 

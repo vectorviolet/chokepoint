@@ -17,8 +17,7 @@ from gameplay.towers import PLANE_TYPE, TowerFactory
 from gameplay.towers.wrecks import repair_all, wrecks
 from pygamine import SaveStore
 from ui.debug_borders import drawn_boxes
-from ui.game_cursor import SELECT
-from ui.tower_actions import ActionButton, TowerActionButtons
+from ui.tower_info import SELL_BUTTON, UPGRADE_BUTTON
 from ui.tower_info import stat_texts
 
 TANK = 5
@@ -81,11 +80,14 @@ def make_tank(game, pos):
     return Tank(1, TANK, 1, [Vector2(pos)], game.assets)
 
 
-def click_button(game, tower, rect_of):
+def click_button(game, tower, name):
+    """A real click on the info panel button `name` with `tower` selected."""
     game.game_state.selected_tower = tower
-    return game.tower_controller._handle_tower_actions(
-        rect_of(tower, game.camera).center
-    )
+    game.tower_info.show(tower)
+    pos = panel(game)[name].rect.center
+    game.mouse.position = pos
+    for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+        game.handle_event(pygame.event.Event(kind, button=1, pos=pos))
 
 
 def press(game, key, **extra):
@@ -258,18 +260,18 @@ def test_the_wrench_button_repairs_at_the_tower_level(game):
     tower = wreck(game, add_tower(game, level=3))
     set_money(game, tower.repair_price + 5)
 
-    assert click_button(game, tower, TowerActionButtons.upgrade_rect)
+    click_button(game, tower, UPGRADE_BUTTON)
 
     assert (tower.hp, tower.level) == (tower.max_hp, 3)
     assert game.game_state.money == 5
     assert game.game_state.selected_tower is tower
 
 
-def test_a_repair_without_the_money_changes_nothing_but_counts_as_a_click(game):
+def test_a_repair_without_the_money_changes_nothing_and_keeps_it_selected(game):
     tower = wreck(game, add_tower(game))
     set_money(game, tower.repair_price - 1)
 
-    assert click_button(game, tower, TowerActionButtons.upgrade_rect)
+    click_button(game, tower, UPGRADE_BUTTON)
 
     assert tower.is_destroyed()
     assert game.game_state.money == tower.repair_price - 1
@@ -291,23 +293,20 @@ def test_selling_a_wreck_pays_the_wreck_price_and_frees_the_tile(game):
     tower = wreck(game, add_tower(game, level=2))
     set_money(game, 0)
 
-    assert click_button(game, tower, TowerActionButtons.sell_rect)
+    click_button(game, tower, SELL_BUTTON)
     game._tick()
 
     assert game.towers == [] and game.game_state.money == 150
     assert game.tower_controller.tower_positions == set()
 
 
-def test_the_wreck_buttons_include_repair_even_at_the_max_level(game):
+def test_a_wreck_at_the_max_level_still_has_the_repair_button(game):
     tower = wreck(game, add_tower(game, level=3))
-    buttons = game.tower_actions
-    game.camera.center_on(tower.position)
-    at = TowerActionButtons.upgrade_rect(tower, game.camera).center
+    set_money(game, tower.repair_price)
 
-    assert buttons.button_at(tower, at, game.camera) is ActionButton.REPAIR
-    game.game_state.selected_tower = tower
-    buttons.draw(game.window, tower, game.game_state, game.camera)
-    assert game.tower_controller.cursor_target(at) == SELECT
+    click_button(game, tower, UPGRADE_BUTTON)
+
+    assert not tower.is_destroyed()
 
 
 def test_a_repaired_tower_is_like_a_newly_built_one(game):

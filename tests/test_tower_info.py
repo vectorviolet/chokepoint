@@ -13,7 +13,6 @@ from app.game import Game
 from gameplay.combat.enemy import Enemy
 from gameplay.combat.projectile import Bomb, MuzzleFlash, Projectile
 from gameplay.towers import TowerFactory
-from ui.tower_actions import BTN_SIZE, UPGRADE_BTN_OFFSET
 from pygamine import SaveStore
 from pygamine.app.application import COMMON_RESOLUTIONS
 from ui.tower_info import ARROW, TOWER_INFO_OBJECTS, fire_rate, stat_texts
@@ -215,6 +214,9 @@ def frame(game):
 def click(game, pos, button=1):
     game.test_mouse["pos"] = pos
     frame(game)  # the cursor tile follows the mouse
+    game.handle_event(
+        pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=button, pos=pos)
+    )
     game.handle_event(pygame.event.Event(pygame.MOUSEBUTTONUP, button=button, pos=pos))
     frame(game)
 
@@ -234,7 +236,9 @@ def test_clicking_a_tower_opens_its_panel(game, placed):
     click(game, screen_pos(game, placed))
 
     assert game.tower_info.tower is placed
-    assert all(obj.active for obj in info_objects(game))
+    maxed = game.panel_manager["game"]["tower_info_upgrade_max"]
+    assert all(obj.active for obj in info_objects(game) if obj is not maxed)
+    assert not maxed.active  # it can still be upgraded
     value = game.panel_manager["game"]["tower_info_damage_value"]
     assert value.text == f"40 {ARROW} 70"
 
@@ -269,11 +273,7 @@ def test_clicking_inside_the_panel_keeps_it_open(game, placed):
 def test_upgrading_keeps_the_panel_open_and_updates_the_previews(game, placed):
     game.game_state.money = 10_000
     click(game, screen_pos(game, placed))
-    x, y = screen_pos(game, placed)
-    upgrade = (
-        x + UPGRADE_BTN_OFFSET.x + BTN_SIZE[0] // 2,
-        y + UPGRADE_BTN_OFFSET.y + BTN_SIZE[1] // 2,
-    )
+    upgrade = game.panel_manager["game"]["tower_info_upgrade_button"].rect.center
 
     click(game, upgrade)
 
@@ -336,7 +336,7 @@ def test_the_panel_fits_on_screen_at_every_window_size(game, placed, size):
     frame(game)
 
     panel = game.panel_manager["game"]
-    bg = panel["tower_info_bg"].rect
+    bg = panel["tower_info_bg"].rect.union(panel["tower_info_actions_bg"].rect)
     assert pygame.Rect(0, 0, *size).contains(bg)
     for obj in info_objects(game):
         assert bg.contains(obj.rect), obj
