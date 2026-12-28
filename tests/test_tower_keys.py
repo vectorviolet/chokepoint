@@ -555,3 +555,60 @@ def test_the_tooltip_covers_neither_panel_nor_screen_edge(game, size, language):
                 assert screen.contains(rect), where
                 for other in ("tower_info_bg", "tower_info_actions_bg"):
                     assert not rect.colliderect(panel(game)[other].rect), where
+
+
+# ── a key while the mouse is held on a panel button ──────────────────────────
+
+
+def mouse(game, kind, name):
+    pos = panel(game)[name].rect.center
+    game.test_mouse["pos"] = pos
+    game.mouse.position = pos
+    game.handle_event(pygame.event.Event(kind, button=1, pos=pos))
+
+
+@pytest.mark.parametrize("wrecked", [False, True])
+def test_a_key_ends_the_press_held_on_the_upgrade_button(game, wrecked):
+    tower = add_tower(game)
+    if wrecked:
+        wreck(game, tower)
+    price = tower.repair_price if wrecked else tower.upgrade_price
+    level = 1 if wrecked else 2
+
+    mouse(game, pygame.MOUSEBUTTONDOWN, UPGRADE_BUTTON)
+    tap(game, UPGRADE_KEY)
+    mouse(game, pygame.MOUSEBUTTONUP, UPGRADE_BUTTON)
+    frame(game)
+
+    assert not tower.is_destroyed() and tower.level == level
+    assert game.game_state.money == MONEY - price
+
+
+@pytest.mark.parametrize("key", [UPGRADE_KEY, SELL_KEY])
+def test_a_key_ends_the_press_held_on_the_sell_button(game, key):
+    tower = add_tower(game)
+    spent = tower.upgrade_price if key == UPGRADE_KEY else -tower.sell_price
+
+    mouse(game, pygame.MOUSEBUTTONDOWN, SELL_BUTTON)
+    tap(game, key)
+    mouse(game, pygame.MOUSEBUTTONUP, SELL_BUTTON)
+    frame(game)
+
+    assert (tower in game.towers) == (key == UPGRADE_KEY)
+    assert game.game_state.money == MONEY - spent
+
+
+@pytest.mark.parametrize("name", TOWER_BUTTONS)
+def test_a_click_after_the_cut_off_press_works(game, name):
+    tower = add_tower(game)
+    mouse(game, pygame.MOUSEBUTTONDOWN, name)
+    tap(game, UPGRADE_KEY)
+    mouse(game, pygame.MOUSEBUTTONUP, name)
+
+    mouse(game, pygame.MOUSEBUTTONDOWN, name)
+    mouse(game, pygame.MOUSEBUTTONUP, name)
+
+    if name == SELL_BUTTON:
+        assert tower not in game.towers
+    else:
+        assert tower.level == 3

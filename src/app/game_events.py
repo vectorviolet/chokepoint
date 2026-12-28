@@ -300,6 +300,8 @@ class GameEventsMixin:
             ("sell_tower", SELL_BUTTON),
         ):
             if self._is_plain_press(event, action):
+                if self._selected_tower() is not None:
+                    self._action_press = None  # a mouse press held meanwhile is over
                 button = self.panel_manager["game"][name]
                 self._act_on_selected_tower(button, sell=name == SELL_BUTTON)
 
