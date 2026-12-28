@@ -168,7 +168,10 @@ def test_pictures_are_found_through_the_asset_keys(config, assets):
             for level in range(p.first_level, p.last_level + 1)
         ]
         for level in range(1, levels + 1):
-            assets.image_path(f"tower_{tower_type}_lvl{level}")  # a KeyError fails
+            sprite = level
+            if tower_type == gen_stats.PLANE_TYPE:  # its Bombs level names it
+                sprite = config.strike.sprites[level - 1]
+            assets.image_path(f"tower_{tower_type}_lvl{sprite}")  # a KeyError fails
         assert covered == list(range(1, levels + 1))  # each level exactly once
     assert sorted(config.enemy_pictures) == sorted(config.enemies)
     for enemy_type in config.enemies:
@@ -196,7 +199,7 @@ def test_ground_tower_picture_is_the_platform_with_the_turret_on_top(config, ass
 
 def test_plane_picture_is_the_sprite_without_the_shadow(config, assets):
     for picture in config.tower_pictures[gen_stats.PLANE_TYPE]:
-        level = picture.first_level
+        level = config.strike.sprites[picture.first_level - 1]
         plane = raw(assets, f"tower_{gen_stats.PLANE_TYPE}_lvl{level}")
         assert gen_stats.pixels(picture.surface) == gen_stats.pixels(
             gen_stats.compose([plane])
@@ -208,7 +211,7 @@ def test_levels_sharing_a_sprite_get_one_picture(config, assets):
         def image_path(self, key):
             return assets.image_path("tower_2_lvl1" if "lvl" in key else key)
 
-    pictures = gen_stats.tower_pictures(config.towers, SameSprite())
+    pictures = gen_stats.tower_pictures(config.towers, SameSprite(), config.strike)
     assert [p.alt for p in pictures[2]] == ["Levels 1-3"]
     assert [p.alt for p in pictures[3]] == ["Levels 1-2"]
     assert [p.file for p in pictures[2]] == ["stats-tower-2-level-1.png"]

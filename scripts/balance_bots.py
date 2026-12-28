@@ -16,13 +16,10 @@ The steps:
                      row behind it. With the ring full, any free tile.
     Upgrade(t)       the lowest-level standing tower of type t below its
                      max level (the first bought on a tie) goes up a level.
-    LaunchPlane()    a plane at the left end of the path's longest
-                     straight (see plane_tile()), flying right along it,
-                     only while an enemy is on that straight ahead of the
-                     plane (between its start and the straight's right
-                     end, within the bomb radius of the row); otherwise
-                     it waits, or with wait=False skips.
-    UpgradePlanes()  the one-time UPG PLANES upgrade.
+    UnlockStrike()   buys the air strike; the bot then fires it by itself
+                     along the best line whenever it is ready and enough
+                     enemies are there (see balance_strike.py).
+    UpgradeStrike(k) the next level of the strike's track k.
 
 Every purchase goes through the game's own rules and money (see
 balance_sim.Sim): placement through TowerPlacementController, upgrades
@@ -60,13 +57,14 @@ class Upgrade:
 
 
 @dataclass(frozen=True)
-class LaunchPlane:
-    wait: bool = True  # False: skipped while no enemy is on the straight
+class UnlockStrike:
+    """Buys the air strike. Once bought, the bot aims and fires it by itself
+    whenever it is ready (balance_sim.Sim.use_strike)."""
 
 
 @dataclass(frozen=True)
-class UpgradePlanes:
-    pass
+class UpgradeStrike:
+    track: str  # domain.air_strike.TRACKS
 
 
 class Bot:
@@ -114,9 +112,12 @@ class Bot:
         """Called after each wave with the lives it cost."""
 
 
-# Plane builds start flying from this wave: planes cost 600, and the early
-# waves pay far too little (under 400 a wave until wave 10) to fund them.
-PLANES_FROM_WAVE = 20
+# The strike is unlocked from this wave: it costs 600, and the early waves pay
+# far too little to fund it alongside the first towers.
+STRIKE_FROM_WAVE = 10
+# Its levels are bought from this wave: before it, saving up for one of them
+# costs more towers than it is worth.
+STRIKE_LEVELS_FROM_WAVE = 18
 
 # The early waves pay little (wave 1: 24 money in all), and rapid guns are
 # the cheapest damage, so every build except gun_spam (all guns anyway) and
@@ -154,17 +155,29 @@ class Missile(Bot):
     phases = ((1, (Place(MISSILE), Upgrade(MISSILE), Upgrade(MISSILE))),)
 
 
-class PlaneSpam(Bot):
-    name = "plane_spam"
+def strike_levels(cycle: tuple) -> tuple:
+    """`cycle` with one level of the air strike after each round of it."""
+    return (
+        cycle
+        + (UpgradeStrike("squadron"),)
+        + cycle
+        + (UpgradeStrike("bombs"),)
+        + cycle
+        + (UpgradeStrike("cooldown"),)
+    )
+
+
+class StrikeGuns(Bot):
+    name = "air_strike"
     description = (
-        "the gun_cannon build up to wave 19, then from wave 20 only planes: "
-        "one along the longest straight whenever affordable while enemies "
-        "are on it, UPG PLANES after the 5th"
+        "rapid guns as gun_spam, plus the air strike from wave 10 and from "
+        "wave 18 a Squadron, Bombs or Cooldown level after every 6 guns"
     )
     opener = GUN_OPENER
     phases = (
-        (1, GUN_CANNON_CYCLE),
-        (PLANES_FROM_WAVE, (LaunchPlane(),) * 5 + (UpgradePlanes(),)),
+        (1, (Place(GUN),)),
+        (STRIKE_FROM_WAVE, (UnlockStrike(),) + GUN_OPENER),
+        (STRIKE_LEVELS_FROM_WAVE, strike_levels(GUN_OPENER)),
     )
 
 
@@ -183,13 +196,14 @@ class Mixed(Bot):
     name = "mixed"
     description = (
         "6 rapid guns, then all three ground towers with upgrades (gun, "
-        "missile, cannon behind, upgrades), plus from wave 20 a plane each "
-        "cycle if enemies are on the longest straight"
+        "missile, cannon behind, upgrades), plus the air strike from wave 10 "
+        "and from wave 18 one of its levels after each cycle"
     )
     opener = GUN_OPENER
     phases = (
         (1, MIXED_CYCLE),
-        (PLANES_FROM_WAVE, MIXED_CYCLE + (LaunchPlane(wait=False),)),
+        (STRIKE_FROM_WAVE, (UnlockStrike(),) + MIXED_CYCLE),
+        (STRIKE_LEVELS_FROM_WAVE, strike_levels(MIXED_CYCLE)),
     )
 
 
@@ -224,7 +238,7 @@ class Minimal(Bot):
 
 
 STRATEGIES: dict[str, type[Bot]] = {
-    bot.name: bot for bot in (GunSpam, GunCannon, Missile, PlaneSpam, Mixed, Minimal)
+    bot.name: bot for bot in (GunSpam, GunCannon, Missile, StrikeGuns, Mixed, Minimal)
 }
 
 
@@ -284,30 +298,3 @@ def rank_tiles(tilemap, tower_config, rng: random.Random) -> dict:
             ]
         ranked[(tower_type, "any")] = by_cover
     return ranked
-
-
-def longest_straight(tilemap) -> tuple[float, float, float]:
-    """(y, left x, right x) of the path's longest horizontal straight.
-    Consecutive horizontal segments at the same height count as one; the
-    first straight wins a tie."""
-    straights = []  # [y, min x, max x] of each run of horizontal segments
-    path = tilemap.waypoints
-    for a, b in zip(path, path[1:]):
-        if a.y != b.y:
-            continue
-        if straights and straights[-1][0] == a.y and a.x in straights[-1][1:]:
-            run = straights[-1]
-            run[1], run[2] = min(run[1], a.x, b.x), max(run[2], a.x, b.x)
-        else:
-            straights.append([a.y, min(a.x, b.x), max(a.x, b.x)])
-    y, left, right = max(straights, key=lambda run: run[2] - run[1])
-    return y, left, right
-
-
-def plane_tile(tilemap) -> tuple[int, int]:
-    """Where a plane is placed: the left end of the path's longest
-    horizontal straight, so it flies right along the whole straight."""
-    from util.constants import TILE_SIZE
-
-    y, left, _ = longest_straight(tilemap)
-    return int(y // TILE_SIZE), int(left // TILE_SIZE)

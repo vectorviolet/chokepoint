@@ -42,6 +42,7 @@ sys.path.insert(0, str(ROOT / "src" / "pygamine"))
 import pygame  # noqa: E402
 from pygame.math import Vector2  # noqa: E402
 
+from domain.air_strike import AirStrikeConfig  # noqa: E402
 from domain.game_state import TowerConfig, WaveDef  # noqa: E402
 from gameplay.combat.enemy import Enemy  # noqa: E402
 from gameplay.combat.tank import tank_weapon  # noqa: E402
@@ -58,6 +59,7 @@ from util.config_loader import (  # noqa: E402
     EnemyStats,
     TowerTooltip,
     gameplay_settings,
+    load_air_strike_config,
     load_enemy_stats,
     load_obstacle_kinds,
     load_tower_config,
@@ -129,6 +131,7 @@ class Config:
     start_money: int
     start_lives: int
     obstacle_prices: dict[str, int]
+    strike: AirStrikeConfig
 
     @property
     def last_authored(self) -> int:
@@ -146,7 +149,8 @@ def load_config() -> Config:
         tooltips=load_tower_tooltips(),
         enemies=enemies,
         waves=load_wave_compositions(),
-        tower_pictures=tower_pictures(towers, assets),
+        tower_pictures=tower_pictures(towers, assets, load_air_strike_config()),
+        strike=load_air_strike_config(),
         enemy_pictures=enemy_pictures(enemies, assets),
         start_money=gameplay["starting_money"],
         start_lives=gameplay["starting_lives"],
@@ -184,7 +188,7 @@ def compose(parts: list[pygame.Surface]) -> pygame.Surface:
 
 
 def tower_pictures(
-    config: TowerConfig, assets: AssetManager
+    config: TowerConfig, assets: AssetManager, strike: AirStrikeConfig
 ) -> dict[int, list[Picture]]:
     """Tower type -> its pictures, one per run of levels that share a sprite.
     A ground tower is its platform (`tower_N_platform`) under the turret
@@ -203,7 +207,9 @@ def tower_pictures(
         runs: list[tuple[int, int, str]] = []  # first level, last level, key
         previous_path = None
         for level in range(1, levels + 1):
-            key = f"tower_{tower_type}_lvl{level}"
+            # The strike's plane takes its sprite from its Bombs level.
+            sprite = strike.sprites[level - 1] if tower_type == PLANE_TYPE else level
+            key = f"tower_{tower_type}_lvl{sprite}"
             path = str(assets.image_path(key))
             if path == previous_path:
                 runs[-1] = (runs[-1][0], level, runs[-1][2])
@@ -514,7 +520,7 @@ def towers_page(cfg: Config, link: Link) -> str:
             ),
             "",
         ]
-    lines += plane_section(config, names, cfg.tower_pictures[PLANE_TYPE])
+    lines += strike_section(cfg.strike, cfg.tower_pictures[PLANE_TYPE])
     return "\n".join(lines) + "\n"
 
 
@@ -522,54 +528,65 @@ def picture_line(pictures: list[Picture]) -> str:
     return " ".join(p.markdown() for p in pictures)
 
 
-def plane_section(
-    config: TowerConfig, names: dict[int, TowerTooltip], pictures: list[Picture]
+def strike_section(
+    strike: AirStrikeConfig,
+    pictures: list[Picture],
 ) -> list[str]:
-    i = PLANE_TYPE - 1
-    name = names[PLANE_TYPE]
     bombs_per_s = 1000 / BOMB_DROP_INTERVAL_MS
-    rows = []
-    for j in range(config.max_levels[i]):
-        speed = config.speeds[i][j]
-        rows.append(
-            [
-                str(j + 1),
-                money(config.prices[i][0]),
-                tiles(config.ranges[i][j]),
-                str(config.damages[i][j]),
-                f"{speed:g} px/tick ({speed * TICKS_PER_SECOND:,g} px/s)",
-                num(bombs_per_s, 1),
-                f"{speed * TICKS_PER_SECOND * BOMB_DROP_INTERVAL_MS / 1000:g} px",
-            ]
-        )
-    return [
-        f"## {PLANE_TYPE}. {name.name}",
+    speed = strike.plane_speed
+    levels = range(len(strike.radius))
+    lines = [
+        "## Air strike",
         "",
         picture_line(pictures),
         "",
-        f"{name.strength}. {name.weakness}.",
+        f"A skill, not a tower: it is unlocked once per run for "
+        f"{money(strike.price)}, then free to use whenever its cooldown is over. "
+        "You pick the line; the planes enter at one edge of the map and leave at "
+        f"the other at {speed:g} px/tick ({speed * TICKS_PER_SECOND:,g} px/s), "
+        f"each dropping a bomb every {BOMB_DROP_INTERVAL_MS} ms "
+        f"({num(bombs_per_s, 1)} a second). A bomb deals its damage to every "
+        "enemy inside its splash radius where it lands. Planes have no HP. The "
+        f"cooldown runs on game time from the launch; a squadron flies "
+        f"{strike.plane_spacing} px apart.",
         "",
-        "A plane flies once to the map's right edge, dropping a bomb every "
-        f"{BOMB_DROP_INTERVAL_MS} ms; each bomb deals its damage to every enemy "
-        "inside its splash radius where it lands. Planes have no HP, can't be sold "
-        "and aren't upgraded one by one: the one-time **UPG PLANES** upgrade "
-        f"({money(config.prices[i][1])}) makes every plane level 2, including the "
-        "ones already flying. A plane always costs its level-1 price.",
+        "### Bombs",
         "",
         table(
+            ["Level", "Upgrade price", "Splash radius (px)", "Damage per bomb"],
             [
-                "Level",
-                "Price per plane",
-                "Splash radius (px)",
-                "Damage per bomb",
-                "Speed",
-                "Bombs/s",
-                "Distance between bombs",
+                [
+                    str(j + 1),
+                    money(strike.prices["bombs"][j - 1]) if j else "-",
+                    str(strike.radius[j]),
+                    str(strike.damage[j]),
+                ]
+                for j in levels
             ],
-            rows,
         ),
         "",
     ]
+    for track, title, header_name, values in (
+        ("squadron", "Squadron", "Planes", strike.planes),
+        ("cooldown", "Cooldown", "Seconds", strike.cooldown_s),
+    ):
+        lines += [
+            f"### {title}",
+            "",
+            table(
+                ["Level", "Upgrade price", header_name],
+                [
+                    [
+                        str(j + 1),
+                        money(strike.prices[track][j - 1]) if j else "-",
+                        str(value),
+                    ]
+                    for j, value in enumerate(values)
+                ],
+            ),
+            "",
+        ]
+    return lines
 
 
 def enemies_page(config: Config, link: Link, last_wave: int) -> str:

@@ -85,6 +85,7 @@ def test_every_english_key_is_used_or_built_from_a_known_pattern():
     patterns = (
         r"settings\.window_mode_(fullscreen|borderless|windowed)",
         r"tower_[1-4]\.(name|strength|weakness)",
+        r"air_strike\.(bombs|squadron|cooldown)",  # the upgrade panel's rows
         r"pause\.music_(on|off)",
         r"tower_info\.(kills|earned|range|min_range|damage|fire_rate|hp|plane_\w+)",
         r"obstacle\.(bush|plant|rock)",  # config/obstacles.yaml kinds

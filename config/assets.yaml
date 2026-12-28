@@ -26,18 +26,15 @@ images:
   icon_pause:         {folder: hud/icons, name: icon_pause}
   icon_hourglass:    {folder: hud/icons, name: icon_hourglass}
   icon_keep_placing: {folder: hud/icons, name: icon_keep_placing}
-  icon_upgrade_planes: {folder: hud/icons, name: icon_upgrade_planes}
   icon_repair:       {folder: hud/icons, name: icon_repair}
 
   # ── Tower buy panel icons ─────────────────────────────────────────────
   buy_tower_1:       {folder: hud/tower_bar, name: buy_tower1}
   buy_tower_2:       {folder: hud/tower_bar, name: buy_tower2}
   buy_tower_3:       {folder: hud/tower_bar, name: buy_tower3}
-  buy_tower_4:       {folder: hud/tower_bar, name: buy_tower4}
   tower_2_lvl2:      {folder: towers, name: tower2L2 }
   tower_2_lvl3:      {folder: towers, name: tower2L3 }
   tower_3_lvl2:      {folder: towers, name: tower3L2 }
-  buy_tower_4_lvl2:  {folder: towers, name: tower4L2}
 
   # ── In-world tower sprites ────────────────────────────────────────────
   tower_1_lvl1:      {folder: towers, name: tower1L1}
