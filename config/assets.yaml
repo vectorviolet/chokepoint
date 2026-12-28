@@ -109,6 +109,7 @@ images:
   cursor_pointer:   {folder: ui/cursors, name: cursor_pointer}
   cursor_hand:      {folder: ui/cursors, name: cursor_hand}
   cursor_crosshair: {folder: ui/cursors, name: cursor_crosshair}
+  cursor_lock:      {folder: ui/cursors, name: cursor_lock}
 
   btn_sell:    { folder: ui/buttons, name: sell }
   btn_upgrade: { folder: hud/icons, name: icon_jump }

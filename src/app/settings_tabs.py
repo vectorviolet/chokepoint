@@ -19,7 +19,12 @@ from dataclasses import dataclass
 import pygame
 
 from app.camera_settings import DRAG_SPEED, SCROLL_SPEED
-from app.key_bindings import ACTIONS, LEFT_COLUMN, RIGHT_COLUMN
+from app.key_bindings import (
+    KEY_ROWS,
+    MOVE_ACTIONS,
+    TOWER_ACTIONS,
+    is_fixed_action,
+)
 from app.volume_settings import VOLUME_SETTINGS
 from pygamine import logs, web
 from ui.settings_backdrop import HOT, IDLE, OPEN, TAB_TEXT_COLORS
@@ -94,6 +99,10 @@ class SettingsTab:
     rows: tuple[SettingsRow, ...] = ()
     # Rows with nothing to click or focus (locked keys): never lit.
     static_rows: tuple[str, ...] = ()
+    # Invisible objects a thin line is drawn above (a group of keys that isn't
+    # the first), and buttons that are lit on their own (they are in no row).
+    ruled: tuple[str, ...] = ()
+    lit_keys: tuple[str, ...] = ()
 
     @property
     def visible_row_names(self) -> tuple[str, ...]:
@@ -234,12 +243,13 @@ _LOGS_ROW = (SettingsRow("logs_open_button", "_open_logs_folder", 0),)
 
 _CONTROLS_TOGGLES = toggle_rows("edge_scroll", "drag_pan")
 
-# KEYS: two columns (the left one first, which is also the keyboard
-# order); a row you can rebind is one stop, a locked row (Esc, F11) has none.
+# KEYS: on the left the camera and tower keys in two groups, one stop per key;
+# on the right one row per other action, a locked row (Esc, F11) with no stop.
+_GROUP_KEYS = (*MOVE_ACTIONS, *TOWER_ACTIONS)
 _KEYS_ROWS = tuple(
-    SettingsRow(f"{action.name}_key_button", "_start_binding", action.name)
-    for action in (*LEFT_COLUMN, *RIGHT_COLUMN)
-    if not action.locked
+    SettingsRow(f"{name}_key_button", "_start_binding", name)
+    for name in (*_GROUP_KEYS, *KEY_ROWS)
+    if not is_fixed_action(name)
 )
 
 SETTINGS_TABS = (
@@ -296,9 +306,11 @@ SETTINGS_TABS = (
     SettingsTab(
         "keys",
         shown=True,
-        row_names=tuple(action.name for action in (*LEFT_COLUMN, *RIGHT_COLUMN)),
+        row_names=KEY_ROWS,
         rows=_KEYS_ROWS,
-        static_rows=tuple(action.name for action in ACTIONS if action.locked),
+        static_rows=tuple(name for name in KEY_ROWS if is_fixed_action(name)),
+        ruled=("tower_keys_group",),
+        lit_keys=tuple(f"{name}_key_button" for name in _GROUP_KEYS),
     ),
 )
 
@@ -397,14 +409,34 @@ class SettingsTabs:
         rows = [self.panel[f"{name}_row"].rect for name in row_names]
         shown = [t for t in SETTINGS_TABS if t.shown]
         hot_tab, hot_row = self._hot_under_mouse(tab, row_names, rows, shown)
-        if hot_tab is None and hot_row is None:
+        hot_key = self._key_under_mouse(tab)
+        if hot_tab is None and hot_row is None and hot_key is None:
             hot_tab, hot_row = self._hot_at_focus(tab, row_names, shown)
+            hot_key = next(
+                (name for name in tab.lit_keys if self.panel[name].focused), None
+            )
         looks = []
         for t in shown:
             look = OPEN if t.key == self.active else HOT if t.key == hot_tab else IDLE
             self.panel[f"{t.button}_text"].set_color(TAB_TEXT_COLORS[look])
             looks.append((self.panel[t.button].rect, look))
-        self.backdrop.show(looks, rows, hot_row)
+        self.backdrop.show(
+            looks,
+            rows,
+            hot_row,
+            rules=[self.panel[name].rect for name in tab.ruled],
+            hot_key=None if hot_key is None else self.panel[hot_key].rect,
+        )
+
+    def _key_under_mouse(self, tab: SettingsTab) -> str | None:
+        """The group key the mouse is over, when the mouse moved last."""
+        mouse = self._mouse_position
+        if not self.mouse_mode or mouse is None or self._dragged_row is not None:
+            return None
+        return next(
+            (name for name in tab.lit_keys if self.panel[name].is_mouse_over(mouse)),
+            None,
+        )
 
     def _hot_under_mouse(
         self,
@@ -446,7 +478,7 @@ class SettingsTabs:
             name = self.name_of(focused)
             hot_tab = next((t.key for t in shown if t.button == name), None)
             row = next((r for r in tab.visible_rows if r.button == name), None)
-            if row is not None:
+            if row is not None and row.name in row_names:
                 hot_row = row_names.index(row.name)
         return hot_tab, hot_row
 
