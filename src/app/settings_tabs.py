@@ -73,6 +73,11 @@ class SettingsRow:
         """The row it is in: `window_size` for `window_size_back_button`."""
         return self.button.rsplit("_", 2)[0]
 
+    @property
+    def is_arrow(self) -> bool:
+        """A `<` or `>` button."""
+        return self.arg in (-1, 1) and self.area is None
+
 
 def toggle_rows(*keys: str) -> tuple[SettingsRow, ...]:
     """The checkbox of each toggle in `keys`, top to bottom."""
@@ -95,7 +100,7 @@ class SettingsTab:
     # The tab's rows by name (`<name>_row` in panels.yaml), top to bottom: the
     # sliders' rows too, which have no buttons.
     row_names: tuple[str, ...] = ()
-    # The tab's buttons, top to bottom (the sliders are mouse-only).
+    # The tab's buttons, top to bottom (a slider row has none).
     rows: tuple[SettingsRow, ...] = ()
     # Rows with nothing to click or focus (locked keys): never lit.
     static_rows: tuple[str, ...] = ()
@@ -320,6 +325,31 @@ FIXED_BUTTONS = ("back", "reset")
 _OFFSCREEN = (-1, -1)
 
 
+class RowStop:
+    """The one keyboard stop of a `< value >` or slider row (a checkbox, the
+    Logs button and a KEYS key are stops themselves). It has no picture: the
+    backdrop lights its row, and a list's `arrows` show as focused with it."""
+
+    def __init__(self, name: str, row, arrows: tuple = ()) -> None:
+        self.name = name
+        self.rect = row.rect
+        self.arrows = arrows
+        self.focused = False
+
+    @property
+    def is_slider(self) -> bool:
+        return not self.arrows
+
+    def is_mouse_over(self, position) -> bool:
+        """Over an arrow: the switch sound, as moving onto a button. The rest of
+        the row takes the focus silently (`SettingsTabs.refresh`)."""
+        return any(arrow.is_mouse_over(position) for arrow in self.arrows)
+
+    def clear_hover(self) -> None:
+        for arrow in self.arrows:
+            arrow.clear_hover()
+
+
 class SettingsTabs:
     """Which tab of the settings panel is open, and what that shows."""
 
@@ -334,7 +364,33 @@ class SettingsTabs:
         # The row whose slider a held mouse press began on: it stays the lit
         # row until the button is released, wherever the pointer goes.
         self._dragged_row: str | None = None
+        # Each shown tab's row stops by name, top to bottom.
+        self._stops = {t.key: self._row_stops(t) for t in SETTINGS_TABS if t.shown}
+        # Every stop's name, by the object: it outlives a panel rebuild.
+        self._names = {
+            id(stop): name
+            for stops in self._stops.values()
+            for name, stop in stops.items()
+        }
+        for name in (*(t.button for t in SETTINGS_TABS), *FIXED_BUTTONS):
+            self._names[id(panel[name])] = name
         self.select(active)
+
+    def _row_stops(self, tab: SettingsTab) -> dict:
+        """The keyboard stops of `tab`'s rows: one per row (KEYS: one per key),
+        named by its button, or by the row for a list or slider."""
+        rows = tab.visible_rows
+        if tab.key == "keys":
+            return {row.button: self.panel[row.button] for row in rows}
+        stops = {}
+        for name in tab.visible_row_names:
+            own = [row for row in rows if row.name == name]
+            if own and not own[0].is_arrow:
+                stops[own[0].button] = self.panel[own[0].button]
+            else:
+                arrows = tuple(self.panel[row.button] for row in own)
+                stops[name] = RowStop(name, self.panel[f"{name}_row"], arrows)
+        return stops
 
     @staticmethod
     def tab(key: str) -> SettingsTab:
@@ -353,7 +409,10 @@ class SettingsTabs:
             button.active = tab.shown
             button.set_state("selected" if is_open else None)
             if not is_open:
+                for stop in self._stops.get(tab.key, {}).values():
+                    stop.focused = False
                 for row in tab.visible_rows:
+                    self.panel[row.button].focused = False
                     self._clear_hover(self.panel[row.button])
                     if row.area is not None:
                         self._clear_hover(self.panel[row.area])
@@ -400,8 +459,9 @@ class SettingsTabs:
         """Updates what the backdrop draws and the tab texts' colors: the open tab,
         the row under the mouse or holding the keyboard focus (the mouse's, when
         it moved last and is over a row or tab; else the focus's: one at a time),
-        and the tab under the mouse or focused. Called every frame while
-        Settings is open, and when a tab opens."""
+        and the tab under the mouse or focused. A row the mouse lights takes the
+        keyboard focus, so Enter and Space never act on anything but the lit
+        row. Called every frame while Settings is open, and when a tab opens."""
         if mouse_position is not None:
             self._mouse_position = mouse_position
         tab = self.tab(self.active)
@@ -410,6 +470,7 @@ class SettingsTabs:
         shown = [t for t in SETTINGS_TABS if t.shown]
         hot_tab, hot_row = self._hot_under_mouse(tab, row_names, rows, shown)
         hot_key = self._key_under_mouse(tab)
+        self._light_arrows()
         if hot_tab is None and hot_row is None and hot_key is None:
             hot_tab, hot_row = self._hot_at_focus(tab, row_names, shown)
             hot_key = next(
@@ -463,7 +524,7 @@ class SettingsTabs:
             )
             if hot_row is not None and row_names[hot_row] in tab.static_rows:
                 hot_row = None  # nothing to click there
-            self._release_focus_from_other_rows(tab, row_names, hot_row)
+            self._focus_row_under_mouse(row_names, hot_row)
         return hot_tab, hot_row
 
     def _hot_at_focus(
@@ -477,10 +538,17 @@ class SettingsTabs:
         if focused is not None:
             name = self.name_of(focused)
             hot_tab = next((t.key for t in shown if t.button == name), None)
-            row = next((r for r in tab.visible_rows if r.button == name), None)
-            if row is not None and row.name in row_names:
-                hot_row = row_names.index(row.name)
+            row = self._row_of(name)
+            if row in row_names:
+                hot_row = row_names.index(row)
         return hot_tab, hot_row
+
+    def _row_of(self, stop_name: str) -> str | None:
+        """The row of the open tab that the stop `stop_name` is in, or None."""
+        for row in self.tab(self.active).visible_rows:
+            if row.button == stop_name:
+                return row.name
+        return stop_name if stop_name in self._stops[self.active] else None
 
     def checkbox_under(self, mouse_position: tuple[float, float]):
         """The box of the open tab's checkbox row whose click area (the whole
@@ -495,40 +563,50 @@ class SettingsTabs:
             None,
         )
 
-    def _release_focus_from_other_rows(
-        self, tab: SettingsTab, row_names: tuple[str, ...], hot_row: int | None
+    def _focus_row_under_mouse(
+        self, row_names: tuple[str, ...], hot_row: int | None
     ) -> None:
-        """Only one row ever looks selected, and Enter and Space never act on
-        anything but the lit row: when the mouse is over a row but not over one
-        of its buttons (its name, its value, a slider) and the keyboard focus is
-        on anything else (a button of a different row, Back, Reset or another
-        tab), the focus moves to the open tab's button (which looks as it did,
-        and Enter there only reopens the tab). A checkbox row's box takes the
-        focus on a mouse move over the row instead (`checkbox_under`)."""
-        mouse = self._mouse_position
-        if hot_row is None or mouse is None:
+        """Gives the row the mouse lights the keyboard focus (when the pointer
+        is on its name, value or slider, which the controller doesn't see)."""
+        if hot_row is None:
             return
         lit = row_names[hot_row]
-        own = {r.button for r in tab.visible_rows if r.name == lit}
-        if any(self.panel[name].is_mouse_over(mouse) for name in own):
-            return  # the focus follows the mouse onto its own buttons
-        focused = next((b for b in self.focus_order() if b.focused), None)
-        name = None if focused is None else self.name_of(focused)
-        if focused is None or name in own or name == tab.button:
+        stop = next(
+            (
+                s
+                for name, s in self._stops[self.active].items()
+                if self._row_of(name) == lit
+            ),
+            None,
+        )
+        if stop is None or stop.focused:
             return
-        focused.focused = False
-        self.panel[tab.button].focused = True
+        for other in self.focus_order():
+            other.focused = other is stop
+
+    def _light_arrows(self) -> None:
+        """A list row's arrows look focused while the keyboard is on the row."""
+        for stops in self._stops.values():
+            for stop in stops.values():
+                if isinstance(stop, RowStop):
+                    for arrow in stop.arrows:
+                        arrow.focused = stop.focused and not self.mouse_mode
+
+    def stop_names(self) -> list[str]:
+        """The open tab's row stops, top to bottom."""
+        return list(self._stops[self.active])
+
+    def stop(self, name: str):
+        """The stop called `name` in `focus_order()`, or None."""
+        return next((s for s in self.focus_order() if self.name_of(s) == name), None)
 
     def focus_order(self) -> list:
-        """Buttons the keyboard cycles: the shown tab buttons, the open tab's
-        row buttons, then Back and Reset (rows of other tabs never)."""
+        """The keyboard's stops: the shown tab buttons, the open tab's rows
+        (rows of other tabs never), then Back and Reset."""
         tabs = [self.panel[t.button] for t in SETTINGS_TABS if t.shown]
-        rows = [self.panel[row.button] for row in self.tab(self.active).visible_rows]
+        rows = list(self._stops[self.active].values())
         return [*tabs, *rows, *(self.panel[name] for name in FIXED_BUTTONS)]
 
-    def name_of(self, button) -> str:
-        """The panel name of one of the buttons in `focus_order()`."""
-        names = [t.button for t in SETTINGS_TABS if t.shown]
-        names += [row.button for row in self.tab(self.active).visible_rows]
-        names += FIXED_BUTTONS
-        return next(name for name in names if self.panel[name] is button)
+    def name_of(self, stop) -> str:
+        """The name of one of the stops."""
+        return self._names[id(stop)]

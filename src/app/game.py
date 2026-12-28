@@ -12,6 +12,7 @@ from app import ui_steps
 from app.frame_rate import FrameRate, FrameRateOptions, is_valid
 from app.game_save import GameSaveMixin
 from app.key_bindings import SAVE_KEY, KeyBindings
+from app.menu_actions import BACK, ActionMenu, action_of
 from app.settings_screen import SettingsScreen
 from app.settings_tabs import close_hidden_rows, TOGGLE_SETTINGS
 from app.volume_settings import VOLUME_SETTINGS, saved_volume
@@ -20,7 +21,6 @@ from app.camera_settings import SPEED_SETTINGS, clamp_percent, saved_speed
 from pygamine import ALPHA_BLIT
 from pygamine import Application
 from pygamine import AssetManager
-from pygamine import MenuController
 from pygamine import Mouse
 from pygamine import PanelManager
 from pygamine import PanelLoader
@@ -90,6 +90,9 @@ from ui.overlay_panel import (
     GAMEOVER_POPUP_OBJECTS,
     PAUSE_PANEL_OBJECTS,
     VICTORY_POPUP_OBJECTS,
+    GAMEOVER_BUTTONS,
+    PAUSE_BUTTONS,
+    VICTORY_BUTTONS,
     OverlayPanel,
 )
 from ui.keycaps import KeycapRenderer, make_key_caps_factory
@@ -114,6 +117,7 @@ from gameplay.menu_demo import MenuDemo
 # where it would remap a window-parented object about the screen's center and
 # let it drift away from the corner.
 CORNER_ANCHOR = "ui_corner"
+MUSIC_BUTTON = "music_toggle_button"
 CORNER_PANELS = ("main_menu", "play_menu", "credits", "settings", "game")
 
 
@@ -514,15 +518,18 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self.panel_manager, self.size, self.game_state, self.ui_scale
         )
         self.tower_info = TowerInfoPanel(self.panel_manager)
-        self.pause_panel = OverlayPanel(self.panel_manager, PAUSE_PANEL_OBJECTS)
-        self.victory_panel = OverlayPanel(self.panel_manager, VICTORY_POPUP_OBJECTS)
-        self.game_over_panel = OverlayPanel(self.panel_manager, GAMEOVER_POPUP_OBJECTS)
+        self.pause_panel = self._popup(PAUSE_PANEL_OBJECTS, PAUSE_BUTTONS)
+        self.victory_panel = self._popup(VICTORY_POPUP_OBJECTS, VICTORY_BUTTONS)
+        self.game_over_panel = self._popup(GAMEOVER_POPUP_OBJECTS, GAMEOVER_BUTTONS)
         self._resume_on_unpause = False  # was the run going when the menu opened?
         self.itch_url = self.settings["links"]["itch_page"]
         # Web: Reset wants windowed but a fullscreen request was still pending
         # (the engine ignores calls meanwhile); update() asks again once it settles.
         self._web_windowed_wanted = False
         self._build_tooltips()
+
+    def _popup(self, names: tuple, buttons: tuple) -> OverlayPanel:
+        return OverlayPanel(self.panel_manager, names, buttons, self.menu_controller)
 
     def _build_tooltips(self) -> None:
         """The HUD buttons' tooltips: the towers' and the control panel's."""
@@ -631,9 +638,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.audio.play_music(str(self.assets.sound_path("bg_music")))
         self._music_started = True
 
-    def menu_controller(self, buttons: list) -> MenuController:
+    def menu_controller(self, buttons: list) -> ActionMenu:
         """Keyboard navigation over `buttons` with the menus' switch sounds."""
-        return MenuController(
+        return ActionMenu(
             buttons,
             self.audio,
             self.assets.sound_path("switch_up"),
@@ -645,21 +652,16 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         objects -- they hold direct button references, so a canvas resize
         (which rebuilds those objects) must rebuild these too. Settings' own
         is `SettingsScreen.build_controller()`."""
-        main_menu_buttons = [
-            self.panel_manager["main_menu"][n]
-            for n in ("play", "credits", "settings", "exit")
-        ]
-        play_menu_buttons = [
-            self.panel_manager["play_menu"][n]
-            for n in ("continue_game", "new_game", "back")
-        ]
-        thanks_buttons = [
-            self.panel_manager["thanks"][n] for n in ("thanks_rate", "thanks_back")
-        ]
+        # The first is focused to begin with.
+        stops = {
+            "main_menu": ("play", "credits", "settings", "exit", MUSIC_BUTTON),
+            "play_menu": ("continue_game", "new_game", "back", MUSIC_BUTTON),
+            "credits": ("back", MUSIC_BUTTON),
+            "thanks": ("thanks_rate", "thanks_back"),
+        }
         self.menu_controllers = {
-            "main_menu": self.menu_controller(main_menu_buttons),
-            "play_menu": self.menu_controller(play_menu_buttons),
-            "thanks": self.menu_controller(thanks_buttons),
+            panel: self.menu_controller([self.panel_manager[panel][n] for n in names])
+            for panel, names in stops.items()
         }
 
     def load_panels(self, window_transform) -> None:
@@ -1106,8 +1108,6 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         and PlacementOverlay valid. GameHUD is re-bound rather than reconstructed so its
         already-registered GameState listeners aren't duplicated (GameState
         has no listener-removal mechanism)."""
-        # The rebuilt objects replace the focused one: keep it by name.
-        settings_focus = self.settings_screen.focused_button()
         self._load_panel_layout(Transform((0, 0), new_size))
         self.hud.rebind_panel(self.panel_manager)
         self.tower_info.rebind(self.panel_manager)
@@ -1122,9 +1122,6 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.placement_overlay.set_ui_scale(self.ui_scale)
         self.settings_screen.bind()
         self._build_menu_controllers()
-        self.settings_screen.build_controller(
-            self.panel_manager["settings"][settings_focus] if settings_focus else None
-        )
         self._sync_game_ui()
         self.menu_demo.resize(new_size)
         self.menu_overlay = pygame.Surface(new_size, pygame.SRCALPHA)
@@ -1295,14 +1292,15 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.panel_manager.handle_event(event, self.mouse.position)
         if controller := self.menu_controllers.get(self.panel_manager.current_panel):
             controller.handle_event(event, self.mouse.position)
+        panel = self.panel_manager.current_panel
         # Read before the handler: the press that closes the question is its own.
         was_asking = self.settings_screen.rebinder.question is not None
         if self.panel_manager.current_panel == "game":
             self.hud_tooltips.handle_event(event)
         if handler := self.handlers.get(self.panel_manager.current_panel):
             handler(event)
-        if was_asking:
-            return  # nothing behind the swap question takes input
+        if was_asking or self.panel_manager.current_panel != panel:
+            return  # nothing behind the swap question, nor on a page just opened
         self._handle_music_toggle(event)
 
     def _track_held_buttons(self, event) -> None:
@@ -1573,6 +1571,19 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     # ── exit ──────────────────────────────────────────────────────────────────
 
+    # Whether the exit request being handled is the back action's key (Esc)
+    # rather than the window's close button: the engine sends both to
+    # on_exit_request().
+    _back_key_pressed = False
+
+    @override
+    def _handle_core_event(self, event) -> None:
+        self._back_key_pressed = action_of(event) == BACK
+        try:
+            super()._handle_core_event(event)
+        finally:
+            self._back_key_pressed = False
+
     @override
     def on_exit_request(self):
         """Esc (and the window's close button -- pygamine routes both here).
@@ -1586,9 +1597,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             else:
                 self.exit()
         elif panel == "settings":
-            # Esc ends a waiting row or the swap question first, leaving nothing.
-            if not self.settings_screen.cancel_binding():
-                self.settings_screen.leave()
+            self._back_from_settings()
         elif panel == "game":
             if self.victory_panel.is_open or self.game_over_panel.is_open:
                 # As before the pause menu: the popup's run ends here.
@@ -1599,6 +1608,15 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
                 self._open_pause_menu()
         elif panel in ("play_menu", "credits", "thanks"):
             self.panel_manager.current_panel = "main_menu"
+
+    def _back_from_settings(self) -> None:
+        # Esc ends a waiting row or the swap question first, leaving nothing.
+        if self.settings_screen.cancel_binding():
+            return
+        if self._back_key_pressed:
+            self.settings_screen.go_back()
+        else:  # the window's close button
+            self.settings_screen.leave()
 
     @override
     def cycle_window_mode(self, step: int = 1) -> None:
