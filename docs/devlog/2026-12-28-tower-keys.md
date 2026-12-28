@@ -1,7 +1,7 @@
 # Keys for the selected tower: upgrade, repair, sell
-<!-- index | refs: #272, PR #279 | area: Controls, UI -->
+<!-- index | refs: #272, PR #280 | area: Controls, UI -->
 
-**Date:** 2026-12-28 · **Area:** Controls, UI · **Issue:** [#272](https://github.com/vectorviolet/chokepoint/issues/272) · **PR:** [#279](https://github.com/vectorviolet/chokepoint/pull/279)
+**Date:** 2026-12-28 · **Area:** Controls, UI · **Issue:** [#272](https://github.com/vectorviolet/chokepoint/issues/272) · **PR:** [#280](https://github.com/vectorviolet/chokepoint/pull/280)
 
 ## Context
 
