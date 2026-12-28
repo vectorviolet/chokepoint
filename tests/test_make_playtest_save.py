@@ -77,7 +77,8 @@ def test_save_loads_in_a_real_game_as_described(script, tmp_path, tower_config):
     assert all(game.tilemap.buildable_grid[r][c] for r, c in tiles)
 
     strike = gs.air_strike
-    assert strike.unlocked and set(strike.levels.values()) == {2}  # mid levels
+    assert strike.unlocked
+    assert strike.levels == {"bombs": 2, "squadron": 4, "cooldown": 2}  # mid levels
     assert strike.cooldown_left_ms > 0
     planes = [t for t in game.towers if t.is_flying]
     assert len(planes) == 5 and all(p.level == 2 for p in planes)  # a V
@@ -107,7 +108,7 @@ def test_any_level_gives_a_paused_half_spawned_wave(script, tmp_path, level):
     # report says how many are really on the path.
     assert 0 < len(game.enemies) <= wm.spawned_count
     assert f"{len(game.enemies)} on the path" in reports[0]
-    assert len(game.towers) == len(script.tower_specs(game.tower_config)) + 2  # planes
+    assert len(game.towers) == len(script.tower_specs(game.tower_config)) + 5  # planes
 
 
 def test_cwd_is_restored(script, tmp_path, monkeypatch):

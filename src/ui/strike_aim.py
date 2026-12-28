@@ -21,6 +21,10 @@ ARROW_SPEED = 160  # world px per second they move, in real time
 ARROW_SIZE = 18
 PLANES_BEHIND = 330  # world px the silhouettes fly behind the cursor
 PLANE_ALPHA = 170
+# The aimed tile: placement's picture of a free tile, in the green of its range
+# ring and laid on thicker, so it shows on the white band.
+MARK_COLOR = (0, 200, 0)
+MARK_LAYERS = 4
 CLEAR = (0, 0, 0, 0)
 SLICE = 48  # screen px: the height of the slices the band is cleared and blitted in
 
@@ -71,6 +75,8 @@ class StrikeAim:
         self._arrow_key: tuple | None = None
         self._arrow_image: pygame.Surface | None = None
         self._ghosts: dict[tuple, pygame.Surface] = {}
+        self._mark = assets.get_image("tile_enable").copy()
+        self._mark.fill(MARK_COLOR, special_flags=pygame.BLEND_RGB_MULT)
         self.rebuilds = 0  # times the band was drawn anew (tests)
 
     def map_rect(self, camera: Camera) -> pygame.Rect:
@@ -111,8 +117,8 @@ class StrikeAim:
         surface.blits([(band, r, r, ALPHA_BLIT) for r in parts if r], doreturn=False)
         old_clip = surface.get_clip()
         surface.set_clip(area)
-        self._draw_mark(surface, camera, target)
         self._draw_arrows(surface, camera, target)
+        self._draw_mark(surface, camera, target)
         self._draw_planes(surface, camera, target)
         surface.set_clip(old_clip)
 
@@ -140,11 +146,8 @@ class StrikeAim:
     def _draw_mark(self, surface, camera, target) -> None:
         """The aimed tile, marked as tower placement marks a free tile."""
         corner = camera.world_to_screen(target - Vector2(HALF_TILE, HALF_TILE))
-        surface.blit(
-            camera.scale_image(self._assets.get_image("tile_enable")),
-            corner,
-            special_flags=ALPHA_BLIT,
-        )
+        image = camera.scale_image(self._mark)
+        surface.blits([(image, corner, None, ALPHA_BLIT)] * MARK_LAYERS, doreturn=False)
 
     def arrow_positions(self, target: Vector2) -> list[Vector2]:
         """The arrows' centers (world) on the route through `target`: from its

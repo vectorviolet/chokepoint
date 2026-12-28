@@ -43,7 +43,7 @@ Long range, heavy hits, sturdy. Slow to fire, expensive, can't hit enemies up cl
 
 ![Levels 1-3](images/stats-tower-4-level-1.png) ![Level 4](images/stats-tower-4-level-4.png)
 
-A skill, not a tower: it is unlocked once per run for $600, then free to use whenever its cooldown is over. You pick the line; the planes enter at one edge of the map and leave at the other at 2 px/tick (330 px/s), each dropping a bomb every 500 ms (2.0 a second). A bomb deals its damage to every enemy inside its splash radius where it lands. Planes have no HP. The cooldown runs on game time from the launch; a squadron flies 128 px apart.
+A skill, not a tower: it is unlocked once per run for $600, then free to use whenever its cooldown is over. You pick the line; the planes enter at one edge of the map and leave at the other at 2 px/tick (330 px/s), each dropping a bomb every 500 ms (2.0 a second). A bomb deals its damage to every enemy inside its splash radius where it lands. Planes have no HP. The cooldown runs on game time from the launch. A squadron flies in formation; planes in a second row bomb the same lanes again.
 
 ### Bombs
 
@@ -56,11 +56,14 @@ A skill, not a tower: it is unlocked once per run for $600, then free to use whe
 
 ### Squadron
 
-| Level | Upgrade price | Planes |
-|---|---|---|
-| 1 | - | 1 |
-| 2 | $1,500 | 2 |
-| 3 | $3,000 | 3 |
+| Level | Upgrade price | Planes | Formation width (px) | Formation length (px) |
+|---|---|---|---|---|
+| 1 | - | 1 | 0.0 | 0.0 |
+| 2 | $1,000 | 2 | 72.0 | 0.0 |
+| 3 | $2,000 | 3 | 96.0 | 64.0 |
+| 4 | $3,500 | 5 | 288.0 | 96.0 |
+| 5 | $5,500 | 6 | 96.0 | 240.0 |
+| 6 | $8,000 | 10 | 288.0 | 288.0 |
 
 ### Cooldown
 

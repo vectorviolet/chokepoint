@@ -353,7 +353,7 @@ def launch_strike(game) -> None:
     gs = game.game_state
     gs.is_started = True
     # Only the planes move: nothing else is ticked.
-    while planes[0].position.x < target.x - STRIKE_SHORT_PX:
+    while min(p.position.x for p in planes) < target.x - STRIKE_SHORT_PX:
         gs.tick()
         for plane in planes:
             plane.update(gs, game.enemies)
