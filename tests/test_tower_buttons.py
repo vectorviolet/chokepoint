@@ -343,6 +343,148 @@ def test_the_hand_shows_over_the_buttons(game, tower):
     assert cursor_at(game, at(game, UPGRADE_BUTTON)) == HAND  # like a grayed buy
 
 
+def move(game, pos):
+    game.test_mouse["pos"] = pos
+    game._update_game(0)
+    game.handle_event(
+        pygame.event.Event(pygame.MOUSEMOTION, pos=pos, rel=(0, 0), buttons=(0, 0, 0))
+    )
+
+
+def frame(game):
+    game.update()
+
+
+MAP_SPOT = (900, 100)
+
+
+def open_and_close_the_pause_menu_after_the_release(game, pos):
+    game.on_exit_request()  # Esc, the button still held
+    frame(game)
+    event(game, pygame.MOUSEBUTTONUP, pos)
+    click(game, at(game, "pause_back"))
+    event(game, pygame.MOUSEBUTTONDOWN, MAP_SPOT)
+
+
+def open_and_close_the_pause_menu_while_held(game, pos):
+    game.on_exit_request()
+    frame(game)
+    game.on_exit_request()
+    frame(game)
+
+
+def close_the_pause_menu_on_a_second_press(game, pos):
+    game.on_exit_request()
+    frame(game)
+    event(game, pygame.MOUSEBUTTONDOWN, MAP_SPOT)  # the first release got lost
+    game.on_exit_request()
+    frame(game)
+
+
+def tab_twice(game, pos):
+    press_key(game, pygame.K_TAB)
+    press_key(game, pygame.K_TAB)
+    settle(game)
+
+
+def lose_focus(game, pos):
+    game.toggles["pause_on_focus_loss"] = False
+    game.handle_event(pygame.event.Event(pygame.WINDOWFOCUSLOST))
+
+
+def rebuild_the_panels(game, pos):
+    resize(game, game.window.get_size())
+
+
+def open_a_popup_from_the_battle(game, pos):
+    game.victory_panel.open()
+    frame(game)
+    game.victory_panel.close()
+
+
+@pytest.mark.parametrize("button", [UPGRADE_BUTTON, SELL_BUTTON])
+@pytest.mark.parametrize(
+    "interrupt",
+    [
+        open_and_close_the_pause_menu_after_the_release,
+        open_and_close_the_pause_menu_while_held,
+        close_the_pause_menu_on_a_second_press,
+        tab_twice,
+        lose_focus,
+        rebuild_the_panels,
+        open_a_popup_from_the_battle,
+    ],
+)
+def test_a_press_that_was_cut_off_never_acts(game, tower, button, interrupt):
+    pos = at(game, button)
+    event(game, pygame.MOUSEBUTTONDOWN, pos)
+
+    interrupt(game, pos)
+    event(game, pygame.MOUSEBUTTONUP, at(game, button))
+
+    assert tower in game.towers and tower.level == 1
+    assert game.game_state.money == 10_000
+
+
+@pytest.mark.parametrize("button", [UPGRADE_BUTTON, SELL_BUTTON])
+def test_a_press_on_the_other_button_does_not_act_on_release(game, tower, button):
+    other = SELL_BUTTON if button == UPGRADE_BUTTON else UPGRADE_BUTTON
+
+    event(game, pygame.MOUSEBUTTONDOWN, at(game, other))
+    event(game, pygame.MOUSEBUTTONUP, at(game, button))
+
+    assert tower in game.towers and tower.level == 1
+
+
+def sell_it(game):
+    click(game, at(game, SELL_BUTTON))
+
+
+def deselect_by_right_click(game):
+    click(game, at(game, SELL_BUTTON), button=3)
+
+
+def select_a_plane(game):
+    game.game_state.selected_tower = add_tower(game, tower_type=4)
+
+
+def hide_with_tab(game):
+    press_key(game, pygame.K_TAB)
+    settle(game)
+    press_key(game, pygame.K_TAB)
+
+
+def place_and_cancel(game):
+    press_key(game, pygame.K_1)
+    settle(game)
+    press_key(game, pygame.K_1)
+
+
+@pytest.mark.parametrize(
+    "hide",
+    [sell_it, deselect_by_right_click, select_a_plane, hide_with_tab, place_and_cancel],
+)
+def test_a_button_hidden_under_the_mouse_comes_back_unlit(game, tower, hide):
+    other = add_tower(game, row=4, col=4)
+    button = obj(game, SELL_BUTTON)
+    move(game, button.rect.center)
+    assert button.hovered
+
+    hide(game)
+    settle(game)
+    select(game, other)
+
+    assert button.active and button.visible
+    assert not button.hovered
+
+
+def test_moving_onto_a_shown_button_lights_it(game, tower):
+    move(game, at(game, SELL_BUTTON))
+    settle(game)
+
+    assert obj(game, SELL_BUTTON).hovered
+
+
 def resize(game, size):
     game.window = pygame.Surface(size)
     game.set_size(size)

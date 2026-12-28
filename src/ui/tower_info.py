@@ -214,6 +214,7 @@ class TowerInfoPanel:
         self._upgrade_icon = panel["tower_info_upgrade_icon"]
         self._upgrade_price = panel["tower_info_upgrade_price"]
         self._upgrade_max = panel["tower_info_upgrade_max"]
+        self._sell_button = panel[SELL_BUTTON]
         self._sell_price = panel["tower_info_sell_price"]
         icon = self._upgrade_icon
         icon.add_surface(SHORT, grayed(icon.images[None]))
@@ -232,6 +233,10 @@ class TowerInfoPanel:
         for obj in self._action_objects:
             obj.active = has_actions
         self.tower = tower
+        # A hidden button gets no mouse motion, so it would come back still lit.
+        for button in (self._upgrade_button, self._sell_button):
+            if not (has_actions and button.visible):
+                button.clear_hover()
         if tower is None:
             return
         self._show_buttons(tower)

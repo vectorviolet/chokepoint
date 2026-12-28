@@ -38,9 +38,9 @@ class GameEventsMixin:
     # repeating), and when the next one is due (see _hold_music_paused).
     _repause_until: int | None = None
     _next_repause: int = 0
-    # The tower whose panel was up when the left button was last pressed: its
-    # buttons act only on a release over the same tower's panel.
-    _action_press_tower = None
+    # The tower panel button the left button was pressed on, and the tower the
+    # panel showed: (button, tower). None once that press is over or cut off.
+    _action_press: tuple | None = None
 
     def activate(self, button, event, *, sound: bool = True) -> bool:
         """True when the button was activated (click or focused-Space/Enter).
@@ -270,25 +270,43 @@ class GameEventsMixin:
 
     def _handle_tower_action_buttons(self, event) -> None:
         """The tower info panel's upgrade (a wreck's: repair) and sell buttons.
-        A click acts on the tower the panel showed when the button was pressed,
-        and on no other; never while a tower is being placed."""
+        A button acts only on a release over it that ends a press on it, with the
+        same tower's panel up and the press never cut off in between (see
+        _drop_cut_off_press)."""
         panel = self.panel_manager["game"]
-        shown = self.tower_info.tower
+        buttons = (panel[UPGRADE_BUTTON], panel[SELL_BUTTON])
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            self._action_press_tower = shown
-        upgrade = panel[UPGRADE_BUTTON]
-        upgraded = self.activate(upgrade, event, sound=False)
-        sold = self.activate(panel[SELL_BUTTON], event, sound=False)
-        if not (upgraded or sold) or self.tower_controller.is_construct_mode():
+            for button in buttons:
+                if button.active and button.is_mouse_over(self.mouse.position):
+                    self._action_press = (button, self.tower_info.tower)
+        clicked = [b for b in buttons if self.activate(b, event, sound=False)]
+        if not clicked or self._action_press != (clicked[0], self._selected_tower()):
             return
-        if shown is not self._action_press_tower or shown is not self._selected_tower():
+        if self.tower_controller.is_construct_mode():
             return
-        if sold:
+        if clicked[0] is buttons[1]:
             self.tower_controller.sell_selected()  # its coin clink is the sound
         elif self.tower_controller.upgrade_or_repair_selected():
-            self._play_click(upgrade)
+            self._play_click(clicked[0])
         # At once, so a second click in the same frame meets the new state.
         self.tower_info.show(self._selected_tower())
+
+    def _drop_cut_off_press(self) -> None:
+        """Forgets the press on a tower panel button once something has come
+        between it and its release: a popup or another page, the panel hidden
+        (Tab, placing) or rebuilt, or another selection. A left press or release
+        anywhere and a lost focus end it too (Game.handle_event and update())."""
+        if self._action_press is None:
+            return
+        button, tower = self._action_press
+        if (
+            self.panel_manager.current_panel != "game"
+            or self._any_popup_open()
+            or button not in self.panel_manager["game"].values()
+            or not (button.active and button.visible)
+            or self._selected_tower() is not tower
+        ):
+            self._action_press = None
 
     def _handle_upgrade_plane_button(self, event) -> None:
         """The HUD's plane-upgrade button, or a press of its key (U): the same action

@@ -45,7 +45,8 @@ Choices made by Claude while building it, for review:
   coin clink only.
 - MAX is the same picture as before, on the yellow button (the mockup drew plain text).
 - The hover look is the other buttons' (gray), for both buttons.
-- A click needs the press and the release on the button, with the same tower's panel up.
+- A click needs the press and the release on the same button, with the same tower's panel up and
+  nothing in between (a popup, the panel hidden, a lost focus).
 
 ## Result
 

@@ -1134,6 +1134,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         if self._web_windowed_wanted:
             self._request_web_windowed()
         self._sync_focus()
+        if not self._window_focused:
+            self._action_press = None
+        self._drop_cut_off_press()  # a popup opened by Esc or by the battle
         self._hold_music_paused()
         self._end_drag_without_release()
         frame_ms = self._elapsed_frame_ms()
@@ -1276,7 +1279,19 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
 
     @override
     def handle_event(self, event):
+        left = (
+            event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP)
+            and event.button == 1
+        )
+        # A new press, or a lost focus: an older press on a tower panel button is over.
+        if event.type == pygame.WINDOWFOCUSLOST or (
+            left and event.type == pygame.MOUSEBUTTONDOWN
+        ):
+            self._action_press = None
         self._route_event(event)
+        self._drop_cut_off_press()  # this event may have opened a popup, hidden the HUD
+        if left and event.type == pygame.MOUSEBUTTONUP:
+            self._action_press = None  # whoever got this release: the press is over
         if event.type == pygame.MOUSEBUTTONUP and event.button == 3:
             self._right_dragged = False  # whoever got this release: the press is over
 
