@@ -68,7 +68,9 @@ def make_controller(tower_config, assets, enemies, towers=None):
         make_camera(),
         {"game": panel},
         SimpleNamespace(
-            buildable_grid=[[True] * 47 for _ in range(34)], map_width=MAP_WIDTH
+            buildable_grid=[[True] * 47 for _ in range(34)],
+            map_width=MAP_WIDTH,
+            clearable_at=lambda row, col: None,  # no obstacles
         ),
         lambda t, row, col: TowerFactory.create(
             t, row, col, tower_config, assets, None, MAP_WIDTH
