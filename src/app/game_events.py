@@ -5,6 +5,7 @@ import pygame
 from pygamine.util.localization import tr
 
 from pygamine import web
+from app.menu_actions import CONFIRM, action_of
 from gameplay.towers.wrecks import repair_all
 from ui.tower_info import SELL_BUTTON, UPGRADE_BUTTON
 from util.constants import GAME_SPEEDS
@@ -43,7 +44,8 @@ class GameEventsMixin:
     _action_press: tuple | None = None
 
     def activate(self, button, event, *, sound: bool = True) -> bool:
-        """True when the button was activated (click or focused-Space/Enter).
+        """True when the button was activated (click, or the confirm action on
+        the focused button).
         Plays the button's click sound on success, unless `sound` is False
         (the caller then decides, e.g. a refused purchase plays "denied").
         A button that isn't active (hidden with its tab or panel) never is."""
@@ -55,14 +57,14 @@ class GameEventsMixin:
             return False
         activated = button.is_clicked(event, self.mouse.position) or (
             event.type == pygame.KEYUP
-            and event.key in (pygame.K_SPACE, pygame.K_RETURN)
+            and action_of(event) == CONFIRM
             and getattr(button, "focused", False)
         )
         if activated and sound:
-            self._play_click(button)
+            self.play_click(button)
         return activated
 
-    def _play_click(self, button) -> None:
+    def play_click(self, button) -> None:
         """The button's `on_click_sound`, or the default click."""
         sound = getattr(button, "on_click_sound", None) or self.click_sound_path
         if sound is not None:
@@ -79,6 +81,7 @@ class GameEventsMixin:
             self.panel_manager["credits"][
                 "credits_scroller"
             ].reset()  # replay from the top
+            self.menu_controllers["credits"].focus()  # on Back
             self.panel_manager.current_panel = "credits"
         elif self.activate(panel["settings"], event):
             self.settings_screen.open("main_menu")
@@ -181,6 +184,7 @@ class GameEventsMixin:
     def _handle_pause_menu_event(self, event) -> None:
         """While the pause menu is open it takes all of the game panel's
         input: the rest of the HUD, the map and the hotkeys wait."""
+        self.pause_panel.handle_event(event, self.mouse.position)
         panel = self.panel_manager["game"]
         if self.activate(panel["pause_back"], event):
             self._close_pause_menu()
@@ -236,6 +240,7 @@ class GameEventsMixin:
         )
 
     def _handle_victory_popup_event(self, event) -> None:
+        self.victory_panel.handle_event(event, self.mouse.position)
         panel = self.panel_manager["game"]
         if self.activate(panel["victory_continue"], event):
             self.victory_panel.close()
@@ -248,6 +253,7 @@ class GameEventsMixin:
             self._leave_run_for_main_menu(save=True)
 
     def _handle_gameover_popup_event(self, event) -> None:
+        self.game_over_panel.handle_event(event, self.mouse.position)
         panel = self.panel_manager["game"]
         if self.activate(panel["gameover_play_again"], event):
             self.game_over_panel.close()
@@ -287,7 +293,7 @@ class GameEventsMixin:
         if clicked[0] is buttons[1]:
             self.tower_controller.sell_selected()  # its coin clink is the sound
         elif self.tower_controller.upgrade_or_repair_selected():
-            self._play_click(clicked[0])
+            self.play_click(clicked[0])
         # At once, so a second click in the same frame meets the new state.
         self.tower_info.show(self._selected_tower())
 
@@ -329,7 +335,7 @@ class GameEventsMixin:
         if not self._buy_plane_upgrade():
             self._deny_purchase()  # the denied sound only, like a refused tower pick
             return
-        self._play_click(button)
+        self.play_click(button)
 
     def _buy_plane_upgrade(self) -> bool:
         """The plane upgrade: every plane flies at level 2 from now on, for its
@@ -363,7 +369,7 @@ class GameEventsMixin:
         if not repair_all(self.towers, self.game_state):
             self._deny_purchase()
             return
-        self._play_click(button)
+        self.play_click(button)
 
     def _handle_start_pause(self, event) -> None:
         panel = self.panel_manager["game"]
@@ -377,7 +383,7 @@ class GameEventsMixin:
         if not (self.activate(button, event) or is_hotkey):
             return
         if is_hotkey:
-            self._play_click(button)
+            self.play_click(button)
         self._set_started(not self.game_state.is_started)
 
     def _handle_auto_pause_toggle(self, event) -> None:
@@ -406,7 +412,7 @@ class GameEventsMixin:
         if not (self.activate(button, event) or is_hotkey):
             return
         if is_hotkey:
-            self._play_click(button)
+            self.play_click(button)
         self.keep_placing = not self.keep_placing
         self.save_settings()
 

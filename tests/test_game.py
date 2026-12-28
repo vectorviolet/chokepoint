@@ -22,6 +22,7 @@ from ui.overlay_panel import (
     VICTORY_POPUP_OBJECTS,
     OverlayPanel,
 )
+from app.menu_actions import HeldKeys
 from app.key_bindings import KeyBindings
 from app.settings_screen import SettingsScreen
 from app.game import Game, WIN_WAVE
@@ -107,6 +108,8 @@ def make_game(**overrides):
     game.ui_scale_step = game._applied_ui_step = 100
     game._ui_scale_wait_ms = None
     game._held_buttons = set()
+    game.menu_controllers = {}
+    game._held_keys, game._shown, game._panel_builds = HeldKeys(), None, 0
     game.save_settings_if_changed = Spy()  # tests/test_settings_autosave.py
     game.towers = []
     game.enemies = []

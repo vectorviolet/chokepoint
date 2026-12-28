@@ -155,8 +155,8 @@ def test_desktop_display_tab_is_unchanged(desktop_game):
     assert all(p[n].active for n in row_objects("frame_rate"))
     assert p["window_mode_label_text"].text == "WINDOW MODE"
     names = {desktop_game.settings_screen.tabs.name_of(b) for b in _focus(desktop_game)}
-    assert "window_size_back_button" in names
-    assert "window_mode_back_button" in names
+    assert "window_size" in names
+    assert "window_mode" in names
     assert "window_mode_check_button" not in names  # the browser's box
     assert not p["window_mode_check_button"].active
     assert not p["window_mode_row_button"].active  # no click area over the arrows
@@ -475,7 +475,10 @@ def test_keyboard_focus_and_click_dispatch_share_the_visible_rows(web_game):
     web_game.settings_screen.open("main_menu")
     tab = web_game.settings_screen.tabs.tab("display")
     focus = {web_game.settings_screen.tabs.name_of(b) for b in _focus(web_game)}
-    assert {row.button for row in tab.visible_rows} <= focus
+    # One stop per row: a checkbox's box, or the row itself (a list).
+    assert set(web_game.settings_screen.tabs.stop_names()) <= focus
+    stops = web_game.settings_screen.tabs.stop_names()
+    assert len(stops) == len(tab.visible_row_names)
     assert "window_size_next_button" not in {row.button for row in tab.visible_rows}
 
 

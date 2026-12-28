@@ -47,7 +47,9 @@ def click(game, obj):
 
 
 def key_up(game, key):
-    game.handle_event(pygame.event.Event(pygame.KEYUP, key=key))
+    """A whole press: a release only counts if the key went down here."""
+    for kind in (pygame.KEYDOWN, pygame.KEYUP):
+        game.handle_event(pygame.event.Event(kind, key=key))
 
 
 def test_opens_on_display_with_only_its_rows(game):
@@ -109,13 +111,14 @@ def test_focus_order_covers_tabs_and_open_tab_rows_only(game):
         p["tab_game_button"],
         p["tab_controls_button"],
     ]
-    assert p["window_size_next_button"] in buttons
+    assert "window_size" in game.settings_screen.tabs.stop_names()
+    assert p["window_size_next_button"] not in buttons  # the row is the stop
     assert p["skip_intro_check_button"] not in buttons  # the GAME tab's row
     assert p["edge_scroll_check_button"] not in buttons  # the CONTROLS tab's row
     assert p["back"] in buttons and p["reset"] in buttons
     click(game, p["tab_audio_button"])
     buttons = game.settings_screen.controller.buttons
-    assert p["window_size_next_button"] not in buttons
+    assert "window_size" not in game.settings_screen.tabs.stop_names()
     assert buttons[:4] == [
         p["tab_display_button"],
         p["tab_audio_button"],
@@ -209,11 +212,10 @@ def test_a_canvas_rebuild_keeps_the_keyboard_focus(game, tab):
     assert game.settings_screen.tabs.active == tab
 
 
-def test_focus_on_a_row_button_survives_a_rebuild(game):
-    p = panel(game)
-    controller = game.settings_screen.controller
-    controller.buttons[0].focused = False
-    p["window_size_next_button"].focused = True
+def test_focus_on_a_row_survives_a_rebuild(game):
+    screen = game.settings_screen
+    screen.build_controller("window_size")
     game._reflow_panels(game.window.get_size())
-    new = game.panel_manager["settings"]["window_size_next_button"]
-    assert game.settings_screen.controller.focused is new
+    assert screen.focused_button() == "window_size"
+    assert screen.controller.focused is screen.tabs.stop("window_size")
+    assert sum(b.focused for b in screen.controller.buttons) == 1

@@ -17,24 +17,35 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 import pygame
-from pygamine import MenuController, logs, web
+from pygamine import MenuController, clamp01, logs, web
 from pygamine.util.localization import localization, tr
 
-from app import ui_steps
+from app import settings_navigation, ui_steps
 from app.camera_settings import (
     SPEED_SETTINGS,
+    STEP as SPEED_STEP,
     SpeedSetting,
+    clamp_percent,
     percent_from_slider,
     slider_from_percent,
 )
 from app.key_caps import specs_for
-from app.keys_navigation import neighbor
 from app.key_names import key_label
 from app.key_rebinder import KeyRebinder
+from app.menu_actions import (
+    DIRECTIONS,
+    KEY_ACTIONS,
+    LEFT,
+    RIGHT,
+    UP,
+    ActionMenu,
+    action_of,
+)
 from app.settings_tabs import (
     CHECKED,
     DEFAULT_TAB,
     SETTINGS_TABS,
+    RowStop,
     SettingsTabs,
     hidden_rows,
 )
@@ -58,6 +69,13 @@ KEYS_DIALOG_OBJECTS = (
 )
 
 
+# Holding left or right on a slider: a step at once, then after this long one
+# every interval (ms).
+SLIDER_REPEAT_DELAY_MS = 400
+SLIDER_REPEAT_INTERVAL_MS = 60
+# What left and right do to a volume (it has no step of its own).
+VOLUME_STEP = 0.05
+
 # The mouse wheel also arrives as presses of these buttons; it is not a click.
 _WHEEL_BUTTONS = (4, 5)
 
@@ -74,7 +92,7 @@ class SettingsScreen:
     `life_lost_feedback`, `toggles`, `camera_speeds`, `frame_rate`,
     `frame_rate_options`, `ui_scale_step`, the window (`resolution`,
     `window_mode`, `cycle_resolution`, `cycle_window_mode`), and the methods
-    `activate`, `menu_controller`, `refresh_music_toggles`, `set_toggle`,
+    `activate`, `play_click`, `menu_controller`, `refresh_music_toggles`, `set_toggle`,
     `set_language`, `set_camera_speed`, `set_frame_rate`, `update_frame_rate`,
     `choose_ui_scale`, `apply_ui_scale`, `left_button_down`,
     `note_saved_settings`, `save_settings` and `save_settings_if_changed`, and its
@@ -93,10 +111,12 @@ class SettingsScreen:
         # The keyboard navigation over the open tab; None until the first
         # `build_controller()`.
         self.controller: MenuController | None = None
+        # A slider's held left or right key: (key, stop name, next step's ticks).
+        self._repeat: tuple[int, str, int] | None = None
         # The KEYS tab's waiting row and swap question; the question has its own
         # keyboard navigation (Yes, No) while it is open.
         self.rebinder = KeyRebinder(game.key_bindings)
-        self._question_controller: MenuController | None = None
+        self._question_controller: ActionMenu | None = None
 
     # ── binding to the panel ──────────────────────────────────────────────────
 
@@ -105,6 +125,8 @@ class SettingsScreen:
         sliders and labels -- needed both at startup and after a canvas
         resize rebuilds those objects from scratch."""
         game = self.game
+        # The stop with the keyboard focus, to put it back on the new tabs'.
+        focus = None if self.controller is None else self.focused_button()
         self._refresh_window_size_label()
         self._refresh_window_mode_label()
         self.refresh_frame_rate_label()
@@ -112,7 +134,10 @@ class SettingsScreen:
         self._apply_platform_rows()
         self._refresh_language_label()
         settings_panel = game.panel_manager["settings"]
+        previous = getattr(self, "tabs", None)  # None on the first bind
         self.tabs = SettingsTabs(settings_panel, self.tab)
+        if previous is not None:  # a rebuild isn't input: the last device stays
+            self.tabs.mouse_mode = previous.mouse_mode
         for volume in VOLUME_SETTINGS:
             slider = settings_panel[volume.slider]
             slider.set_value(getattr(game.audio, volume.getter)())
@@ -130,39 +155,43 @@ class SettingsScreen:
         self.refresh_toggle_boxes()
         self._question_controller = None  # its buttons are new objects
         self._refresh_question()
+        if self.controller is not None:
+            self.build_controller(focus)
 
-    def build_controller(self, focus=None) -> None:
+    def build_controller(self, focus: str | None = None) -> None:
         """The Settings keyboard controller over the open tab's focus order
-        (tabs, that tab's row buttons, Back, Reset). Rebuilt on every tab
-        change; `focus` (a button) keeps the focus where it was."""
+        (tabs, that tab's rows, one stop each, Back, Reset). Rebuilt on every
+        tab change and panel rebuild; `focus` (a stop's name) keeps the focus
+        where it was."""
         previous = self.controller
         if previous is not None:
             for button in previous.buttons:
                 button.focused = False
         controller = self.game.menu_controller(self.tabs.focus_order())
-        if focus is not None and focus in controller.buttons:
-            controller.buttons[0].focused = False
-            focus.focused = True
+        stop = None if focus is None else self.tabs.stop(focus)
+        if stop is not None:
+            controller.focus(controller.buttons.index(stop))
         self.controller = controller
         self.tabs.refresh(self.game.mouse.position)  # the lit row and tab follow
 
     def focused_button(self) -> str | None:
-        """Name of the Settings button the keyboard focus is on, if any."""
+        """Name of the Settings stop the keyboard focus is on, if any: a
+        button's object name, or a list or slider row's name."""
         assert self.controller is not None
         focused = self.controller.focused
         return None if focused is None else self.tabs.name_of(focused)
 
     def show_tab(self, key: str, *, focus_tab: bool = False) -> None:
-        """Opens Settings tab `key`; the keyboard focus stays on the button it
+        """Opens Settings tab `key`; the keyboard focus stays on the stop it
         was on if that is still in the new order (or moves to the tab button)."""
         self.game.apply_ui_scale()  # a rebuild still waiting happens now, before the tab
         self.cancel_binding(everything=True)
         assert self.controller is not None
-        focus = self.controller.focused
+        focus = self.focused_button()
         self.tabs.select(key)
         self.tab = key
         if focus_tab:
-            focus = self.game.panel_manager["settings"][self.tabs.tab(key).button]
+            focus = self.tabs.tab(key).button
         self.build_controller(focus)
 
     # ── opening, leaving, per frame ───────────────────────────────────────────
@@ -186,16 +215,45 @@ class SettingsScreen:
         self.game.panel_manager.current_panel = self.return_panel
         self.return_panel = "main_menu"
 
+    def place(self) -> tuple:
+        """Where a key press on this page is: the tab, and whether the swap
+        question is open (see `HeldKeys`)."""
+        return (self.tab, self.rebinder.question is not None)
+
+    def key_released(self, event) -> None:
+        """A release that no longer counts as a menu action still ends what
+        its press began: a slider's repeat, a bound key held back."""
+        if self._repeat and event.key == self._repeat[0]:
+            self._repeat = None
+        self.rebinder.holds_back(event)
+
+    def stop_repeat(self) -> None:
+        """Ends a slider's repeat: the key's release may never arrive."""
+        self._repeat = None
+
+    def go_back(self) -> None:
+        """The back action's key (Esc) with no wait or question to end: with
+        the keyboard used last, from a row, Back or Reset to the open tab's
+        button; from a tab button, or with the mouse used last, out of
+        Settings."""
+        name = self.focused_button()
+        if self.tabs.mouse_mode or name in {tab.button for tab in SETTINGS_TABS}:
+            self.leave()
+            return
+        self._focus(self.tabs.stop(self.tabs.tab(self.tab).button), moves_down=False)
+
     def update(self) -> None:
         """Once per frame while Settings is the open page: refreshes the tabs and
         saves any change. This is the page's one place that saves after a
         change, so no handler needs its own save call, and the browser (where
         the tab can close at any moment) never loses one. A change waits while the
-        left mouse button is really down (a slider saves once, when released;
-        a release that got lost doesn't block it) and while a
+        left mouse button is really down or a slider's key is held (a slider saves
+        once, when released; a release that got lost doesn't block it) and while a
         KEYS row waits for a key or the swap question is open (it saves once the
         question is answered)."""
-        if not self.game.left_button_down and not self.rebinder.busy:
+        self._repeat_slider_key()
+        dragging = self.game.left_button_down or self._repeat is not None
+        if not dragging and not self.rebinder.busy:
             self.game.save_settings_if_changed()
         self.tabs.refresh(self.game.mouse.position)
         # Picks up F11-triggered mode changes. In the browser this asks
@@ -299,8 +357,8 @@ class SettingsScreen:
     def handle_event(self, event) -> None:
         """Everything Settings does with an event once the panel's own widgets
         have seen it: the swap question when it is open, a key for the row that
-        waits for one, the keyboard controller, the checkbox under a moving
-        mouse, then the buttons."""
+        waits for one, the menu actions that move the focus or change a value,
+        the focus following a moving mouse, then the buttons."""
         assert self.controller is not None
         if self.rebinder.question is not None:
             self._handle_question_event(event)
@@ -309,35 +367,112 @@ class SettingsScreen:
             return
         if _is_click_press(event):
             self._cancel_wait_unless_on_its_row()
-        if not self._move_on_keys_tab(event):
-            self.controller.handle_event(event, self.game.mouse.position)
+        if self._handle_direction(event):
+            return
         if event.type == pygame.MOUSEMOTION:
+            self.controller.handle_event(event, self.game.mouse.position)
             self._focus_hovered_checkbox()
         self._handle_buttons(event)
 
-    # ── the KEYS tab: moving the focus, waiting for a key, the swap question ──
+    # ── moving the focus and changing values with the keys ────────────────────
 
-    def _move_on_keys_tab(self, event) -> bool:
-        """On the KEYS tab the arrows and W/S move the focus by position
-        (`app/keys_navigation.py`), not down the list as on the other tabs
-        (`MenuController`). True if `event` was such a key."""
-        if self.tab != "keys" or event.type != pygame.KEYUP:
+    def _handle_direction(self, event) -> bool:
+        """Up, down, left and right. On a list or slider row left and right
+        change the value, as the key goes down; every other move is made as it
+        is released (`app/settings_navigation.py`). True if `event` was one."""
+        action = action_of(event)
+        if action not in DIRECTIONS:
             return False
         assert self.controller is not None
-        current = self.controller.focused
-        if current is None:
+        here = self.controller.focused
+        if here is None:
             return False
-        settings = self.game.panel_manager["settings"]
-        here = self.tabs.name_of(current)
-        name = neighbor(here, event.key)
-        if name is None:
+        if action in (LEFT, RIGHT) and isinstance(here, RowStop):
+            if event.type == pygame.KEYDOWN and not getattr(event, "repeat", False):
+                self._press_row(here, event.key, -1 if action == LEFT else 1)
+            return True
+        if event.type != pygame.KEYUP:
             return False
-        target = settings[name]
-        self._focus(target, moves_down=target.rect.y > settings[here].rect.y)
-        for button in self.controller.buttons:
-            if button is not target:
-                button.clear_hover()
+        name = self.tabs.name_of(here)
+        tab = next((t for t in SETTINGS_TABS if t.button == name), None)
+        if tab is not None and action == RIGHT:
+            self._enter_tab(tab.key)
+        else:
+            self._move(name, action)
         return True
+
+    def _move(self, name: str, direction: str) -> None:
+        """Moves the focus from the stop `name`, if anything is that way."""
+        tabs = [t.button for t in SETTINGS_TABS if t.shown]
+        open_tab = self.tabs.tab(self.tab).button
+        if self.tab == "keys":
+            table = settings_navigation.keys_table(tabs, open_tab)
+        else:
+            stops = self.tabs.stop_names()
+            table = settings_navigation.column(tabs, open_tab, stops)
+        there = table.get(name, {}).get(direction)
+        if there is not None:
+            self._focus(self.tabs.stop(there), moves_down=direction not in (UP, LEFT))
+
+    def _enter_tab(self, key: str) -> None:
+        """Right on a tab button, or Enter / Space on the open tab's: opens the
+        tab if it isn't and goes to its first row."""
+        if key != self.tab:
+            settings = self.game.panel_manager["settings"]
+            self.game.play_click(settings[self.tabs.tab(key).button])
+            self.show_tab(key)
+        stops = self.tabs.stop_names()
+        if stops:
+            self._focus(self.tabs.stop(stops[0]), moves_down=True)
+
+    def _press_row(self, stop: RowStop, key: int, step: int) -> None:
+        """Left (`step` -1) or right (1) went down on a list or slider row. A
+        held slider key repeats; a list changes once per press."""
+        self.game.use_key(key)  # it acts now: its release is spent
+        if stop.is_slider:
+            due = pygame.time.get_ticks() + SLIDER_REPEAT_DELAY_MS
+            self._repeat = (key, stop.name, due)
+        self._change_value(stop.name, step)
+
+    def _repeat_slider_key(self) -> None:
+        """Steps the slider whose key is still held, while it keeps the focus."""
+        if self._repeat is None:
+            return
+        key, name, due = self._repeat
+        if self.focused_button() != name:
+            self._repeat = None
+            return
+        now = pygame.time.get_ticks()
+        if now >= due:
+            self._repeat = (key, name, now + SLIDER_REPEAT_INTERVAL_MS)
+            self._change_value(name, -1 if KEY_ACTIONS[key] == LEFT else 1)
+
+    def _change_value(self, name: str, step: int) -> None:
+        """One step of row `name`: what a click on its `<` or `>` does, or the
+        slider moved by a step."""
+        settings = self.game.panel_manager["settings"]
+        for volume in VOLUME_SETTINGS:
+            if volume.key == name:
+                value = getattr(self.game.audio, volume.getter)()
+                value = round(clamp01(value + step * VOLUME_STEP), 4)
+                settings[volume.slider].set_value(value)
+                self._on_volume_changed(volume, value)
+                return
+        for speed in SPEED_SETTINGS:
+            if speed.key == name:
+                percent = self.game.camera_speeds[name] + step * SPEED_STEP
+                value = slider_from_percent(clamp_percent(percent))
+                self._on_speed_changed(speed, value)
+                return
+        row = next(
+            r
+            for r in self.tabs.tab(self.tab).visible_rows
+            if r.name == name and r.arg == step
+        )
+        self.game.play_click(settings[row.button])
+        getattr(self, row.handler)(row.arg)
+
+    # ── the KEYS tab: waiting for a key, the swap question ────────────────────
 
     def _focus(self, target, *, moves_down: bool) -> None:
         """Gives `target` the keyboard focus, with the menus' switch sound."""
@@ -346,6 +481,8 @@ class SettingsScreen:
         self.game.audio.play_sfx(str(self.game.assets.sound_path(sound)))
         for button in self.controller.buttons:
             button.focused = button is target
+            if button is not target:
+                button.clear_hover()  # one lit control, with the mouse resting
 
     def _start_binding(self, action: str) -> None:
         """A rebindable row's click or Enter/Space (`SettingsRow.handler`): the
@@ -358,6 +495,7 @@ class SettingsScreen:
         key still held back. True if something was waiting or asked."""
         was_busy = self.rebinder.busy
         if everything:
+            self._repeat = None  # its release may never arrive
             self.rebinder.reset()
         else:
             self.rebinder.cancel()
@@ -395,7 +533,7 @@ class SettingsScreen:
 
     def _handle_question_event(self, event) -> None:
         """Input while the swap question is open: Yes and No by mouse or keys
-        (W/S, the arrows, Enter, Space); a press anywhere else is No."""
+        (the menu actions); a press anywhere else is No."""
         if self.rebinder.holds_back(event):
             return
         settings = self.game.panel_manager["settings"]
@@ -436,6 +574,7 @@ class SettingsScreen:
             self._question_controller = self.game.menu_controller(
                 [settings["keys_dialog_yes"], settings["keys_dialog_no"]]
             )
+            self._question_controller.linear = True  # up and down answer too
 
     def key_caps(self, name: str, part: str = "row") -> list[CapSpec]:
         """The keycaps a KEYS `key_caps` object shows now (`key_caps.specs_for`)."""
@@ -473,7 +612,10 @@ class SettingsScreen:
         hides (`visible_rows`) are never active."""
         for tab in SETTINGS_TABS:
             if self.game.activate(panel[tab.button], event):
-                self.show_tab(tab.key)
+                if tab.key == self.tab and event.type == pygame.KEYUP:
+                    self._enter_tab(tab.key)
+                else:
+                    self.show_tab(tab.key)
                 return
         for tab in SETTINGS_TABS:
             for row in tab.visible_rows:
@@ -484,7 +626,11 @@ class SettingsScreen:
     def _row_activated(self, panel, row, event) -> bool:
         """Whether `row` was activated. A checkbox row's mouse click goes to its
         click area (the whole row, the box included, so one click switches it
-        once); only the keys go to the box, the keyboard's stop."""
+        once); only the keys go to the box, the keyboard's stop. A `<` or `>`
+        takes the mouse only: the keyboard's stop is its row, and the arrows
+        merely show as focused with it."""
+        if row.is_arrow and event.type == pygame.KEYUP:
+            return False
         if row.area is None:
             return self.game.activate(panel[row.button], event)
         if self.game.activate(panel[row.area], event):

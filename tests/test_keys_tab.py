@@ -23,7 +23,8 @@ from app.key_bindings import (
     KeyBindings,
     is_fixed_action,
 )
-from app.keys_navigation import neighbor
+from app.menu_actions import KEY_ACTIONS
+from app.settings_navigation import keys_table
 from app.settings_tabs import SETTINGS_TABS
 from ui import keycaps
 from ui.game_cursor import HAND, LOCK, POINTER, is_over_widget
@@ -361,15 +362,14 @@ def button_name(name):
         ("upgrade_planes", LEFT, "tower_4"),
         ("start_pause", DOWN, "keep_placing"),
         ("hide_hud", LEFT, "move_right"),
-        ("tab_keys", DOWN, "move_up"),
+        ("tab_keys", DOWN, "back"),
         ("tab_keys", UP, "tab_controls"),
-        ("tab_keys", RIGHT, "tower_1"),
-        ("tab_display", RIGHT, "move_up"),
+        ("tab_keys", RIGHT, "move_up"),
         ("tab_display", UP, "tab_display"),  # nothing there: the focus stays
         ("start_pause", RIGHT, "start_pause"),
     ],
 )
-def test_the_arrows_and_w_s_move_the_focus_by_position(game, start, key, end):
+def test_the_arrows_and_w_a_s_d_move_the_focus_by_position(game, start, key, end):
     open_keys(game)
     focus_row_button(game, button_name(start))
     tap(game, key)
@@ -388,30 +388,19 @@ def test_every_stop_is_reachable_from_every_other_by_keys_alone(game):
     open_keys(game)
     screen = game.settings_screen
     stops = [screen.tabs.name_of(b) for b in screen.controller.buttons]
+    tabs = [tab.button for tab in SETTINGS_TABS]
+    table = keys_table(tabs, "tab_keys_button")
     for start in stops:
         seen, todo = {start}, [start]
         while todo:
             here = todo.pop()
             for key in (UP, DOWN, LEFT, RIGHT):
-                there = neighbor(here, key)
+                there = table.get(here, {}).get(KEY_ACTIONS[key])
                 if there is not None and there not in seen:
                     assert there in stops, (here, there)
                     seen.add(there)
                     todo.append(there)
         assert seen == set(stops), start
-
-
-def test_the_other_tabs_still_go_down_one_list(game):
-    screen = open_keys(game)
-    screen.show_tab("controls", focus_tab=True)
-    game.update()
-    tap(game, LEFT)
-    tap(game, RIGHT)
-    assert focused_name(game) == "tab_controls_button"
-    tap(game, DOWN)
-    assert focused_name(game) == "tab_keys_button"
-    tap(game, DOWN)
-    assert focused_name(game) == "edge_scroll_check_button"
 
 
 def test_a_waiting_group_key_shows_a_question_mark_and_the_prompt_by_the_title(game):
@@ -529,7 +518,7 @@ def test_the_focus_does_not_move_when_w_or_s_is_the_key_pressed(game):
     send(game, ku(pygame.K_w))
     assert focused_name(game) == before
     screen.cancel_binding()
-    send(game, ku(pygame.K_w))  # nothing is held back any more: W moves up again
+    tap(game, pygame.K_w)  # nothing is held back any more: W moves up again
     assert focused_name(game) != before
 
 
