@@ -31,6 +31,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - Every menu works by keyboard alone: each setting is one stop that Left and Right change, Esc steps back to the tab first, and the pause, victory and game over popups take the arrows, W A S D, Enter and Space ([#278](https://github.com/vectorviolet/chokepoint/pull/278), [devlog](docs/devlog/2026-12-28-keyboard-navigation.md)).
 - The selected tower's upgrade (repair) and sell buttons moved from the map to the bottom of its info panel; an unaffordable one is grayed and its click is refused with a sound ([#273](https://github.com/vectorviolet/chokepoint/pull/273), [devlog](docs/devlog/2026-12-28-tower-buttons-in-the-panel.md)).
 - The plane is now the air strike, a skill: unlock it once, aim it at a tile and turn its line with the wheel, then wait out the cooldown; its planes cross the whole map ([#283](https://github.com/vectorviolet/chokepoint/pull/283), [devlog](docs/devlog/2026-12-28-air-strike.md))
+- One dark style for the main menu, popups, Credits and the thanks page: a yellow outline marks what the mouse or keyboard is on, each screen has one green main button, the menu reads Play, Settings, Credits, Exit, the pause menu says Resume, and Reset to default asks first ([#PR](https://github.com/vectorviolet/chokepoint/pull/PR), [devlog](docs/devlog/2026-12-28-dark-menus.md)).
 
 ### Removed
 

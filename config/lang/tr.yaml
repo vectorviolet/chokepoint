@@ -8,6 +8,8 @@ common:
   back: "GERİ"
   main_menu: "ANA MENÜ"
   play_again: "TEKRAR OYNA"
+  cancel: "VAZGEÇ"
+  cant_undo: "Bu işlem geri alınamaz."
 
 menu:
   play: "OYNA"
@@ -22,9 +24,7 @@ play:
   unreadable: "OKUNAMAYAN KAYIT"
   full: "Yeni oyun için bir kaydı sil."
   delete_title: "BU KAYIT SİLİNSİN Mİ?"
-  delete_warning: "Bu işlem geri alınamaz."
   delete: "SİL"
-  cancel: "VAZGEÇ"
 
 credits:
   developer: "Geliştirici"
@@ -98,6 +98,9 @@ settings:
   logs: "GÜNLÜKLER"
   logs_open: "KLASÖRÜ AÇ"
   reset: "VARSAYILANA DÖN"
+  reset_title: "VARSAYILANA DÖNÜLSÜN MÜ?"
+  reset_info: "Tüm ayarlar ve tuşlar varsayılana döner."
+  reset_confirm: "SIFIRLA"
 
 # Shown by pygamine itself (Application, F11 and the web notice).
 notice:
@@ -181,6 +184,7 @@ tower_3:
   strength: "Uzun menzil, ağır vuruşlar, sağlam"
   weakness: "Yavaş ateş eder, pahalı, yakındaki düşmanlara vuramaz"
 pause:
+  resume: "DEVAM ET"
   title: "DURAKLATILDI"
   music_on: "MÜZİK: AÇIK"
   music_off: "MÜZİK: KAPALI"

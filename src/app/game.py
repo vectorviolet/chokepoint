@@ -102,7 +102,7 @@ from ui.overlay_panel import (
     OverlayPanel,
 )
 from ui.keycaps import KeycapRenderer, make_key_caps_factory
-from ui.dark_widgets import dark_factories
+from ui.dark_widgets import block, dark_factories
 from ui.settings_backdrop import (
     make_settings_backdrop_factory,
     make_settings_tab_factory,
@@ -724,7 +724,7 @@ class Game(
         is `SettingsScreen.build_controller()`."""
         # The first is focused to begin with.
         stops = {
-            "main_menu": ("play", "credits", "settings", "exit", MUSIC_BUTTON),
+            "main_menu": ("play", "settings", "credits", "exit", MUSIC_BUTTON),
             "credits": ("back", MUSIC_BUTTON),
             "thanks": ("thanks_rate", "thanks_back"),
         }
@@ -772,7 +772,9 @@ class Game(
             "settings_backdrop", make_settings_backdrop_factory(loader.scale)
         )
         loader.register("settings_tab", make_settings_tab_factory())
-        for type_name, factory in dark_factories(loader.scale).items():
+        for type_name, factory in dark_factories(
+            loader.scale, self.assets.image_path
+        ).items():
             loader.register(type_name, factory)
         loader.register(
             "key_caps",
@@ -1270,8 +1272,8 @@ class Game(
             if self.play_page.open_popup is not None:
                 only = self.play_page.popup_object_ids()
         elif panel_name == "settings":
-            if self.settings_screen.rebinder.question:
-                only = self.settings_screen.question_object_ids()
+            if popup := self.settings_screen.popup_objects():
+                only = {id(obj) for obj in popup}
             elif self.settings_screen.is_over_fixed_key(position):
                 target = FIXED_KEY
         elif panel_name == "game":
@@ -1405,13 +1407,13 @@ class Game(
         )  # on every page: which device moved last
         if self._is_stale_release(event):
             return
-        self.panel_manager.handle_event(event, self.mouse.position)
+        self._dispatch_to_panel(event)
         if controller := self.menu_controllers.get(self.panel_manager.current_panel):
             controller.handle_event(event, self.mouse.position)
         panel = self.panel_manager.current_panel
         # Read before the handler: the press that closes the question is its own.
         was_asking = (
-            self.settings_screen.rebinder.question is not None
+            self.settings_screen.popup_objects() is not None
             or self.play_page.open_popup is not None
         )
         if self.panel_manager.current_panel == "game":
@@ -1421,6 +1423,19 @@ class Game(
         if was_asking or self.panel_manager.current_panel != panel:
             return  # nothing behind a question, nor on a page just opened
         self._handle_music_toggle(event)
+
+    def _dispatch_to_panel(self, event) -> None:
+        """The event to the shown panel's objects; under a Settings question
+        only to the question's, so no slider behind it moves."""
+        popup = None
+        if self.panel_manager.current_panel == "settings":
+            popup = self.settings_screen.popup_objects()
+        if popup is None:
+            self.panel_manager.handle_event(event, self.mouse.position)
+            return
+        for obj in popup:
+            if handle := getattr(obj, "handle_event", None):
+                handle(event, self.mouse.position)
 
     def _menu_here(self) -> tuple[object, ActionMenu | None]:
         """The open popup, if any, and the keyboard menu of what is shown
@@ -1448,8 +1463,16 @@ class Game(
             self._shown = shown
             for button in menu.buttons if menu else ():
                 button.clear_hover()
+            if panel == "game":
+                self._block_hud(popup is not None)
         within = self.settings_screen.place() if panel == "settings" else None
         self._held_keys.at((shown, within))
+
+    def _block_hud(self, blocked: bool) -> None:
+        """No HUD button stays lit behind a popup (nor lights under it)."""
+        popups = self._popup_object_ids
+        hud = self.panel_manager["game"].values()
+        block((obj for obj in hud if id(obj) not in popups), blocked)
 
     def use_key(self, key: int) -> None:
         """`key` has done its work as it went down: its release does nothing,
@@ -1781,7 +1804,9 @@ class Game(
             self.panel_manager.current_panel = "main_menu"
 
     def _back_from_settings(self) -> None:
-        # Esc ends a waiting row or the swap question first, leaving nothing.
+        # Esc ends a question or a waiting row first, leaving nothing.
+        if self.settings_screen.close_reset_question():
+            return
         if self.settings_screen.cancel_binding():
             return
         if self._back_key_pressed:

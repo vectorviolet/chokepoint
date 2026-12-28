@@ -77,7 +77,7 @@ def focused(game):
 
 def open_settings(game):
     """From the main menu, with the keyboard alone."""
-    tap(game, DOWN, DOWN, ENTER)
+    tap(game, DOWN, ENTER)
     assert game.panel_manager.current_panel == "settings"
     assert focused(game) == "tab_display_button"
 
@@ -470,7 +470,7 @@ def test_the_play_page_and_its_music_button(game):
 
 
 def test_credits_is_left_by_keyboard(game):
-    tap(game, DOWN, ENTER)
+    tap(game, DOWN, DOWN, ENTER)
     assert game.panel_manager.current_panel == "credits"
     assert page_focus(game) == "back"
     tap(game, UP)
@@ -480,7 +480,7 @@ def test_credits_is_left_by_keyboard(game):
 
 
 def test_opening_a_page_with_enter_presses_nothing_on_it(game):
-    tap(game, DOWN, ENTER, LEFT)  # credits, onto its music button
+    tap(game, DOWN, DOWN, ENTER, LEFT)  # credits, onto its music button
     tap(game, ESC)
     paused = game.audio.is_music_paused
     tap(game, ENTER)  # credits again: focus back on Back, the music untouched
@@ -652,7 +652,7 @@ def test_a_reopened_popup_has_one_lit_button(game, popup):
     [
         ("main_menu", []),
         ("play_menu", [ENTER]),
-        ("credits", [DOWN, ENTER]),
+        ("credits", [DOWN, DOWN, ENTER]),
         ("thanks", []),
     ],
 )
@@ -821,9 +821,9 @@ def overlap(game, first, second):
     send(game, ku(second))
 
 
-def test_overlapped_down_and_enter_open_credits(game):
+def test_overlapped_down_and_enter_open_settings(game):
     overlap(game, DOWN, ENTER)
-    assert game.panel_manager.current_panel == "credits"
+    assert game.panel_manager.current_panel == "settings"
 
 
 @pytest.mark.parametrize("popup", POPUPS)
@@ -908,6 +908,8 @@ def test_after_a_mouse_click_and_a_rebuild_one_esc_leaves(game, how):
     name = "reset" if how == "reset" else "ui_scale_next_button"
     old = screen(game).tabs
     click_on(game, name)
+    if how == "reset":
+        click_on(game, "reset_confirm")
     if how == "ui_scale":
         game.apply_ui_scale()
     elif how == "resize":

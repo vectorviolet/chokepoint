@@ -282,6 +282,7 @@ def test_reset_to_default_restores_the_screen_entry(game):
     game.settings_screen.open("main_menu")
     game.set_frame_rate(NO_LIMIT)
     click(game, "reset")
+    click(game, "reset_confirm")
     assert (game.frame_rate, game.fps_limit) == (SCREEN, 60)
     assert value(game) == "60 (SCREEN)"
     assert saved(game)["frame_rate"] == SCREEN
@@ -321,6 +322,7 @@ def test_the_refresh_rate_is_read_again_after_a_reset(game, screen, same_canvas)
     game.settings_screen.open("main_menu")
     screen["hz"] = 75  # reset puts the window back on the other monitor
     click(game, "reset")
+    click(game, "reset_confirm")
     assert game.window_mode == "fullscreen"
     assert (game.fps_limit, value(game)) == (75, "75 (SCREEN)")
 
@@ -462,6 +464,7 @@ def test_show_fps_defaults_off_toggles_saves_and_resets(make_game):
     assert box.state is None
     game.set_toggle("show_fps", True)
     click(game, "reset")
+    click(game, "reset_confirm")
     assert game.toggles["show_fps"] is False
     assert saved(game)["show_fps"] is False
 

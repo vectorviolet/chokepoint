@@ -11,6 +11,8 @@ common:
   back: "BACK"
   main_menu: "MAIN MENU"
   play_again: "PLAY AGAIN"
+  cancel: "CANCEL"
+  cant_undo: "This can't be undone."
 
 menu:
   play: "PLAY"
@@ -25,9 +27,7 @@ play:
   unreadable: "UNREADABLE SAVE"
   full: "Delete a run to start a new game."
   delete_title: "DELETE THIS RUN?"
-  delete_warning: "This can't be undone."
   delete: "DELETE"
-  cancel: "CANCEL"
 
 credits:
   developer: "Developer"
@@ -66,7 +66,7 @@ settings:
   language: "LANGUAGE"
   master_volume: "MASTER VOLUME"
   sfx_volume: "SFX VOLUME"
-  music_volume: "BGM VOLUME"
+  music_volume: "MUSIC VOLUME"
   edge_scroll: "EDGE SCROLL"
   scroll_speed: "SCROLL SPEED"
   drag_pan: "RIGHT-DRAG PAN"
@@ -101,6 +101,9 @@ settings:
   logs: "LOGS"
   logs_open: "OPEN FOLDER"
   reset: "RESET TO DEFAULT"
+  reset_title: "RESET TO DEFAULT?"
+  reset_info: "All settings and keys go back to their defaults."
+  reset_confirm: "RESET"
 
 # Shown by pygamine itself (Application, F11 and the web notice).
 notice:
@@ -193,6 +196,7 @@ tower_3:
   strength: "Long range, heavy hits, sturdy"
   weakness: "Slow to fire, expensive, can't hit enemies up close"
 pause:
+  resume: "RESUME"
   title: "PAUSED"
   music_on: "MUSIC: ON"
   music_off: "MUSIC: OFF"

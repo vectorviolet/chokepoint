@@ -458,7 +458,9 @@ def test_back_and_reset_overlap_nothing(game, language, size):
 def test_back_and_reset_work_where_they_are_drawn(game, monkeypatch):
     calls = []
     monkeypatch.setattr(game.settings_screen, "leave", lambda: calls.append("back"))
-    monkeypatch.setattr(game, "reset_settings", lambda: calls.append("reset"))
+    monkeypatch.setattr(
+        game.settings_screen, "_ask_reset", lambda: calls.append("reset")
+    )
     open_tab(game, "display")
     p = panel(game)
     for name in ("back", "reset"):

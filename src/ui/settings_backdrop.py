@@ -22,6 +22,8 @@ import pygame
 
 from pygamine import ALPHA_BLIT, GameObject, HoverableStateObject, Transform
 
+from ui.dark_widgets import OUTLINE, OUTLINE_WIDTH
+
 # How a tab looks: not lit, under the mouse or holding the keyboard focus, or
 # the open one.
 IDLE: Final = "idle"
@@ -41,9 +43,7 @@ ROW_HIGHLIGHT_INSET: Final = (8, 3)  # px in from the row's sides and top/bottom
 ROW_HIGHLIGHT_RADIUS: Final = 8
 ROW_LINE: Final = (255, 255, 255, 56)
 ROW_LINE_INSET: Final = 28  # px in from the row's sides
-KEY_RING_COLOR: Final = (255, 204, 0)
-KEY_RING_MARGIN: Final = 4  # px around the key
-KEY_RING_WIDTH: Final = 3
+KEY_RING_MARGIN: Final = 5  # px around the key
 KEY_RING_RADIUS: Final = 12
 
 
@@ -78,6 +78,7 @@ class SettingsBackdrop(GameObject):
         self.hot_row: int | None = None
         self.rules: list[pygame.Rect] = []  # a line above each (a key group)
         self.hot_key: pygame.Rect | None = None
+        self.hot_tab: pygame.Rect | None = None
         self._cache: dict[tuple, pygame.Surface] = {}
 
         radius = _scaled(radius, scale)
@@ -103,6 +104,7 @@ class SettingsBackdrop(GameObject):
         *,
         rules: list[pygame.Rect],
         hot_key: pygame.Rect | None,
+        hot_tab: pygame.Rect | None,
     ) -> None:
         """Sets what the next draw shows (see the attributes)."""
         assert hot_row is None or 0 <= hot_row < len(rows), (hot_row, len(rows))
@@ -111,6 +113,7 @@ class SettingsBackdrop(GameObject):
         self.hot_row = hot_row
         self.rules = rules
         self.hot_key = hot_key
+        self.hot_tab = hot_tab
 
     def _tint(
         self, size: tuple[int, int], color: tuple[int, ...], radius: int = 0
@@ -142,15 +145,24 @@ class SettingsBackdrop(GameObject):
         self._draw_rows(surface)
         for rect in self.rules:
             self._draw_line(surface, rect)
+        if self.hot_tab is not None:
+            self._draw_outline(surface, self.hot_tab, ROW_HIGHLIGHT_RADIUS)
         if self.hot_key is not None:
             margin = _scaled(KEY_RING_MARGIN, self._scale)
-            pygame.draw.rect(
-                surface,
-                KEY_RING_COLOR,
-                self.hot_key.inflate(2 * margin, 2 * margin),
-                _scaled(KEY_RING_WIDTH, self._scale),
-                border_radius=_scaled(KEY_RING_RADIUS, self._scale),
-            )
+            ring = self.hot_key.inflate(2 * margin, 2 * margin)
+            self._draw_outline(surface, ring, KEY_RING_RADIUS)
+
+    def _draw_outline(
+        self, surface: pygame.Surface, rect: pygame.Rect, radius: int
+    ) -> None:
+        """The yellow outline of what is selected."""
+        pygame.draw.rect(
+            surface,
+            OUTLINE,
+            rect,
+            _scaled(OUTLINE_WIDTH, self._scale),
+            border_radius=_scaled(radius, self._scale),
+        )
 
     def _draw_line(self, surface: pygame.Surface, below: pygame.Rect) -> None:
         """The thin line along the top of `below`."""
@@ -173,6 +185,7 @@ class SettingsBackdrop(GameObject):
                     box.size, ROW_HIGHLIGHT, _scaled(ROW_HIGHLIGHT_RADIUS, scale)
                 )
                 surface.blit(tint, box, special_flags=ALPHA_BLIT)
+                self._draw_outline(surface, box, ROW_HIGHLIGHT_RADIUS)
             if index > 0:  # a line between the rows, none above the first
                 self._draw_line(surface, row)
 

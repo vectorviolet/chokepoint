@@ -831,6 +831,7 @@ def test_reset_to_default_resets_the_keys(game):
     open_keys(game)
     game.key_bindings.rebind("upgrade_planes", pygame.K_i)
     click(game, settings(game)["reset"])
+    click(game, settings(game)["reset_confirm"])
     assert bound(game, "upgrade_planes") == pygame.K_u
     assert game.settings_store.load()[SAVE_KEY] == KeyBindings().to_dict()
 
