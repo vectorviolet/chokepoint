@@ -1,5 +1,6 @@
-"""The game's mouse cursor: a pointer, a hand over things that take a click and a
-crosshair while a tower is being placed, all from Kenney's Cursor Pack (CC0).
+"""The game's mouse cursor: a pointer, a hand over things that take a click, a
+crosshair while a tower is being placed and a lock over a key that can't be
+rebound (Settings > KEYS), all from Kenney's Cursor Pack (CC0).
 
 They are pygamine's hardware cursor states (`Mouse.set_cursors`, its ADR 0011), so
 the cursor follows the mouse with no lag. `GameCursor.update()` is the one place that
@@ -16,13 +17,16 @@ from ui.game_hud import MAXED
 POINTER: Final = "pointer"
 HAND: Final = "hand"
 CROSSHAIR: Final = "crosshair"
+LOCK: Final = "lock"
 
 # state -> (image asset key, hotspot in the 32x32 sprite). The hotspot is the pixel a
-# click lands on: the arrow's tip, the pointing finger's tip, the crosshair's center.
+# click lands on: the arrow's tip, the pointing finger's tip, the crosshair's center,
+# the lock's middle.
 CURSOR_STATES: Final[dict[str, tuple[str, tuple[int, int]]]] = {
     POINTER: ("cursor_pointer", (4, 2)),
     HAND: ("cursor_hand", (9, 2)),
     CROSSHAIR: ("cursor_crosshair", (15, 15)),
+    LOCK: ("cursor_lock", (15, 15)),
 }
 
 # Hoverable objects that take no click themselves: icons and captions laid over a button
@@ -37,16 +41,20 @@ OVERLAYS: Final = frozenset(
     }
 )
 
-# What the tower controller reports under the mouse (`cursor_target`).
+# What the tower controller reports under the mouse (`cursor_target`), and what
+# Settings does (FIXED_KEY).
 BUY_BUTTON: Final = "buy_button"  # a tower's buy button (not a hoverable widget)
 PLACE: Final = "place"  # the map, while a tower is being placed
 SELECT: Final = "select"  # a tower or plane to select, or the selected tower's buttons
+FIXED_KEY: Final = "fixed_key"  # a gray keycap on Settings > KEYS
 
 
 def choose_state(*, over_widget: bool, target: str | None) -> str:
     """The cursor state: the hand over a clickable widget or buy button, the
     crosshair where a tower would be placed, the hand over what a click selects,
-    else the pointer."""
+    the lock over a gray keycap, else the pointer."""
+    if target == FIXED_KEY:
+        return LOCK
     if over_widget or target in (BUY_BUTTON, SELECT):
         return HAND
     if target == PLACE:

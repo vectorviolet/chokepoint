@@ -1,8 +1,8 @@
 """What the Settings page draws that is not an image or a text: one dark panel
 with a darker tab strip on its left, the look of the tabs (open, hovered or
-focused, idle), thin lines between the setting rows (one column, or two side by
-side on the KEYS tab) and the lighter highlight of the row under the mouse or
-holding the keyboard focus.
+focused, idle), thin lines between the setting rows (and between the KEYS tab's
+groups of keys), the lighter highlight of the row under the mouse or holding the
+keyboard focus, and the yellow ring around a group's key that is.
 
 Both objects are built from `config/panels.yaml` (types `settings_backdrop` and
 `settings_tab`, registered by `Game`). The backdrop only draws: `SettingsTabs`
@@ -41,6 +41,10 @@ ROW_HIGHLIGHT_INSET: Final = (8, 3)  # px in from the row's sides and top/bottom
 ROW_HIGHLIGHT_RADIUS: Final = 8
 ROW_LINE: Final = (255, 255, 255, 56)
 ROW_LINE_INSET: Final = 28  # px in from the row's sides
+KEY_RING_COLOR: Final = (255, 204, 0)
+KEY_RING_MARGIN: Final = 4  # px around the key
+KEY_RING_WIDTH: Final = 3
+KEY_RING_RADIUS: Final = 12
 
 
 def _scaled(value: float, scale: float) -> int:
@@ -72,6 +76,8 @@ class SettingsBackdrop(GameObject):
         self.tabs: list[tuple[pygame.Rect, str]] = []
         self.rows: list[pygame.Rect] = []
         self.hot_row: int | None = None
+        self.rules: list[pygame.Rect] = []  # a line above each (a key group)
+        self.hot_key: pygame.Rect | None = None
         self._cache: dict[tuple, pygame.Surface] = {}
 
         radius = _scaled(radius, scale)
@@ -94,12 +100,17 @@ class SettingsBackdrop(GameObject):
         tabs: list[tuple[pygame.Rect, str]],
         rows: list[pygame.Rect],
         hot_row: int | None,
+        *,
+        rules: list[pygame.Rect],
+        hot_key: pygame.Rect | None,
     ) -> None:
         """Sets what the next draw shows (see the attributes)."""
         assert hot_row is None or 0 <= hot_row < len(rows), (hot_row, len(rows))
         self.tabs = tabs
         self.rows = rows
         self.hot_row = hot_row
+        self.rules = rules
+        self.hot_key = hot_key
 
     def _tint(
         self, size: tuple[int, int], color: tuple[int, ...], radius: int = 0
@@ -129,11 +140,31 @@ class SettingsBackdrop(GameObject):
                 )
                 surface.fill(OPEN_BAR_COLOR, bar)
         self._draw_rows(surface)
+        for rect in self.rules:
+            self._draw_line(surface, rect)
+        if self.hot_key is not None:
+            margin = _scaled(KEY_RING_MARGIN, self._scale)
+            pygame.draw.rect(
+                surface,
+                KEY_RING_COLOR,
+                self.hot_key.inflate(2 * margin, 2 * margin),
+                _scaled(KEY_RING_WIDTH, self._scale),
+                border_radius=_scaled(KEY_RING_RADIUS, self._scale),
+            )
+
+    def _draw_line(self, surface: pygame.Surface, below: pygame.Rect) -> None:
+        """The thin line along the top of `below`."""
+        inset = _scaled(ROW_LINE_INSET, self._scale)
+        line = pygame.Rect(
+            below.left + inset,
+            below.top,
+            below.w - 2 * inset,
+            _scaled(1, self._scale),
+        )
+        surface.blit(self._tint(line.size, ROW_LINE), line, special_flags=ALPHA_BLIT)
 
     def _draw_rows(self, surface: pygame.Surface) -> None:
         scale = self._scale
-        line_inset = _scaled(ROW_LINE_INSET, scale)
-        thickness = _scaled(1, scale)
         for index, row in enumerate(self.rows):
             if index == self.hot_row:
                 inset_x, inset_y = (_scaled(n, scale) for n in ROW_HIGHLIGHT_INSET)
@@ -142,15 +173,8 @@ class SettingsBackdrop(GameObject):
                     box.size, ROW_HIGHLIGHT, _scaled(ROW_HIGHLIGHT_RADIUS, scale)
                 )
                 surface.blit(tint, box, special_flags=ALPHA_BLIT)
-            # A line above a row, except the first of a column (a tab in two
-            # columns, KEYS, starts its second one at the top).
-            if index > 0 and self.rows[index - 1].left == row.left:
-                line = pygame.Rect(
-                    row.left + line_inset, row.top, row.w - 2 * line_inset, thickness
-                )
-                surface.blit(
-                    self._tint(line.size, ROW_LINE), line, special_flags=ALPHA_BLIT
-                )
+            if index > 0:  # a line between the rows, none above the first
+                self._draw_line(surface, row)
 
 
 class SettingsTabButton(HoverableStateObject):

@@ -27,7 +27,8 @@ from app.camera_settings import (
     percent_from_slider,
     slider_from_percent,
 )
-from app.key_caps import caps_for
+from app.key_caps import specs_for
+from app.keys_navigation import neighbor
 from app.key_names import key_label
 from app.key_rebinder import KeyRebinder
 from app.settings_tabs import (
@@ -38,7 +39,7 @@ from app.settings_tabs import (
     hidden_rows,
 )
 from app.volume_settings import VOLUME_SETTINGS, VolumeSetting
-from ui.keycaps import CapSpec
+from ui.keycaps import CapSpec, KeyCaps
 from util.constants import FULLSCREEN_POLL_FRAMES
 
 if TYPE_CHECKING:
@@ -308,12 +309,43 @@ class SettingsScreen:
             return
         if _is_click_press(event):
             self._cancel_wait_unless_on_its_row()
-        self.controller.handle_event(event, self.game.mouse.position)
+        if not self._move_on_keys_tab(event):
+            self.controller.handle_event(event, self.game.mouse.position)
         if event.type == pygame.MOUSEMOTION:
             self._focus_hovered_checkbox()
         self._handle_buttons(event)
 
-    # ── the KEYS tab: waiting for a key, the swap question ────────────────────
+    # ── the KEYS tab: moving the focus, waiting for a key, the swap question ──
+
+    def _move_on_keys_tab(self, event) -> bool:
+        """On the KEYS tab the arrows and W/S move the focus by position
+        (`app/keys_navigation.py`), not down the list as on the other tabs
+        (`MenuController`). True if `event` was such a key."""
+        if self.tab != "keys" or event.type != pygame.KEYUP:
+            return False
+        assert self.controller is not None
+        current = self.controller.focused
+        if current is None:
+            return False
+        settings = self.game.panel_manager["settings"]
+        here = self.tabs.name_of(current)
+        name = neighbor(here, event.key)
+        if name is None:
+            return False
+        target = settings[name]
+        self._focus(target, moves_down=target.rect.y > settings[here].rect.y)
+        for button in self.controller.buttons:
+            if button is not target:
+                button.clear_hover()
+        return True
+
+    def _focus(self, target, *, moves_down: bool) -> None:
+        """Gives `target` the keyboard focus, with the menus' switch sound."""
+        assert self.controller is not None
+        sound = "switch_down" if moves_down else "switch_up"
+        self.game.audio.play_sfx(str(self.game.assets.sound_path(sound)))
+        for button in self.controller.buttons:
+            button.focused = button is target
 
     def _start_binding(self, action: str) -> None:
         """A rebindable row's click or Enter/Space (`SettingsRow.handler`): the
@@ -405,9 +437,18 @@ class SettingsScreen:
                 [settings["keys_dialog_yes"], settings["keys_dialog_no"]]
             )
 
-    def key_caps(self, action: str) -> list[CapSpec]:
-        """The keycaps a KEYS row shows now."""
-        return caps_for(self.game.key_bindings, self.rebinder, action)
+    def key_caps(self, name: str, part: str = "row") -> list[CapSpec]:
+        """The keycaps a KEYS `key_caps` object shows now (`key_caps.specs_for`)."""
+        return specs_for(self.game.key_bindings, self.rebinder, name, part)
+
+    def is_over_fixed_key(self, position: tuple[float, float]) -> bool:
+        """Whether `position` is on a gray keycap of the shown KEYS tab."""
+        return any(
+            rect.collidepoint(position)
+            for obj in self.game.panel_manager["settings"].values()
+            if isinstance(obj, KeyCaps)
+            for rect in obj.fixed_rects()
+        )
 
     def question_object_ids(self) -> set[int]:
         """The swap question's objects: while it is open they alone take the
@@ -466,11 +507,7 @@ class SettingsScreen:
         buttons = list(self.controller.buttons)
         current = self.controller.focused
         later = current is not None and buttons.index(box) > buttons.index(current)
-        game.audio.play_sfx(
-            str(game.assets.sound_path("switch_down" if later else "switch_up"))
-        )
-        for button in buttons:
-            button.focused = button is box
+        self._focus(box, moves_down=later)
 
     # ── the rows' handlers (`SettingsRow.handler` names) ──────────────────────
 

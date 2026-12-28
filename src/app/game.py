@@ -67,7 +67,7 @@ from pygamine import SplashScreen, standard_splash_media
 from pygamine import SaveStore
 from pygamine import GameAudio
 from gameplay.combat.enemy import Enemy
-from ui.game_cursor import GameCursor
+from ui.game_cursor import FIXED_KEY, GameCursor
 from ui.fps_counter import FpsCounter
 from ui.game_hud import GameHUD
 from ui.hud_slide import PLACEMENT_HIDDEN, HudSlide
@@ -705,7 +705,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
                 KeycapRenderer(
                     str(self.assets.font_path("fira_sans_bold")), loader.scale
                 ),
-                lambda action: self.settings_screen.key_caps(action),
+                lambda action, part: self.settings_screen.key_caps(action, part),
+                lambda name: self.panel_manager["settings"][name].rect,
             ),
         )
 
@@ -1176,7 +1177,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         """The one place the mouse cursor's state is chosen, once per frame (after
         the frame's updates, so it matches what is on screen and what a click would
         do): the hand over a clickable widget, on a battle's map the crosshair while
-        placing a tower and the hand over a tower to select, else the pointer. A popup
+        placing a tower and the hand over a tower to select, the lock over a gray key
+        of Settings > KEYS, else the pointer. A popup
         (pause menu, victory, game over) takes the widgets it owns and nothing behind
         it; a HUD slid away with Tab has no hover, as no click."""
         panel_name = self.panel_manager.current_panel
@@ -1184,8 +1186,11 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         position = self.mouse.position
         only = None
         target = None
-        if panel_name == "settings" and self.settings_screen.rebinder.question:
-            only = self.settings_screen.question_object_ids()
+        if panel_name == "settings":
+            if self.settings_screen.rebinder.question:
+                only = self.settings_screen.question_object_ids()
+            elif self.settings_screen.is_over_fixed_key(position):
+                target = FIXED_KEY
         elif panel_name == "game":
             if self._any_popup_open():
                 only = self._popup_object_ids

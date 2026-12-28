@@ -20,6 +20,10 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - A tower whose HP runs out stays as a wreck instead of vanishing: repair it (50% of what it cost) or sell it (30%), and repair them all at once with the new button or R; the fading rubble is gone ([#265](https://github.com/vectorviolet/chokepoint/pull/265), [devlog](docs/devlog/2026-12-27-tower-wrecks.md)).
 - Resting the pointer on a HUD button that has a key shows its name and key; the tower tooltips show their key too ([#267](https://github.com/vectorviolet/chokepoint/pull/267), [devlog](docs/devlog/2026-12-27-hud-tooltips.md)).
 
+### Changed
+
+- Settings > KEYS shows the camera keys and the tower keys as two groups of keys; fixed keys are just gray, with a lock cursor over them, and the arrows move around the tab by position ([#269](https://github.com/vectorviolet/chokepoint/pull/269), [devlog](docs/devlog/2026-12-27-grouped-keys.md)).
+
 ### Fixed
 
 - Continue keeps the shots that were in the air: missiles, falling bombs and tank shells land as they would have ([#270](https://github.com/vectorviolet/chokepoint/pull/270), [devlog](docs/devlog/2026-12-27-shots-in-the-save.md)).
