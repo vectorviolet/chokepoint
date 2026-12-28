@@ -111,6 +111,8 @@ The keys below are the defaults; change them in Settings > KEYS (Esc, F11, the a
 | Hide the HUD / fullscreen | Tab / F11 |
 | Pause menu | Esc |
 
+The menus, Settings and the popups work without a mouse: arrows or W A S D move (left and right also change a setting), Enter or Space confirm, Esc goes back.
+
 ## Under the hood
 
 - **Engine:** built on [pygamine](https://github.com/vectorviolet/pygamine), the author's own engine layer, pinned as a git submodule in `src/pygamine/`.

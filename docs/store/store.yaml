@@ -178,6 +178,7 @@ description:
           - "**Scroll the map:** W A S D or the arrow keys, the mouse at a screen edge, or hold the right button and drag. Edge scroll, right-drag pan and both speeds are in Settings > CONTROLS."
           - "**Zoom:** mouse wheel."
           - "**Hide the HUD:** Tab. **Fullscreen:** F11. **Pause menu:** Esc."
+          - "**Menus without a mouse:** the arrows or W A S D move and change settings, Enter or Space confirm, Esc goes back."
   - heading: Installing
     blocks:
       - p: Play it right here in the browser, or download the zip for your system, unzip it and run the game. No Python needed.

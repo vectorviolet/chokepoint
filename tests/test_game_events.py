@@ -149,6 +149,9 @@ class FakeOverlayPanel:
     def close(self) -> None:
         self.is_open = False
 
+    def handle_event(self, event, mouse_position) -> bool:  # noqa: PLR6301
+        return True  # the popups' keyboard focus: tests/test_menu_navigation.py
+
 
 class FakePanelManager(dict):
     """dict for `panel_manager["name"]` subscript access, plus a plain
@@ -264,6 +267,7 @@ class FakeGame(GameEventsMixin):
         self.hud_slide = FakeHudSlide()
         self.assets = FakeAssets()
         self.keep_placing = False
+        self.menu_controllers = {"credits": SimpleNamespace(focus=lambda: None)}
         self.pause_panel = FakeOverlayPanel()
         self.victory_panel = FakeOverlayPanel()
         self.game_over_panel = FakeOverlayPanel()

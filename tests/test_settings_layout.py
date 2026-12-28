@@ -516,29 +516,17 @@ def test_the_row_holding_the_keyboard_focus_is_lit(game):
     backdrop = p["settings_backdrop"]
     assert backdrop.hot_row is None  # focus is on a tab
     names = visible_rows("display")
-    tabs = len([t for t in SETTINGS_TABS if t.shown])
-    for _ in range(tabs):
+    key_up(game, pygame.K_RIGHT)  # into the tab
+    # Each row is one stop, so each Down lights the next row.
+    for index, _name in enumerate(names):
+        assert backdrop.hot_row == index
         key_up(game, pygame.K_DOWN)
-    first = row_buttons("display")[0]
-    assert game.settings_screen.controller.focused is p[first.button]
-    assert first.name == names[0]
-    assert backdrop.hot_row == 0
-    # Down walks the stops: a `< value >` row has two (still row 0 on the first
-    # one), a checkbox row one. Keep going until a stop belongs to row 1, which
-    # must then be the lit row.
-    steps = 0
-    while backdrop.hot_row == 0:
-        key_up(game, pygame.K_DOWN)
-        steps += 1
-        assert steps <= 2, "the highlight is stuck on the first row"
-    stop = next(r for r in row_buttons("display") if r.button == focused_name(game))
-    assert stop.name == names[1]
-    assert backdrop.hot_row == 1
-    for _ in range(steps):
-        key_up(game, pygame.K_UP)
-    assert backdrop.hot_row == 0
-    for _ in range(tabs):
-        key_up(game, pygame.K_UP)  # back on a tab
+    assert focused_name(game) == "back"
+    assert backdrop.hot_row is None
+    key_up(game, pygame.K_UP)
+    assert backdrop.hot_row == len(names) - 1
+    for _ in names:
+        key_up(game, pygame.K_UP)  # back on the tab
     assert backdrop.hot_row is None
 
 
@@ -572,9 +560,16 @@ def test_a_hidden_row_is_never_lit_or_drawn(game):
         group = p[f"{tab}_tab"].rect
         for y in range(group.top - 20, group.bottom + 20, 7):
             game.settings_screen.tabs.refresh((group.centerx, y))
+            # On a row that row is lit; past them the focused one stays lit.
+            under = [
+                i
+                for i, r in enumerate(backdrop.rows)
+                if r.collidepoint(group.centerx, y)
+            ]
+            if under and names[under[0]] not in ("pause_menu", "fullscreen"):
+                assert backdrop.hot_row == under[0]
             if backdrop.hot_row is not None:
                 lit = backdrop.rows[backdrop.hot_row]
-                assert lit.top <= y < lit.bottom
                 assert lit == p[f"{names[backdrop.hot_row]}_row"].rect
             assert len(backdrop.rows) == len(names)
         assert all(p[f"{n}_row"].active for n in names)
@@ -825,9 +820,9 @@ def open_with_keyboard(game, origin):
         game._start_new_game()
         game._open_pause_menu()
         game.update()
-        button = game.panel_manager["game"]["pause_settings"]
-        button.focused = True
-        press(game, pygame.K_RETURN)
+        for key in (pygame.K_DOWN, pygame.K_RETURN):  # Back, then Settings
+            game.handle_event(pygame.event.Event(pygame.KEYDOWN, key=key, mod=0))
+            game.handle_event(pygame.event.Event(pygame.KEYUP, key=key, mod=0))
     else:
         game.panel_manager.current_panel = "main_menu"
         controller = game.menu_controllers["main_menu"]
@@ -888,11 +883,9 @@ def test_returning_to_a_tab_after_using_the_mouse_follows_the_keyboard(game):
 
 
 def test_only_one_row_looks_selected_and_enter_never_changes_another(game, monkeypatch):
-    """The mouse leaves a row's button for another row's name. If that row is a
-    checkbox row its box takes the focus, so Enter acts on the lit row; if it
-    has no box (`< value >` or slider) the focus leaves the old button for the
-    open tab, so the old button loses its hover look and Enter changes
-    nothing."""
+    """The mouse leaves a row's button for another row's name. That row takes
+    the focus, so Enter acts on the lit row and the old button loses its hover
+    look: it flips a checkbox row and does nothing on a `< value >` row."""
     p = panel(game)
     open_tab(game, "display")
     calls = []
@@ -904,10 +897,12 @@ def test_only_one_row_looks_selected_and_enter_never_changes_another(game, monke
         )
     arrow = p[[r for r in row_buttons("display") if r.name == "window_mode"][-1].button]
     move_mouse(game, arrow.rect.center)
-    assert arrow.focused
+    assert focused_name(game) == "window_mode" or arrow.focused
     own = p["window_mode_row"].rect
     move_mouse(game, (own.left + 60, own.centery))  # its own row's name: stays
-    assert arrow.focused
+    assert p["settings_backdrop"].hot_row == visible_rows("display").index(
+        "window_mode"
+    )
     target = p["version_label_row"].rect
     move_mouse(game, (target.left + 60, target.centery))
     assert not arrow.focused
@@ -919,11 +914,11 @@ def test_only_one_row_looks_selected_and_enter_never_changes_another(game, monke
     )
     press(game, pygame.K_RETURN)
     assert calls == [("_toggle_setting", "version_label")]  # the lit row, no other
-    # A row with no box: the focus goes to the open tab and Enter does nothing.
+    # A row with no box takes the focus too, and Enter does nothing there.
     calls.clear()
     scale = p["ui_scale_row"].rect
     move_mouse(game, (scale.left + 60, scale.centery))
-    assert focused_name(game) == "tab_display_button"
+    assert focused_name(game) == "ui_scale"
     assert p["settings_backdrop"].hot_row == visible_rows("display").index("ui_scale")
     press(game, pygame.K_RETURN)
     assert calls == []

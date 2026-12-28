@@ -552,8 +552,10 @@ def test_a_key_held_as_a_popup_opens_does_nothing(game, popup, key):
     assert not game.game_state.is_started
     tap(game, ENTER)  # a press that begins after it opened counts
     assert not any_popup(game)
-    # Back and Play again leave the new or paused run stopped; Continue starts.
-    assert game.game_state.is_started == (popup == "victory")
+    # Continue starts the run; Play again leaves the new one stopped. Back puts
+    # the run back as it was: Space, pressed in the battle, had started it.
+    started = popup == "victory" or (popup == "pause" and key == SPACE)
+    assert game.game_state.is_started == started
 
 
 @pytest.mark.parametrize("popup", POPUPS)
