@@ -22,6 +22,11 @@ Three layouts for the skill's button and its upgrades:
 </tr>
 </table>
 
+The round button's look, tried after the later plane, which is green, turned out hard to see on a
+green button even with a white rim around it (the mockup, with the button as it was in the top row):
+
+<img src="img/16-button-look.png" width="640">
+
 For the upgrades: linear tracks, a choice between branches, or upgrades that outlast a run.
 
 ## Decision
@@ -48,6 +53,11 @@ After trying it, the same day:
 - **The bigger plane arrives at Bombs level 3** instead of 4; level 4 is the same plane, slightly
   larger. A look only. So that each level is still larger than the one before without the planes
   of a squadron touching, the sizes are 85, 90, 95 and 100% of the picture (Claude's choice).
+- **The button is dark and its ring tells the state (B):** green when ready, yellow while aiming;
+  locked stays gray with its price. While it cools down, the ring fills in green clockwise from the
+  top and the plane is dimmed behind the seconds, since a dark sweep barely shows on a dark button.
+  Rejected: the green button with a rimmed plane (it didn't look good), a dark button with a light
+  ring (A) and a sky blue one (C).
 
 Choices made by Claude while building it, for review:
 

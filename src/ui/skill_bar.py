@@ -50,10 +50,13 @@ BUTTON_CORNER = 9  # the nine-slice corner of the buttons' picture
 PIP_SIZE = (20, 22)  # five fit between a row's name and its button
 PIP_GAP = 7
 PIPS_X = 222
-SWEEP_STEPS = 180
+RING_WIDTH = 7
+RING_STEPS = 180  # how finely the cooldown's ring fills
 PULSE_MS = 700
 
-GREEN = (24, 168, 112)
+DARK = (45, 48, 52)  # the unlocked button
+DARK_LIT = (68, 73, 80)  # under the mouse, when a click would do something
+RING_DIM = (82, 96, 94)  # the part of the ring the cooldown hasn't filled
 GREEN_LIT = (48, 196, 140)
 GRAY = (110, 110, 110)
 RIM = (235, 245, 240)
@@ -85,19 +88,6 @@ class _Button:
     def rect(self) -> pygame.Rect:
         bar = self._bar()
         return pygame.Rect(0, 0, 0, 0) if bar is None else bar.button_rect
-
-
-def _rimmed(image: pygame.Surface, width: int) -> pygame.Surface:
-    """`image` with a white rim of `width` px around its shape."""
-    shape = pygame.mask.from_surface(image).to_surface(
-        setcolor=RIM, unsetcolor=(0, 0, 0, 0)
-    )
-    rimmed = pygame.Surface(image.get_size(), pygame.SRCALPHA)
-    for dx in (-width, 0, width):
-        for dy in (-width, 0, width):
-            rimmed.blit(shape, (dx, dy))
-    rimmed.blit(image, (0, 0))
-    return rimmed
 
 
 class SkillBar:
@@ -152,7 +142,8 @@ class SkillBar:
         self.rect.bottomright = (canvas[0] - margin + overhang, canvas[1] - margin // 2)
         self._fonts: dict[tuple[str, int], pygame.font.Font] = {}
         self._texts: dict[tuple, pygame.Surface] = {}
-        self._sweeps: dict[int, pygame.Surface] = {}
+        # The cooldown's ring as last drawn: (step, surface).
+        self._ring: tuple[int, pygame.Surface] | None = None
         self._plates: dict[tuple, pygame.Surface] = {}
         self._panel_inset = 0  # how far left of the button's edge the panel is
         if keep_clear is not None and self.panel_rect.colliderect(keep_clear):
@@ -331,9 +322,7 @@ class SkillBar:
         for sprite in set(self._strike.config.sprites):
             plane = self._assets.get_image(f"tower_4_lvl{sprite}")
             plane = pygame.transform.rotate(plane, 90)
-            icon = pygame.transform.smoothscale(plane, (size, size))
-            # The later plane is as green as the button: rim it in white.
-            icons[sprite] = icon if sprite == first else _rimmed(icon, self._px(3))
+            icons[sprite] = pygame.transform.smoothscale(plane, (size, size))
         icons[None] = grayed(icons[first])
         return icons
 
@@ -362,20 +351,17 @@ class SkillBar:
     def _draw_button(self, surface: pygame.Surface, button: pygame.Rect) -> None:
         state = self._strike.state
         radius = button.width // 2
-        hovered = self._mouse is not None and self.target_at(self._mouse) == SKILL
-        fill = GRAY
-        if state.unlocked:
-            fill = GREEN_LIT if hovered and state.is_ready else GREEN
-        elif hovered and self._can_pay(self._strike.config.price):
-            fill = (135, 135, 135)
-        pygame.draw.circle(surface, fill, button.center, radius)
+        cooling = state.cooldown_left_ms > 0
+        pygame.draw.circle(surface, self._button_fill(), button.center, radius)
         icon = self.icon
+        if cooling:  # dimmed behind the seconds
+            icon = icon.copy()
+            icon.fill((110, 110, 110, 255), special_flags=pygame.BLEND_RGBA_MULT)
         surface.blit(icon, icon.get_rect(center=button.center))
-        if state.cooldown_left_ms > 0:
+        if cooling:
             self._draw_cooldown(surface, button)
-        rim = AIM_RIM if self.aiming else RIM
-        width = self._px(7 if self.aiming else 4)
-        pygame.draw.circle(surface, rim, button.center, radius, width)
+        else:
+            self._draw_ring(surface, button)
         if self._pulse_left > 0:
             done = 1 - self._pulse_left / PULSE_MS
             grow = self._px(4 + 16 * done)
@@ -387,37 +373,64 @@ class SkillBar:
                 max(1, self._px(8 * (1 - done))),
             )
 
+    def _button_fill(self) -> tuple[int, int, int]:
+        """Dark once unlocked (never gray, which means unavailable); gray
+        while locked. Lighter under the mouse when a click would do something."""
+        state = self._strike.state
+        hovered = self._mouse is not None and self.target_at(self._mouse) == SKILL
+        if state.unlocked:
+            return DARK_LIT if hovered and (self.aiming or state.is_ready) else DARK
+        if hovered and self._can_pay(self._strike.config.price):
+            return (135, 135, 135)
+        return GRAY
+
+    def _draw_ring(self, surface: pygame.Surface, button: pygame.Rect) -> None:
+        """The ring that tells the state: thin and light while locked, green
+        when ready, yellow while aiming."""
+        color, width = RIM, 4
+        if self.aiming:
+            color, width = AIM_RIM, RING_WIDTH
+        elif self._strike.state.unlocked:
+            color, width = GREEN_LIT, RING_WIDTH
+        pygame.draw.circle(
+            surface, color, button.center, button.width // 2, self._px(width)
+        )
+
     def _draw_cooldown(self, surface: pygame.Surface, button: pygame.Rect) -> None:
         state = self._strike.state
         total = max(state.cooldown_total_ms, state.cooldown_left_ms)
-        step = math.ceil(SWEEP_STEPS * state.cooldown_left_ms / total)
-        surface.blit(self._sweep(step, button.width), button, special_flags=ALPHA_BLIT)
+        step = math.ceil(RING_STEPS * state.cooldown_left_ms / total)
+        radius = button.width // 2
+        width = self._px(RING_WIDTH)
+        pygame.draw.circle(surface, RING_DIM, button.center, radius, width)
+        surface.blit(self._filled_ring(step, button.width), button)
         seconds = math.ceil(state.cooldown_left_ms / 1000)
         label = self._text(str(seconds), "anton", 58, WHITE)
         surface.blit(label, label.get_rect(center=button.center))
 
-    def _sweep(self, step: int, size: int) -> pygame.Surface:
-        """The shade over the part of the cooldown still to run: a clock's hand
-        going round from the top."""
-        image = self._sweeps.get(step)
-        if image is None:
-            image = self._sweeps[step] = pygame.Surface((size, size), pygame.SRCALPHA)
-            color = (0, 20, 15, 190)
-            radius = size / 2
-            if step >= SWEEP_STEPS:
-                pygame.draw.circle(image, color, (radius, radius), radius)
-                return image
-            first = 1 - step / SWEEP_STEPS
-            points = [(radius, radius)]
+    def _filled_ring(self, step: int, size: int) -> pygame.Surface:
+        """The green part of the ring with `step` of RING_STEPS still to run:
+        clockwise from the top. It is the ready ring with the rest cut away, so
+        a full one is that ring, pixel for pixel. Only the last is kept: the
+        step changes a few times a second at most."""
+        if self._ring is not None and self._ring[0] == step:
+            return self._ring[1]
+        image = pygame.Surface((size, size), pygame.SRCALPHA)
+        center, radius = (size // 2, size // 2), size // 2
+        pygame.draw.circle(image, GREEN_LIT, center, radius, self._px(RING_WIDTH))
+        if step > 0:  # a wedge from where the fill ends back to the top
+            done = 1 - step / RING_STEPS
+            points: list[tuple[float, float]] = [center]
             for i in range(step + 1):
-                angle = math.tau * (first + i / SWEEP_STEPS) - math.pi / 2
+                angle = math.tau * (done + i / RING_STEPS) - math.pi / 2
                 points.append(
                     (
-                        radius + radius * math.cos(angle),
-                        radius + radius * math.sin(angle),
+                        center[0] + 1.5 * radius * math.cos(angle),
+                        center[1] + 1.5 * radius * math.sin(angle),
                     )
                 )
-            pygame.draw.polygon(image, color, points)
+            pygame.draw.polygon(image, (0, 0, 0, 0), points)
+        self._ring = (step, image)
         return image
 
     def _draw_badge(self, surface: pygame.Surface, button: pygame.Rect) -> None:

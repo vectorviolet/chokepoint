@@ -19,6 +19,16 @@ from app.game import Game
 from domain.air_strike import TRACKS
 from gameplay.combat.enemy_factory import create_enemy
 from gameplay.towers import PLANE_TYPE, PlaneTower, TowerFactory
+from ui.skill_bar import (
+    AIM_RIM,
+    DARK,
+    DARK_LIT,
+    GRAY,
+    GREEN_LIT,
+    RIM,
+    RING_DIM,
+    RING_WIDTH,
+)
 from ui.strike_aim import ARROW_SIZE, ARROW_SPACING, ARROW_SPEED, StrikeAim
 from util.constants import HALF_TILE, TICK_MS, TILE_SIZE
 
@@ -437,6 +447,82 @@ def test_a_cooling_skill_is_denied_without_a_money_flash(game, monkeypatch):
 
     assert not game.aiming and not flashes
     assert sounds(game, "denied") == 2
+
+
+def hover(game, pos):
+    """The mouse comes to rest at `pos` (the game reads its position a motion
+    late)."""
+    move(game, pos)
+    move(game, pos)
+
+
+def drawn_button(game) -> pygame.Surface:
+    """The skill's corner drawn alone, the button's own square."""
+    bar = game.skill_bar
+    bar._pulse_left = 0.0  # the white flash on getting ready lies over the ring
+    canvas = pygame.Surface((bar.rect.right + 50, bar.rect.bottom + 50))
+    bar.draw(canvas)
+    return canvas.subsurface(bar.button_rect).copy()
+
+
+def ring_and_fill(image) -> tuple[tuple, tuple]:
+    """The colors at the top of the ring and just inside it, above the plane."""
+    x, size = image.get_width() // 2, image.get_height()
+    return tuple(image.get_at((x, 1)))[:3], tuple(image.get_at((x, size // 8)))[:3]
+
+
+def test_the_ring_and_fill_tell_the_state(game):
+    center = game.skill_bar.button_rect.center
+    hover(game, (1, 1))
+    assert ring_and_fill(drawn_button(game)) == (RIM, GRAY)
+
+    unlocked(game)
+    hover(game, (1, 1))
+    assert ring_and_fill(drawn_button(game)) == (GREEN_LIT, DARK)
+    hover(game, center)
+    assert ring_and_fill(drawn_button(game)) == (GREEN_LIT, DARK_LIT)
+
+    tap(game, KEY)
+    frame(game, 1000)  # no hover while a part of the HUD slides
+    hover(game, (1, 1))
+    assert ring_and_fill(drawn_button(game)) == (AIM_RIM, DARK)
+    hover(game, center)
+    assert ring_and_fill(drawn_button(game)) == (AIM_RIM, DARK_LIT)
+
+
+@pytest.mark.parametrize("left", [0.75, 0.5, 0.1])
+def test_the_ring_fills_clockwise_from_the_top_as_the_cooldown_runs(game, left):
+    unlocked(game)
+    state = game.strike.state
+    state.start_cooldown(40)
+    state.cooldown_left_ms = state.cooldown_total_ms * left
+    hover(game, game.skill_bar.button_rect.center)  # not lighter: a click is denied
+    image = drawn_button(game)
+    size = image.get_width()
+    middle = size // 2
+    # Where the ring is a quarter, half and three quarters of the way round.
+    points = {0.25: (size - 2, middle), 0.5: (middle, size - 2), 0.75: (1, middle)}
+    for done, point in points.items():
+        expected = GREEN_LIT if done < 1 - left else RING_DIM
+        if done != 1 - left:
+            assert tuple(image.get_at(point))[:3] == expected, done
+    assert ring_and_fill(image)[1] == DARK
+
+
+def test_a_full_cooldown_ring_is_the_ready_ring(game):
+    unlocked(game)
+    hover(game, (1, 1))
+    image = drawn_button(game)
+    size = image.get_width()
+    for point in ((size // 2, 1), (size - 2, size // 2), (size // 2, size - 2)):
+        assert tuple(image.get_at(point))[:3] == GREEN_LIT
+    bar = game.skill_bar
+    plain = pygame.Surface((size, size), pygame.SRCALPHA)
+    pygame.draw.circle(
+        plain, GREEN_LIT, (size // 2, size // 2), size // 2, bar._px(RING_WIDTH)
+    )
+    full = bar._filled_ring(0, size)
+    assert pygame.image.tobytes(full, "RGBA") == pygame.image.tobytes(plain, "RGBA")
 
 
 def test_it_is_ready_again_and_pulses_unless_reduced(game):
