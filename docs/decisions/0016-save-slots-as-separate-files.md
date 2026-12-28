@@ -1,9 +1,9 @@
 # 0016. Save slots are separate files; slot 1 is the old save
-<!-- index | refs: #22 -->
+<!-- index | refs: #22, PR #286 -->
 
 - **Status:** Accepted
 - **Date:** 2026-12-28
-- **Issues / PRs:** [#22](https://github.com/vectorviolet/chokepoint/issues/22)
+- **Issues / PRs:** [#22](https://github.com/vectorviolet/chokepoint/issues/22), [PR #286](https://github.com/vectorviolet/chokepoint/pull/286)
 
 ## Context
 

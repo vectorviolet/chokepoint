@@ -1,7 +1,7 @@
 # Three save slots, as dark cards
-<!-- index | refs: #22 | area: UI, saves -->
+<!-- index | refs: #22, PR #286 | area: UI, saves -->
 
-**Date:** 2026-12-28 · **Area:** UI, saves · **Issue:** [#22](https://github.com/vectorviolet/chokepoint/issues/22)
+**Date:** 2026-12-28 · **Area:** UI, saves · **Issue:** [#22](https://github.com/vectorviolet/chokepoint/issues/22) · **PR:** [#286](https://github.com/vectorviolet/chokepoint/pull/286)
 
 ## Context
 
