@@ -19,7 +19,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - Session logs with a crash report: a crash shows a message box and leaves the traceback in a log file, and Settings > GAME > Logs opens the logs folder ([#264](https://github.com/vectorviolet/chokepoint/pull/264), [devlog](docs/devlog/2026-12-27-session-logs.md)).
 - A tower whose HP runs out stays as a wreck instead of vanishing: repair it (50% of what it cost) or sell it (30%), and repair them all at once with the new button or R; the fading rubble is gone ([#265](https://github.com/vectorviolet/chokepoint/pull/265), [devlog](docs/devlog/2026-12-27-tower-wrecks.md)).
 - Resting the pointer on a HUD button that has a key shows its name and key; the tower tooltips show their key too ([#267](https://github.com/vectorviolet/chokepoint/pull/267), [devlog](docs/devlog/2026-12-27-hud-tooltips.md)).
-- Pay to clear an obstacle and build on its tile: click a bush or a plant ($50) or a rock ($100), then Clear; a new run has every obstacle back (PR_LINK, [devlog](docs/devlog/2026-12-28-clear-obstacles.md)).
+- Pay to clear an obstacle and build on its tile: click a bush or a plant ($50) or a rock ($100), then Clear; a new run has every obstacle back ([#279](https://github.com/vectorviolet/chokepoint/pull/279), [devlog](docs/devlog/2026-12-28-clear-obstacles.md)).
 
 ### Changed
 

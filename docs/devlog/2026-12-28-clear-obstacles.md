@@ -1,7 +1,7 @@
 # Clear obstacles for money
-<!-- index | refs: #20, PR #PRNUM | area: Gameplay, UI -->
+<!-- index | refs: #20, PR #279 | area: Gameplay, UI -->
 
-**Date:** 2026-12-28 · **Area:** Gameplay, UI · **Issue:** [#20](https://github.com/vectorviolet/chokepoint/issues/20) · **PR:** [#PRNUM](https://github.com/vectorviolet/chokepoint/pull/PRNUM)
+**Date:** 2026-12-28 · **Area:** Gameplay, UI · **Issue:** [#20](https://github.com/vectorviolet/chokepoint/issues/20) · **PR:** [#279](https://github.com/vectorviolet/chokepoint/pull/279)
 
 ## Context
 

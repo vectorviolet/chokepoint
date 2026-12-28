@@ -1,9 +1,9 @@
 # 0014. Cleared obstacles are saved by their map object id
-<!-- index | refs: #20, PR #PRNUM -->
+<!-- index | refs: #20, PR #279 -->
 
 - **Status:** Accepted
 - **Date:** 2026-12-28
-- **Issues / PRs:** [#20](https://github.com/vectorviolet/chokepoint/issues/20), [PR #PRNUM](https://github.com/vectorviolet/chokepoint/pull/PRNUM)
+- **Issues / PRs:** [#20](https://github.com/vectorviolet/chokepoint/issues/20), [PR #279](https://github.com/vectorviolet/chokepoint/pull/279)
 
 ## Context
 
