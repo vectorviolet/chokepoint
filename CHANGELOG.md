@@ -32,7 +32,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 
 - Bump pygamine to v2.1.0 (the log module); the `web-smoke.yml` workflow pins it ([#264](https://github.com/vectorviolet/chokepoint/pull/264)).
 - The frame and load benchmarks measure the canvas size they are asked for (headless they measured 1024x768); the frame-time ceilings follow the true numbers ([#268](https://github.com/vectorviolet/chokepoint/pull/268)).
-- CI runs the test suite in three jobs at once; "App game-logic test suite" passes only if all of them did and every test ran once, and combines their coverage (#274).
+- CI runs the test suite in three jobs at once; "App game-logic test suite" passes only if all of them did and every test ran once, and combines their coverage ([#275](https://github.com/vectorviolet/chokepoint/pull/275)).
 
 ## [1.2.1] – 2026-12-27
 
