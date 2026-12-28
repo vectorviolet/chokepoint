@@ -183,7 +183,7 @@ def saved_data(game: Game) -> dict:
 
 def with_migrated_strike(original: dict) -> dict:
     """What re-saving a released save writes: the old plane upgrade adds the
-    air strike's entry at the end; nothing else changes."""
+    air strike's entry after the others (before the shots); nothing else changes."""
     if original["game_state"]["plane_level"] != 2:
         return original
     strike = {
@@ -197,7 +197,10 @@ def with_migrated_strike(original: dict) -> dict:
         "kills": 0,
         "money_earned": 0,
     }
-    return {**original, "air_strike": strike}
+    migrated = {**original, "air_strike": strike}
+    if "shots" in migrated:  # they stay the file's last key
+        migrated["shots"] = migrated.pop("shots")
+    return migrated
 
 
 def snapshot(game: Game) -> dict:
