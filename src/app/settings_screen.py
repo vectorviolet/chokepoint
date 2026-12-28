@@ -17,7 +17,7 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 import pygame
-from pygamine import MenuController, clamp01, logs, web
+from pygamine import MenuController, Slider, clamp01, logs, web
 from pygamine.util.localization import localization, tr
 
 from app import settings_navigation, ui_steps
@@ -678,8 +678,22 @@ class SettingsScreen:
         settings = self.game.panel_manager["settings"]
         behind = [obj for name, obj in settings.items() if name not in names]
         block(behind, bool(names))
+        if names:
+            self._end_presses(behind)
         self.tabs.modal = bool(names)
         self.tabs.refresh()
+
+    def _end_presses(self, objects: list) -> None:
+        """Ends a mouse press held on the page as a question opens over it (by
+        keyboard): its release reaches only the question, so a slider would go
+        on following the mouse, and a button would act on a later release."""
+        release = pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=(-1, -1))
+        for obj in objects:
+            if isinstance(obj, Slider):
+                obj.handle_event(release, release.pos)
+            elif clicked := getattr(obj, "is_clicked", None):
+                clicked(release, None)
+        self.tabs.note_press(release, release.pos)
 
     def key_caps(self, name: str, part: str = "row") -> list[CapSpec]:
         """The keycaps a KEYS `key_caps` object shows now (`key_caps.specs_for`)."""
