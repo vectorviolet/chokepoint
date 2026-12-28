@@ -469,27 +469,6 @@ def test_object_at_picks_in_click_order_and_changes_nothing(game, tower_config):
     assert game.tower_controller.object_at(point) is tower
 
 
-def test_object_at_is_none_over_the_selected_towers_sell_and_upgrade_buttons(game):
-    from ui.tower_actions import BTN_SIZE, SELL_BTN_OFFSET, UPGRADE_BTN_OFFSET
-
-    game.camera.center_on((1500, 1000))
-    tower = add_tower(game, 2, 15, 25)  # upgradable: it has both buttons
-    game.camera.center_on(tower.position)
-    for offset in (SELL_BTN_OFFSET, UPGRADE_BTN_OFFSET):
-        # The buttons' offsets are screen pixels, whatever the zoom.
-        spot = (
-            game.camera.world_to_screen(tower.position) + offset + Vector2(BTN_SIZE) / 2
-        )
-        point = (int(spot.x), int(spot.y))
-        behind = add_enemy(game, game.camera.screen_to_world(point))
-        game.game_state.selected_tower = None
-        assert game.tower_controller.object_at(point) is behind  # not selected
-        game.game_state.selected_tower = tower
-        assert game.tower_actions.hits_button(tower, point, game.camera)
-        assert game.tower_controller.object_at(point) is None  # a click sells
-        game.enemies.remove(behind)
-
-
 def test_object_at_is_none_over_the_hud_and_while_placing(game):
     hud = game.panel_manager["game"]["control_panel_bg"].rect.center
     assert game.tower_controller.object_at(hud) is None

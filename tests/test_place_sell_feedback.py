@@ -16,11 +16,9 @@ from pygame.math import Vector2
 import app.game
 from app.game import Game
 from domain.game_state import GameState
-from ui.tower_actions import TowerActionButtons
 from gameplay.combat.tower_placement import TowerPlacementController
 from gameplay.menu_demo import MenuDemo
 from gameplay.towers import TowerFactory
-from ui.tower_actions import BTN_SIZE, SELL_BTN_OFFSET
 from pygamine import Camera, SaveStore
 from ui.place_sell_feedback import (
     COIN_LIFE_MS,
@@ -208,7 +206,6 @@ def controller(tower_config, assets):
         ),
         Rect(GAME_AREA),
         KeyBindings(),
-        TowerActionButtons(assets),
         feedback=spy,
     )
     return c, spy, gs, camera
@@ -251,18 +248,13 @@ def test_selling_a_tower_tells_the_feedback_its_tile(controller):
     tower = c._towers[0]
     gs.selected_tower = tower
 
-    sell = (
-        camera.world_to_screen(tower.position)
-        + SELL_BTN_OFFSET
-        + Vector2(BTN_SIZE[0] / 2, BTN_SIZE[1] / 2)
-    )
-    click(c, (sell.x, sell.y))
+    assert c.sell_selected()
 
     assert tower not in c._towers
     assert spy.sold == [Vector2(tower.position)]
 
 
-def test_a_wreck_is_sold_by_a_click_with_the_usual_feedback(controller):
+def test_a_wreck_is_sold_with_the_usual_feedback(controller):
     c, spy, gs, camera = controller
     c.buying_tower_type = 1
     screen = camera.world_to_screen((5 * TILE_SIZE + 5, 5 * TILE_SIZE + 5))
@@ -272,12 +264,7 @@ def test_a_wreck_is_sold_by_a_click_with_the_usual_feedback(controller):
     money = gs.money
     tower.hp = 0
 
-    sell = (
-        camera.world_to_screen(tower.position)
-        + SELL_BTN_OFFSET
-        + Vector2(BTN_SIZE[0] / 2, BTN_SIZE[1] / 2)
-    )
-    click(c, (sell.x, sell.y))
+    assert c.sell_selected()
 
     assert gs.money == money + tower.spent * 30 // 100
     assert tower not in c._towers

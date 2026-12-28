@@ -23,6 +23,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 ### Changed
 
 - Settings > KEYS shows the camera keys and the tower keys as two groups of keys; fixed keys are just gray, with a lock cursor over them, and the arrows move around the tab by position ([#269](https://github.com/vectorviolet/chokepoint/pull/269), [devlog](docs/devlog/2026-12-27-grouped-keys.md)).
+- The selected tower's upgrade (repair) and sell buttons moved from the map to the bottom of its info panel; an unaffordable one is grayed and its click is refused with a sound ([#273](https://github.com/vectorviolet/chokepoint/pull/273), [devlog](docs/devlog/2026-12-28-tower-buttons-in-the-panel.md)).
 
 ### Fixed
 
@@ -32,6 +33,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 
 - Bump pygamine to v2.1.0 (the log module); the `web-smoke.yml` workflow pins it ([#264](https://github.com/vectorviolet/chokepoint/pull/264)).
 - The frame and load benchmarks measure the canvas size they are asked for (headless they measured 1024x768); the frame-time ceilings follow the true numbers ([#268](https://github.com/vectorviolet/chokepoint/pull/268)).
+- CI runs the test suite in three jobs at once; "App game-logic test suite" passes only if all of them did and every test ran once, and combines their coverage ([#275](https://github.com/vectorviolet/chokepoint/pull/275)).
 
 ## [1.2.1] – 2026-12-27
 

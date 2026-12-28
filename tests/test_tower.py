@@ -4,25 +4,10 @@ from pygame.math import Vector2
 from domain.game_state import GameState
 from gameplay.rotatable_object import RotatableObject
 from gameplay.towers import TowerFactory
-from ui.tower_actions import (
-    BTN_SIZE,
-    SELL_BTN_OFFSET,
-    UPGRADE_BTN_OFFSET,
-    ActionButton,
-    TowerActionButtons,
-)
 from gameplay.towers import PLANE_TYPE
 
 GROUND_TYPE = 1
 MAP_WIDTH = 3008
-
-
-class IdentityCamera:
-    """world_to_screen with zero offset/zoom -- screen coords == world
-    coords, so hit-rect math in tests is just plain arithmetic."""
-
-    def world_to_screen(self, world_pos) -> Vector2:
-        return Vector2(world_pos)
 
 
 def make_tower(tower_config, assets, tower_type=GROUND_TYPE, row=0, col=0):
@@ -88,12 +73,6 @@ def test_upgrade_price_is_the_next_levels_price(tower_config, assets):
     assert tower.upgrade_price == tower_config.prices[2 - 1][1]
 
 
-def _click_at(offset: Vector2, tower_position: Vector2) -> tuple:
-    """A point safely inside the button rect anchored at tower_position + offset."""
-    center = tower_position + offset + Vector2(BTN_SIZE[0] / 2, BTN_SIZE[1] / 2)
-    return (center.x, center.y)
-
-
 def test_upgrade_succeeds_on_a_hit_with_enough_money(tower_config, assets):
     tower = make_tower(tower_config, assets, tower_type=2)
     gs = GameState(start_money=tower.upgrade_price, start_lives=10)
@@ -106,41 +85,14 @@ def test_upgrade_succeeds_on_a_hit_with_enough_money(tower_config, assets):
     assert tower.hp == tower.max_hp  # refilled on upgrade
 
 
-def test_a_click_that_misses_both_buttons_hits_neither(tower_config, assets):
-    tower = make_tower(tower_config, assets, tower_type=2)
-    buttons = TowerActionButtons(assets)
-    camera = IdentityCamera()
-
-    miss = (tower.position.x + 10_000, tower.position.y)
-
-    assert buttons.button_at(tower, miss, camera) is None
-    assert not buttons.hits_button(tower, miss, camera)
-
-
-def test_the_buttons_hit_areas_are_where_they_are_drawn(tower_config, assets):
-    tower = make_tower(tower_config, assets, tower_type=2)  # upgradable
-    buttons = TowerActionButtons(assets)
-    camera = IdentityCamera()
-
-    upgrade = _click_at(UPGRADE_BTN_OFFSET, tower.position)
-    sell = _click_at(SELL_BTN_OFFSET, tower.position)
-
-    assert buttons.button_at(tower, upgrade, camera) is ActionButton.UPGRADE
-    assert buttons.button_at(tower, sell, camera) is ActionButton.SELL
-
-
 def test_upgrade_does_nothing_when_money_is_insufficient(tower_config, assets):
     tower = make_tower(tower_config, assets, tower_type=2)
     gs = GameState(start_money=tower.upgrade_price - 1, start_lives=10)
-    camera = IdentityCamera()
 
     assert not tower.try_upgrade(gs)
 
     assert tower.level == 1
     assert gs.money == tower.upgrade_price - 1
-    # The click on the button is still a hit on it (it selects nothing else).
-    upgrade = _click_at(UPGRADE_BTN_OFFSET, tower.position)
-    assert TowerActionButtons(assets).hits_button(tower, upgrade, camera)
 
 
 def test_upgrade_does_nothing_at_max_level(tower_config, assets):
@@ -148,15 +100,11 @@ def test_upgrade_does_nothing_at_max_level(tower_config, assets):
         tower_config, assets, tower_type=GROUND_TYPE
     )  # 1 level, already maxed
     gs = GameState(start_money=1_000_000, start_lives=10)
-    camera = IdentityCamera()
 
     assert not tower.try_upgrade(gs)
 
     assert tower.level == 1
     assert gs.money == 1_000_000
-    # A maxed tower has no upgrade hit area.
-    upgrade = _click_at(UPGRADE_BTN_OFFSET, tower.position)
-    assert not TowerActionButtons(assets).hits_button(tower, upgrade, camera)
 
 
 def test_sell_refunds_money_and_removes_tower_when_selected(tower_config, assets):
@@ -222,23 +170,6 @@ def test_sell_price_refunds_seventy_percent_of_everything_spent(tower_config, as
 
     tower.level = 3
     assert tower.sell_price == int(sum(missile_prices[:3]) * 0.7)
-
-
-def test_selected_tower_ui_draws_upgrade_and_sell_buttons(tower_config, assets):
-    import pygame
-    from pygamine import Camera
-
-    camera = Camera(pygame.Rect(0, 0, 800, 600), 3008, 2176)
-    surface = pygame.Surface((800, 600))
-    gs = GameState(start_money=0, start_lives=10)
-
-    upgradable = make_tower(tower_config, assets, tower_type=2, row=4, col=4)
-    buttons = TowerActionButtons(assets)
-    buttons.draw(surface, upgradable, gs, camera)
-    upgradable.draw_range(surface, camera)
-
-    maxed = make_tower(tower_config, assets, tower_type=1, row=4, col=6)
-    buttons.draw(surface, maxed, gs, camera)  # shows the MAX badge instead
 
 
 # ── set_level and the rules without a click ─────────────────────────────────
@@ -312,5 +243,3 @@ def test_a_plane_cannot_be_sold(tower_config, assets):
 
     assert plane in towers
     assert gs.money == 0
-    buttons = TowerActionButtons(assets)
-    assert not buttons.hits_button(plane, plane.position, IdentityCamera())

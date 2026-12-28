@@ -20,7 +20,6 @@ from gameplay.menu_demo import MenuDemo
 from gameplay.tilemap import Tilemap
 from gameplay.towers import PLANE_TYPE, TowerFactory
 from pygamine import SaveStore
-from ui.tower_actions import TowerActionButtons
 from ui.bomb_impact_feedback import (
     LIFE_MS,
     SOUND_MIN_GAP_MS,
@@ -418,9 +417,7 @@ def test_a_sold_tower_keeps_its_coins_and_does_not_explode(game):
     tower = ground_tower(game)
     game.game_state.selected_tower = tower
     controller = game.tower_controller
-    assert controller._handle_tower_actions(
-        TowerActionButtons.sell_rect(tower, game.camera).center
-    )
+    assert controller.sell_selected()
     game._tick()
 
     assert tower not in game.towers

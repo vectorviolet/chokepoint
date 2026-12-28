@@ -6,6 +6,9 @@ name: CI
 #   * every merge-queue group (merge_group) before it lands on main
 # Fast checks: the pygamine engine's test suite, this app's own game-logic
 # tests (tests/), and a smoke test that the app still boots headlessly.
+# The app's tests are the slow part, so they run in three jobs at once
+# (app-test-parts, scripts/ci_split.py); app-tests then judges them and
+# combines their coverage under the required check's name.
 # Deliberately separate from release.yml, which only builds/publishes on
 # version tags.
 on:
@@ -125,11 +128,16 @@ jobs:
           SDL_AUDIODRIVER: dummy
         run: uv run --group dev pytest -q
 
-  app-tests:
-    name: App game-logic test suite
+  app-test-parts:
+    name: App tests (part ${{ matrix.part }} of ${{ strategy.job-total }})
     runs-on: ubuntu-latest
     permissions:
-      contents: write  # only this job pushes the coverage badge (to the badges branch)
+      contents: read
+    strategy:
+      # Every part runs to the end, so one run shows all the failures.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - name: Checkout (with pygamine submodule)
         uses: actions/checkout@v7
@@ -147,12 +155,83 @@ jobs:
       # COVERAGE_CORE=sysmon makes coverage.py use sys.monitoring (Python 3.12+,
       # coverage 7.x) instead of the line tracer: same numbers, about half the
       # run time. --durations=25 lists the slowest tests in the log.
-      - name: Run pytest with coverage
+      # `python -m` puts the checkout on sys.path, where the split plugin is.
+      # The data file's name has no leading dot: upload-artifact skips hidden files.
+      - name: Run this part's tests with coverage
         env:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
           COVERAGE_CORE: sysmon
-        run: uv run --group dev pytest -q -m "" -n auto --durations=25 --cov --cov-report=json --cov-report=term
+          COVERAGE_FILE: coverage-data.${{ matrix.part }}
+        run: >-
+          uv run --group dev python -m pytest -q -m "" -n auto --durations=25
+          --cov --cov-report=
+          -p scripts.ci_split
+          --split-part ${{ matrix.part }}/${{ strategy.job-total }}
+          --split-ids-file ran-ids.${{ matrix.part }}.txt
+
+      - name: Hand the coverage data and test ids to the last job
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-tests-part-${{ matrix.part }}
+          path: |
+            coverage-data.${{ matrix.part }}
+            ran-ids.${{ matrix.part }}.txt
+          if-no-files-found: error
+          overwrite: true  # a re-run of this job replaces its own upload
+          retention-days: 1
+
+  app-tests:
+    # A required check in the "Protect main" ruleset, by this name. It must run
+    # even when a part failed or was canceled: a skipped required check counts
+    # as passing.
+    name: App game-logic test suite
+    needs: app-test-parts
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # only this job pushes the coverage badge (to the badges branch)
+    steps:
+      - name: All parts passed
+        env:
+          PARTS_RESULT: ${{ needs.app-test-parts.result }}
+        run: |
+          echo "Test parts: $PARTS_RESULT"
+          test "$PARTS_RESULT" = success
+
+      - name: Checkout (with pygamine submodule)
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Set up uv + Python
+        uses: astral-sh/setup-uv@v8.2.0
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Fetch the parts' coverage data and test ids
+        uses: actions/download-artifact@v8
+        with:
+          pattern: app-tests-part-*
+          merge-multiple: true
+
+      # The files are named one by one: a missing part fails here.
+      - name: Every test ran in exactly one part
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: |
+          uv run --group dev python -m pytest -q -m "" --collect-only \
+            -p scripts.ci_split --collected-ids-file collected-ids.txt > /dev/null
+          uv run --group dev python -m scripts.ci_split \
+            collected-ids.txt ran-ids.1.txt ran-ids.2.txt ran-ids.3.txt
+
+      - name: Combined coverage
+        run: |
+          uv run --group dev coverage combine coverage-data.1 coverage-data.2 coverage-data.3
+          uv run --group dev coverage report
+          uv run --group dev coverage json
 
       # Only on a push to main -- never on PRs or merge_group runs. The badge
       # lives on the orphan `badges` branch, not on main: main's ruleset

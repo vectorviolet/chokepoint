@@ -74,6 +74,7 @@ PR. "Owner" is the project owner; "Claude" is the Claude Code session that imple
 | 2026-12-27 | [Session logs and a Logs button in Settings](2026-12-27-session-logs.md) | Tooling, settings | #263, PR #264 |
 | 2026-12-27 | [Shots in the air survive Save and Continue](2026-12-27-shots-in-the-save.md) | Saves | #71, PR #270 |
 | 2026-12-27 | [Destroyed towers become wrecks you can repair or sell](2026-12-27-tower-wrecks.md) | Gameplay | #164, PR #265 |
+| 2026-12-28 | [Upgrade and sell buttons move into the tower info panel](2026-12-28-tower-buttons-in-the-panel.md) | UI | #32, PR #273 |
 <!-- index:end -->
 
 ## Adding an entry

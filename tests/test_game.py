@@ -669,21 +669,6 @@ def test_draw_on_a_menu_panel_draws_the_menu_demo_and_overlay():
     assert len(game.version_label.draw.calls) == 1  # after the panels
 
 
-def test_draw_selected_tower_ui_is_a_no_op_with_nothing_selected():
-    game = make_game()
-    game.game_state.selected_tower = None
-    game._draw_selected_tower_ui()  # must not raise
-
-
-def test_draw_selected_tower_ui_is_a_no_op_when_selected_tower_was_already_sold():
-    game = make_game()
-    tower = object()
-    game.game_state.selected_tower = tower
-    game.towers = []  # sold -- no longer in the list
-
-    game._draw_selected_tower_ui()  # must not raise
-
-
 # ── exit flow ────────────────────────────────────────────────────────────────
 
 

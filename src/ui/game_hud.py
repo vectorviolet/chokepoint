@@ -29,7 +29,7 @@ def disabled_state(state):
     return "disabled" if state is None else f"{state}_disabled"
 
 
-def _grayed(image: pygame.Surface) -> pygame.Surface:
+def grayed(image: pygame.Surface) -> pygame.Surface:
     gray = pygame.transform.grayscale(image)
     gray.fill(DISABLED_SHADE, special_flags=pygame.BLEND_RGB_MULT)
     return gray
@@ -97,7 +97,7 @@ class GameHUD:
         button = self._plane_upgrade_button
         icon = self._plane_upgrade_icon
         for obj in (button, icon):
-            obj.add_surface(disabled_state(None), _grayed(obj.images[None]))
+            obj.add_surface(disabled_state(None), grayed(obj.images[None]))
         # Unaffordable has no hover entry, so hovering shows the normal hover
         # look, as it does on the buy buttons.
 
@@ -124,7 +124,7 @@ class GameHUD:
         self._repair_price_text = panel_manager["game"]["repair_all_price_text"]
         self._repair_price_color = ""
         for obj in (self._repair_button, self._repair_icon):
-            obj.add_surface(disabled_state(None), _grayed(obj.images[None]))
+            obj.add_surface(disabled_state(None), grayed(obj.images[None]))
 
     def refresh_repair_all(self) -> None:
         """The Repair all button: grayed while there is no wreck, or the money
@@ -155,7 +155,7 @@ class GameHUD:
             for state, image in list(button.images.items()):
                 if isinstance(state, str) and state.endswith("disabled"):
                     continue
-                button.add_surface(disabled_state(state), _grayed(image))
+                button.add_surface(disabled_state(state), grayed(image))
 
     def refresh_buy_buttons(self) -> None:
         """Shows each buy button grayed while its tower is unaffordable; the
