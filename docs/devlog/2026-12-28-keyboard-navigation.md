@@ -40,9 +40,12 @@ Choices the issue didn't settle, made by Claude for review:
   when the key is released, as a mouse drag is.
 - A volume, which has no step of its own, moves by 5%.
 - The window's close button still leaves Settings at once; only the Esc key steps back first.
-- A key press acts on the page and stop where it began, or not at all: if the focus, tab, page or
-  popup changes while the key is down (or the window loses focus, or the UI scale rebuilds the
-  panels), its release does nothing.
+- A key press acts on the page where it began, or not at all: if the tab, page or popup changes
+  while the key is down (or the window loses focus, or the panels are rebuilt), its release does
+  nothing. Overlapping presses on one page all count, in the order released, so fast typing loses
+  nothing. Left/Right on a list or slider acts as it goes down and its release is spent.
+- Whether the mouse or the keyboard was used last is kept over a panel rebuild (Reset, UI scale,
+  window resize), and F11 doesn't count as keyboard input.
 - One control is lit: a key that moves the focus, or a page or popup shown again, drops the hover
   left under a resting mouse until the mouse moves.
 

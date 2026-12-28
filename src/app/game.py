@@ -1336,9 +1336,10 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         return None, None
 
     def _note_place(self) -> None:
-        """Keeps up with where the player is: the page, popup, tab, focused
-        stop and panel build. When that changes, menu keys already down stop
-        counting; on a page or popup just shown, a hover left from last time is
+        """Keeps up with where the player is: the page, popup, panel build,
+        Settings tab and swap question (not the focused stop: overlapping
+        presses on one page all count). When that changes, menu keys already
+        down stop counting; on a page or popup just shown, a hover left from last time is
         dropped, so one button is lit (the next mouse motion brings it back)."""
         panel = self.panel_manager.current_panel
         popup, menu = self._menu_here()
@@ -1347,15 +1348,17 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self._shown = shown
             for button in menu.buttons if menu else ():
                 button.clear_hover()
-        if panel == "settings":
-            focus: object = self.settings_screen.place()
-        else:
-            focus = None if menu is None else menu.focused_index()
-        self._held_keys.at((shown, focus))
+        within = self.settings_screen.place() if panel == "settings" else None
+        self._held_keys.at((shown, within))
+
+    def use_key(self, key: int) -> None:
+        """`key` has done its work as it went down: its release does nothing,
+        wherever the focus is by then."""
+        self._held_keys.release(key)
 
     def _is_stale_release(self, event) -> bool:
-        """Notes a menu key going down, and says whether a release is of a key
-        that went down somewhere else (so it must do nothing here)."""
+        """Notes a menu key going down, and says whether a release must do
+        nothing: its key went down somewhere else or already did its work."""
         self._note_place()
         if action_of(event) is None:
             return False

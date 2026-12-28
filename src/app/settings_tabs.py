@@ -452,7 +452,10 @@ class SettingsTabs:
             pygame.MOUSEBUTTONUP,
         ):
             self.mouse_mode = True
-        elif event.type in (pygame.KEYDOWN, pygame.KEYUP):
+        elif (
+            event.type in (pygame.KEYDOWN, pygame.KEYUP)
+            and event.key != pygame.K_F11  # a window command, not the menus' input
+        ):
             self.mouse_mode = False
 
     def refresh(self, mouse_position: tuple[float, float] | None = None) -> None:

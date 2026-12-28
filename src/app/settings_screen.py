@@ -134,7 +134,10 @@ class SettingsScreen:
         self._apply_platform_rows()
         self._refresh_language_label()
         settings_panel = game.panel_manager["settings"]
+        previous = getattr(self, "tabs", None)  # None on the first bind
         self.tabs = SettingsTabs(settings_panel, self.tab)
+        if previous is not None:  # a rebuild isn't input: the last device stays
+            self.tabs.mouse_mode = previous.mouse_mode
         for volume in VOLUME_SETTINGS:
             slider = settings_panel[volume.slider]
             slider.set_value(getattr(game.audio, volume.getter)())
@@ -213,12 +216,9 @@ class SettingsScreen:
         self.return_panel = "main_menu"
 
     def place(self) -> tuple:
-        """Where a key press on this page is: the tab, the focused stop and the
-        swap question's focused answer (see `HeldKeys`)."""
-        question = self._question_controller
-        answer = None if question is None else question.focused_index()
-        focused = None if self.controller is None else self.focused_button()
-        return (self.tab, focused, answer)
+        """Where a key press on this page is: the tab, and whether the swap
+        question is open (see `HeldKeys`)."""
+        return (self.tab, self.rebinder.question is not None)
 
     def key_released(self, event) -> None:
         """A release that no longer counts as a menu action still ends what
@@ -380,8 +380,6 @@ class SettingsScreen:
         """Up, down, left and right. On a list or slider row left and right
         change the value, as the key goes down; every other move is made as it
         is released (`app/settings_navigation.py`). True if `event` was one."""
-        if event.type == pygame.KEYUP and self._repeat and event.key == self._repeat[0]:
-            self._repeat = None
         action = action_of(event)
         if action not in DIRECTIONS:
             return False
@@ -430,6 +428,7 @@ class SettingsScreen:
     def _press_row(self, stop: RowStop, key: int, step: int) -> None:
         """Left (`step` -1) or right (1) went down on a list or slider row. A
         held slider key repeats; a list changes once per press."""
+        self.game.use_key(key)  # it acts now: its release is spent
         if stop.is_slider:
             due = pygame.time.get_ticks() + SLIDER_REPEAT_DELAY_MS
             self._repeat = (key, stop.name, due)

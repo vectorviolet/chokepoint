@@ -806,6 +806,128 @@ def test_two_keys_held_each_act_only_where_they_began(game):
     assert game.audio.sfx_volume() == stopped
 
 
+# ── overlapping presses on one page ──────────────────────────────────────────
+
+
+def overlap(game, first, second):
+    """Fast typing: `second` goes down before `first` is released."""
+    send(game, kd(first))
+    send(game, kd(second))
+    send(game, ku(first))
+    send(game, ku(second))
+
+
+def test_overlapped_down_and_enter_open_credits(game):
+    overlap(game, DOWN, ENTER)
+    assert game.panel_manager.current_panel == "credits"
+
+
+@pytest.mark.parametrize("popup", POPUPS)
+def test_overlapped_presses_in_a_popup_all_count(game, popup):
+    start_run(game)
+    opener, buttons = POPUPS[popup]
+    opener(game)
+    game.update()
+    panel = game.panel_manager["game"]
+    horizontal = panel[buttons[0]].rect.centery == panel[buttons[1]].rect.centery
+    step = RIGHT if horizontal else DOWN
+    overlap(game, step, pygame.K_d if horizontal else pygame.K_s)
+    assert panel[buttons[min(2, len(buttons) - 1)]].focused
+
+
+def test_overlapped_down_and_s_move_two_stops_on_a_settings_tab(game):
+    go_to(game, "audio", "master_volume")
+    overlap(game, DOWN, pygame.K_s)
+    assert focused(game) == stops(game)[stops(game).index("master_volume") + 2]
+
+
+def test_overlapped_down_and_enter_on_a_settings_tab_press_the_new_stop(game):
+    go_to(game, "display", "show_fps_check_button")
+    target = stops(game)[stops(game).index("show_fps_check_button") + 1]
+    assert target == "reduce_flashing_check_button"
+    overlap(game, DOWN, ENTER)
+    assert game.toggles["reduce_flashing"] and not game.toggles["show_fps"]
+
+
+def test_overlapped_presses_on_the_keys_tab_all_count(game):
+    open_tab(game, "keys")
+    tap(game, RIGHT)
+    first = focused(game)
+    tap(game, DOWN)
+    second = focused(game)
+    tap(game, DOWN)
+    third = focused(game)
+    tap(game, UP, UP)
+    assert len({first, second, third}) == 3 and focused(game) == first
+    overlap(game, DOWN, pygame.K_s)
+    assert focused(game) == third
+    tap(game, UP, UP)
+    overlap(game, DOWN, ENTER)  # moves, then the new row waits for a key
+    assert screen(game).rebinder.waiting is not None
+    assert focused(game) == second
+
+
+@pytest.mark.parametrize("other", [DOWN, ESC, ENTER])
+@pytest.mark.parametrize("row_first", [True, False])
+def test_a_held_slider_key_overlapped_with_another(game, other, row_first):
+    go_to(game, "audio", "music_volume")
+    before = game.audio.music_volume()
+    send(game, kd(LEFT))
+    send(game, kd(other))
+    for key in (LEFT, other) if row_first else (other, LEFT):
+        send(game, ku(key))
+    expected = {DOWN: "back", ESC: "tab_audio_button", ENTER: "music_volume"}
+    assert focused(game) == expected[other]
+    assert game.audio.music_volume() < before
+    value = game.audio.music_volume()
+    game.clock_ms["t"] += 10_000
+    game.update()
+    assert game.audio.music_volume() == value  # the repeat ended too
+
+
+# ── the last input device is kept over a panel rebuild ───────────────────────
+
+
+def click_on(game, name):
+    motion(game, settings(game)[name].rect.center)
+    for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+        send(game, pygame.event.Event(kind, button=1, pos=game.mouse.position))
+
+
+def press_f11(game):
+    send(game, kd(pygame.K_F11), ku(pygame.K_F11))
+
+
+@pytest.mark.parametrize("how", ["reset", "ui_scale", "resize", "f11"])
+def test_after_a_mouse_click_and_a_rebuild_one_esc_leaves(game, how):
+    open_settings(game)
+    name = "reset" if how == "reset" else "ui_scale_next_button"
+    old = screen(game).tabs
+    click_on(game, name)
+    if how == "ui_scale":
+        game.apply_ui_scale()
+    elif how == "resize":
+        game.on_canvas_resized((1280, 720))
+    elif how == "f11":
+        press_f11(game)
+        game.on_canvas_resized((1280, 720))
+    game.update()
+    assert screen(game).tabs is not old
+    arrows = [settings(game)[f"ui_scale_{side}_button"] for side in ("back", "next")]
+    assert screen(game).tabs.mouse_mode
+    assert not any(arrow.focused for arrow in arrows)
+    tap(game, ESC)
+    assert game.panel_manager.current_panel == "main_menu"
+
+
+def test_a_keyboard_player_stays_one_over_a_rebuild(game):
+    go_to(game, "display", "show_fps_check_button")
+    game.on_canvas_resized((1280, 720))
+    game.update()
+    tap(game, ESC)
+    assert focused(game) == "tab_display_button"
+
+
 # ── the position rule ────────────────────────────────────────────────────────
 
 

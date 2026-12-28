@@ -74,7 +74,8 @@ def nearest(
 class HeldKeys:
     """The keys that went down where the player still is. A menu key acts on its
     release, so a release counts only if its press is still one of these: a press
-    acts on the page and stop where it began, or not at all. `at()` takes the
+    acts on the page where it began, or not at all, and overlapping presses there
+    count in the order they are released. `at()` takes the
     place (anything comparable) and forgets every press when it changes."""
 
     def __init__(self) -> None:
