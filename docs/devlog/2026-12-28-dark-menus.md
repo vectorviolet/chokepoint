@@ -1,7 +1,7 @@
 # One dark style for the menus and popups
-<!-- index | refs: #284, PR #PR | area: UI -->
+<!-- index | refs: #284, PR #290 | area: UI -->
 
-**Date:** 2026-12-28 · **Area:** UI · **Issue:** [#284](https://github.com/vectorviolet/chokepoint/issues/284) · **PR:** [#PR](https://github.com/vectorviolet/chokepoint/pull/PR)
+**Date:** 2026-12-28 · **Area:** UI · **Issue:** [#284](https://github.com/vectorviolet/chokepoint/issues/284) · **PR:** [#290](https://github.com/vectorviolet/chokepoint/pull/290)
 
 ## Context
 
