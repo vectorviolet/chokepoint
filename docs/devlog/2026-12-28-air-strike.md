@@ -1,0 +1,72 @@
+# The plane becomes the air strike, a skill with upgrades
+<!-- index | refs: #16, #281, PR #282 | area: Gameplay, UI -->
+
+**Date:** 2026-12-28 · **Area:** Gameplay, UI · **Issues:** [#16](https://github.com/vectorviolet/chokepoint/issues/16), [#281](https://github.com/vectorviolet/chokepoint/issues/281) · **PR:** [#282](https://github.com/vectorviolet/chokepoint/pull/282)
+
+## Context
+
+A plane was bought for every flight, placed on a tile like a tower, and flew right from there. #16
+asked for a choice of direction. The owner changed the design instead: the plane is a skill with a
+cooldown, its planes start at the edge of the map, and the player decides only the line. That makes
+it a timed event that needs attention, and leaves room for more skills.
+
+## Options
+
+Three layouts for the skill's button and its upgrades:
+
+<table>
+<tr>
+<td><img src="img/16-layout-a.png" width="280"><br>A</td>
+<td><img src="img/16-layout-b.png" width="280"><br>B: a round button in the corner, its panel above it.</td>
+<td><img src="img/16-layout-c.png" width="280"><br>C</td>
+</tr>
+</table>
+
+For the upgrades: linear tracks, a choice between branches, or upgrades that outlast a run.
+
+## Decision
+
+The owner decided on 2026-12-28:
+
+- **Layout B.** A wasn't liked; C suits a keyboard shortcut, but B feels more like a skill and is
+  better anyway.
+- **Linear tracks** for now: Bombs, Squadron, Cooldown.
+- Unlock once per run for coins, then free on a cooldown that runs on game time.
+- The line turns with the mouse wheel in 15 degree steps, with no finer steps.
+- The button hides with Tab and with "Hide tower panel while placing", like the rest of the HUD.
+
+Choices made by Claude while building it, for review:
+
+- Planes fly at one speed at every level. The old level 2 flew at half speed, so it dropped twice
+  as many bombs on the same ground; the top Bombs level keeps its radius, damage and picture, not
+  its speed.
+- The two middle Bombs levels, the prices and the cooldown seconds are proposals (see Result).
+- While aiming with "Hide tower panel while placing" off, the level, lives, info and control panels
+  still hide, as they did while a plane was being placed.
+- Kills and money earned are totals of the skill, shown on any plane's info panel.
+
+## Result
+
+<table>
+<tr>
+<td><img src="img/16-locked.png" width="420"><br>Locked.</td>
+<td><img src="img/16-ready.png" width="420"><br>Ready.</td>
+</tr>
+<tr>
+<td><img src="img/16-aim-1.png" width="420"><br>Aiming with one plane.</td>
+<td><img src="img/16-aim-3.png" width="420"><br>Aiming with three.</td>
+</tr>
+<tr>
+<td><img src="img/16-cooling.png" width="420"><br>Cooling down.</td>
+<td><img src="img/16-panel.png" width="420"><br>The upgrade panel.</td>
+</tr>
+</table>
+
+<img src="img/16-strike.gif" width="640">
+
+The starting numbers are in `config/skills.yaml`.
+
+## Revisit if
+
+- A playtest finds the strike too weak or too strong, or the wheel's steps too coarse.
+- A second skill needs a layout of its own.

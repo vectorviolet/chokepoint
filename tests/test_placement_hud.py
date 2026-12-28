@@ -316,18 +316,18 @@ def test_upgrading_a_tower_shows_the_effect_once(game):
     assert spend_events(game) == 1
 
 
-def test_the_plane_upgrade_shows_the_effect_once(game):
-    press(game, pygame.K_u)
+def test_unlocking_the_air_strike_shows_the_effect_once(game):
+    press(game, pygame.K_4)
 
-    assert game.game_state.planes_upgraded
+    assert game.game_state.air_strike.unlocked
     assert spend_events(game) == 1
-    press(game, pygame.K_u)  # bought: nothing more spent
+    press(game, pygame.K_4)  # bought: aiming spends nothing
     assert spend_events(game) == 1
 
 
 def test_a_refused_purchase_spends_nothing_so_no_spend_effect(game):
     game.game_state.money = 0
-    press(game, pygame.K_u)
+    press(game, pygame.K_4)
 
     assert spend_events(game) == 0
     assert not game.hud.is_tinted

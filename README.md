@@ -47,7 +47,8 @@ The game keeps a log of each session (the last 10), with the traceback if it cra
 
 ## Features
 
-- Four towers (rapid gun, homing missile, heavy cannon, plane) with upgrade paths, buy tooltips and a stats panel with upgrade previews.
+- Three towers (rapid gun, homing missile, heavy cannon) with upgrade paths, buy tooltips and a stats panel with upgrade previews.
+- An air strike skill with a cooldown: aim the line, and a squadron bombs across the map; upgrade its bombs, its planes and its cooldown.
 - Obstacles you can pay to clear, opening new build tiles.
 - Armed tanks that shoot back and can knock out your towers: repair the wrecks or sell them.
 - 25 rounds, a victory screen, then endless mode; runs are saved and can be continued.
@@ -78,13 +79,12 @@ The game keeps a log of each session (the last 10), with the traceback if it cra
 | Rapid gun | Cheap starter that fires fast but short and light |
 | Homing missile | Tracks its target; damage grows fast with upgrades |
 | Heavy cannon | Long range and heavy hits, but can't hit enemies up close |
-| Plane | Flies one pass over the map, dropping splash bombs |
 
 Six enemy types march in, from the basic grunt to the siege tank. The two tank types are armed:
 they fire on the nearest working tower in range until it is a wreck. A wreck keeps its tile
 and level, doesn't fire, and can be repaired (50% of what the tower cost) or sold (30%); **R**
-repairs as many as your money covers, the cheapest first. The plane gets its one-time
-global upgrade from the plane-with-arrow button, or **U**. Every number (prices, ranges, DPS,
+repairs as many as your money covers, the cheapest first. The air strike is unlocked once per run; after that it is free whenever its cooldown is over,
+and **U** opens its upgrades. Every number (prices, ranges, DPS,
 enemy HP and rewards, each wave's contents) is on the wiki:
 [Stats](https://github.com/vectorviolet/chokepoint/wiki/Stats),
 [Towers](https://github.com/vectorviolet/chokepoint/wiki/Stats-Towers),
@@ -106,7 +106,8 @@ The keys below are the defaults; change them in Settings > KEYS (Esc, F11, the a
 | Repair all wrecks | R, or the wrench button |
 | Keep placing | Shift, or the circular-arrows button |
 | Start / pause the rounds | Space, or the play button |
-| Upgrade the planes | U, or the plane-with-arrow button |
+| Air strike: unlock, aim, cancel | 4, or the round button; the wheel turns the line, left click launches, right click cancels |
+| Air strike upgrades | U, or the arrow on the button |
 | Game speed (x1 / x2 / x4) | Speed button |
 | Scroll the map | W A S D or the arrow keys; or the mouse at a screen edge; or hold the right button and drag |
 | Zoom the map | Mouse wheel |

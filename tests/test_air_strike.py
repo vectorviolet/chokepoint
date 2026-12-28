@@ -629,3 +629,30 @@ def test_a_broken_saved_value_takes_its_default(new_game, caplog, broken):
     assert state.levels == {"bombs": 1, "squadron": 1, "cooldown": 1}
     assert (state.cooldown_left_ms, state.angle, state.kills) == (0, 0, 0)
     assert "broken" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{"repeat": True}, {"mod": pygame.KMOD_LCTRL}, {"mod": pygame.KMOD_LALT}],
+)
+@pytest.mark.parametrize("key", [KEY, UPGRADES_KEY])
+def test_the_keys_ignore_repeats_and_chords(game, key, extra):
+    unlocked(game)
+    fields = {"key": key, "mod": 0, "unicode": "", "scancode": 0, **extra}
+    game.handle_event(pygame.event.Event(pygame.KEYDOWN, **fields))
+    assert not game.aiming and not game.skill_bar.is_open
+
+
+def test_the_hand_is_over_the_button_only_while_it_does_something(game):
+    at = game.skill_bar.button_rect.center
+    move(game, at)
+    assert game.skill_bar.is_usable_at(at)
+    game.game_state.decrease_money(game.game_state.money)
+    assert not game.skill_bar.is_usable_at(at)
+    unlocked(game)
+    assert game.skill_bar.is_usable_at(at)
+    game.strike.state.start_cooldown(45)
+    assert not game.skill_bar.is_usable_at(at)
+    tap(game, UPGRADES_KEY)
+    assert game.skill_bar.is_usable_at(game.skill_bar.arrow_rect.center)
+    assert game._battle_cursor_target(at) is None

@@ -21,12 +21,18 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - Resting the pointer on a HUD button that has a key shows its name and key; the tower tooltips show their key too ([#267](https://github.com/vectorviolet/chokepoint/pull/267), [devlog](docs/devlog/2026-12-27-hud-tooltips.md)).
 - Pay to clear an obstacle and build on its tile: click a bush or a plant ($50) or a rock ($100), then Clear; a new run has every obstacle back ([#279](https://github.com/vectorviolet/chokepoint/pull/279), [devlog](docs/devlog/2026-12-28-clear-obstacles.md)).
 - E upgrades the selected tower (repairs a wreck) and X sells it, both rebindable in Settings > KEYS; the info panel's two buttons show a tooltip with their key ([#280](https://github.com/vectorviolet/chokepoint/pull/280), [devlog](docs/devlog/2026-12-28-tower-keys.md)).
+- Air strike upgrades: Bombs, Squadron (up to three planes) and Cooldown, from the arrow on its button or U ([#282](https://github.com/vectorviolet/chokepoint/pull/282), [devlog](docs/devlog/2026-12-28-air-strike.md))
 
 ### Changed
 
 - Settings > KEYS shows the camera keys and the tower keys as two groups of keys; fixed keys are just gray, with a lock cursor over them, and the arrows move around the tab by position ([#269](https://github.com/vectorviolet/chokepoint/pull/269), [devlog](docs/devlog/2026-12-27-grouped-keys.md)).
 - Every menu works by keyboard alone: each setting is one stop that Left and Right change, Esc steps back to the tab first, and the pause, victory and game over popups take the arrows, W A S D, Enter and Space ([#278](https://github.com/vectorviolet/chokepoint/pull/278), [devlog](docs/devlog/2026-12-28-keyboard-navigation.md)).
 - The selected tower's upgrade (repair) and sell buttons moved from the map to the bottom of its info panel; an unaffordable one is grayed and its click is refused with a sound ([#273](https://github.com/vectorviolet/chokepoint/pull/273), [devlog](docs/devlog/2026-12-28-tower-buttons-in-the-panel.md)).
+- The plane is now the air strike, a skill: unlock it once, aim its line with the wheel, then wait out the cooldown; its planes cross the whole map ([#282](https://github.com/vectorviolet/chokepoint/pull/282), [devlog](docs/devlog/2026-12-28-air-strike.md))
+
+### Removed
+
+- The plane's buy button and the one-time plane upgrade ([#282](https://github.com/vectorviolet/chokepoint/pull/282), [devlog](docs/devlog/2026-12-28-air-strike.md))
 
 ### Fixed
 

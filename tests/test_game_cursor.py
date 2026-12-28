@@ -2,17 +2,11 @@
 where, and that each sprite's hotspot sits on the point a click lands. In a real
 Game() with saves in a temporary directory."""
 
-from functools import partial
-
-import pygame
 import pytest
 
-import app.game
-from app.game import Game
 from gameplay.towers import TowerFactory
 from pygame.math import Vector2
 from gameplay.combat.enemy import Enemy
-from pygamine import SaveStore
 from ui.game_hud import MAXED
 from ui.game_cursor import (
     CROSSHAIR,
@@ -112,16 +106,6 @@ def test_the_crosshair_hotspot_is_its_center(assets):
 # ── in a real Game ───────────────────────────────────────────────────────────
 
 
-@pytest.fixture
-def game(monkeypatch, tmp_path, fake_ticks):
-    monkeypatch.setattr(app.game, "SaveStore", partial(SaveStore, directory=tmp_path))
-    mouse = {"pos": (0, 0)}
-    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: mouse["pos"])
-    g = Game()
-    g.test_mouse = mouse
-    return g
-
-
 def state_at(game, pos):
     """The cursor state after one frame with the mouse at `pos`."""
     game.test_mouse["pos"] = pos
@@ -183,7 +167,6 @@ def test_overlay_names_are_real_objects(game):
     ("panel_name", "overlay"),
     [
         ("game", "start_pause_button_icon"),
-        ("game", "upgrade_plane_button_icon"),
         ("main_menu", "music_toggle_icon"),
     ],
 )
