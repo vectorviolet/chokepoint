@@ -429,15 +429,22 @@ class BattleSimulation:
         never."""
         return False
 
+    # A hook: the game overrides it.
+    def _draw_ground_marks(self, surface: pygame.Surface, camera) -> None:  # noqa: PLR6301
+        """What lies on the ground, under every tower (the game's arrows along
+        the enemies' path before the first round; the menu demo has none)."""
+
     def _draw_battle(self, surface: pygame.Surface, camera) -> None:
         """Terrain, then the merged range
-        area of the ground towers if _show_placement_ranges(), then ground towers and
+        area of the ground towers if _show_placement_ranges(), then the ground
+        marks, then ground towers and
         their bullets, then enemies and theirs (a hit one's flash right over
         it), then bomb and death explosions and hit sparks, then planes over
         all of them (they fly), then every HP bar on top so neither fire nor
         a plane hides one."""
         self.tilemap.draw(surface, camera)
         self._draw_range_area(surface, camera)
+        self._draw_ground_marks(surface, camera)
         self._draw_ground_towers(surface, camera)
 
         # Shots whose tower is gone: drawn where its shots would be. A

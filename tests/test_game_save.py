@@ -147,6 +147,9 @@ class FakeGame(GameSaveMixin):
         self.life_lost_feedback = SimpleNamespace(
             clear=lambda: self.calls.append("life_lost_feedback.clear")
         )
+        self.path_arrows = SimpleNamespace(
+            reset=lambda: self.calls.append("path_arrows.reset")
+        )
 
     def _init_wave_manager(self) -> None:
         self.calls.append("_init_wave_manager")
@@ -399,6 +402,7 @@ def test_load_and_new_game_share_the_start_of_a_run_in_the_same_order(
         "hit_feedback.clear",
         "death_feedback.clear",
         "life_lost_feedback.clear",
+        "path_arrows.reset",
     ]
     for start in ("_load_game", "_start_new_game"):
         game = FakeGame(
