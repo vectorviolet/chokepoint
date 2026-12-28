@@ -2,6 +2,7 @@ import logging
 from typing import TYPE_CHECKING, cast
 
 from app.game_events import SPEED_BUTTON_STATES
+from app.save_slots import SAVED_AT_KEY, timestamp
 from app.shot_save import restore_shots, shots_to_save
 from gameplay.combat.enemy_factory import create_enemy
 from gameplay.combat.tank import Tank
@@ -14,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 class GameSaveMixin:
-    """Mid-game snapshot/restore via the shared SaveStore -- lets a player
+    """Mid-game snapshot/restore via the active slot's SaveStore (app.save_slots) -- lets a player
     leave the game panel and Continue exactly where they left off: enemy
     positions/HP/path progress, tower positions/levels/HP, wave-in-progress
     state, the shots in flight, and the economy (money/lives/level/speed).
@@ -30,6 +31,11 @@ class GameSaveMixin:
     each tower and enemy from its saved type and level, refunding a tower on a
     cell the map now blocks, and `_enter_run()`.
     """
+
+    def select_save_slot(self, slot: int) -> None:
+        """The slot Continue loads from and the run is saved to (and deleted
+        from when lost). Raises ValueError for a broken one."""
+        self.save_store = self.save_slots.select(slot)
 
     def _has_saved_game(self) -> bool:
         return self.save_store.exists()
@@ -50,6 +56,7 @@ class GameSaveMixin:
         cleared = self.tilemap.cleared_to_save()
         if cleared:  # no key at all without one
             data["cleared_obstacles"] = cleared
+        data[SAVED_AT_KEY] = timestamp()  # for the slot's line in the menu
         self.save_store.save(data)
 
     # ── load ─────────────────────────────────────────────────────────────────

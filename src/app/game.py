@@ -13,6 +13,7 @@ from app.frame_rate import FrameRate, FrameRateOptions, is_valid
 from app.game_save import GameSaveMixin
 from app.key_bindings import SAVE_KEY, KeyBindings
 from app.menu_actions import BACK, ActionMenu, HeldKeys, action_of
+from app.save_slots import SaveSlots
 from app.settings_screen import SettingsScreen
 from app.settings_tabs import close_hidden_rows, TOGGLE_SETTINGS
 from app.volume_settings import VOLUME_SETTINGS, saved_volume
@@ -289,7 +290,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._panel_builds = 0
 
         gameplay = gameplay_settings(self.settings)
-        self.save_store = self._make_store("save")
+        self.save_slots = SaveSlots(self._make_store)
+        self.save_store = self.save_slots.active_store  # the active slot's
         self._starting_money = gameplay["starting_money"]
         self._starting_lives = gameplay["starting_lives"]
         # panels.yaml's positions/sizes/font sizes are authored for this

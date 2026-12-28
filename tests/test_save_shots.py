@@ -158,7 +158,10 @@ def reload(new_game, game) -> Game:
 
 
 def saved(game) -> dict:
-    return json.loads(game.save_store.path.read_text(encoding="utf-8"))
+    """The saved run, without `saved_at` (the time of writing)."""
+    data = json.loads(game.save_store.path.read_text(encoding="utf-8"))
+    del data["saved_at"]
+    return data
 
 
 def assert_twins(new_game, game, *, ticks=MAX_TICKS) -> Game:
