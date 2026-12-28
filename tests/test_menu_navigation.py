@@ -462,10 +462,10 @@ def test_the_play_page_and_its_music_button(game):
     game._start_new_game()
     game._leave_run_for_main_menu(save=True)
     tap(game, ENTER)
-    assert page_focus(game) == "continue_game"
+    assert page_focus(game) == "slot1_card"
     tap(game, pygame.K_a)
     assert page_focus(game) == "music_toggle_button"
-    tap(game, RIGHT, DOWN, DOWN, ENTER)
+    tap(game, RIGHT, DOWN, ENTER)
     assert game.panel_manager.current_panel == "main_menu"
 
 
@@ -669,7 +669,11 @@ def test_a_reopened_page_has_one_lit_button(game, page, enter):
         tap(game, *enter)
     assert pages.current_panel == page
     game.update()
-    buttons = game.menu_controllers[page].buttons
+    if page == "play_menu":
+        buttons = game.play_page.menu.buttons
+        buttons = [b for b in buttons if b.active]
+    else:
+        buttons = game.menu_controllers[page].buttons
     motion(game, buttons[-1].rect.center)
     assert buttons[-1].hovered
     pages.current_panel = "settings" if page == "main_menu" else "main_menu"

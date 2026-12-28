@@ -476,7 +476,7 @@ def test_a_save_has_the_key_only_once_something_is_cleared(game):
     clear_click(game)
     data = saved(game)
     assert data["cleared_obstacles"] == [obstacle.id]
-    assert list(data)[-1] == "cleared_obstacles"
+    assert list(data)[-2:] == ["cleared_obstacles", "saved_at"]
 
 
 def test_a_cleared_save_keeps_the_tower_on_the_cleared_tile(game, new_game):

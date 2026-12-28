@@ -7,9 +7,11 @@ provide (_init_wave_manager, _open_victory_if_won, ...) are stubbed."""
 import logging
 from types import SimpleNamespace
 
+import pytest
 from pygame.math import Vector2
 
 from app.game_save import GameSaveMixin
+from app.save_slots import SlotState, SlotSummary
 from domain.game_state import GameState
 from gameplay.combat.enemy import Enemy
 from gameplay.combat.tank import Tank
@@ -189,12 +191,21 @@ def make_tower(
 # ── has_saved_game ───────────────────────────────────────────────────────────
 
 
-def test_has_saved_game_reflects_the_save_store(tower_config, assets):
-    assert FakeGame(tower_config, assets, saved_data=None)._has_saved_game() is False
-    assert (
-        FakeGame(tower_config, assets, saved_data={"game_state": {}})._has_saved_game()
-        is True
-    )
+@pytest.mark.parametrize(
+    ("states", "expected"),
+    [
+        ([SlotState.EMPTY] * 3, False),
+        ([SlotState.EMPTY, SlotState.EMPTY, SlotState.USED], True),
+        ([SlotState.BROKEN, SlotState.EMPTY, SlotState.EMPTY], True),
+    ],
+)
+def test_has_saved_game_is_true_for_any_slot_with_a_file(
+    tower_config, assets, states, expected
+):
+    game = FakeGame(tower_config, assets)
+    summaries = [SlotSummary(n, state) for n, state in enumerate(states, start=1)]
+    game.save_slots = SimpleNamespace(summaries=lambda: summaries)
+    assert game._has_saved_game() is expected
 
 
 # ── save ─────────────────────────────────────────────────────────────────────
