@@ -197,7 +197,7 @@ def test_clicking_a_hovered_button_still_buys(game):
 
 
 def test_drawing_the_tooltip_does_not_raise(game):
-    hover(game, button(game, 4).rect.center)
+    hover(game, button(game, 3).rect.center)
     game.draw()
 
 
@@ -218,13 +218,13 @@ def test_the_tooltip_fits_on_screen_at_every_window_size(game, size):
 
 
 def test_a_resize_while_open_moves_the_tooltip_with_its_button(game):
-    hover(game, button(game, 4).rect.center)
+    hover(game, button(game, 3).rect.center)
 
     resize(game, (1280, 720))  # no frame yet: the mouse hasn't moved
 
-    btn = button(game, 4).rect
+    btn = button(game, 3).rect
     bg = panel(game)["buy_tooltip_bg"].rect
-    assert game.buy_tooltip.tower_type == 4
+    assert game.buy_tooltip.tower_type == 3
     assert all(obj.active for obj in tooltip_objects(game))
     assert bg.bottom <= panel(game)["tower_panel_bg"].rect.top
     assert pygame.Rect(0, 0, 1280, 720).contains(bg)

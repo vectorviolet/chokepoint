@@ -133,6 +133,7 @@ class SkillBar:
         self._fonts: dict[tuple[str, int], pygame.font.Font] = {}
         self._texts: dict[tuple, pygame.Surface] = {}
         self._sweeps: dict[int, pygame.Surface] = {}
+        self._plates: dict[tuple, pygame.Surface] = {}
         self._buy_looks = self._make_buy_looks()
         self._icons = self._make_icons()
 
@@ -420,10 +421,13 @@ class SkillBar:
         self._fill(surface, plate, (30, 30, 30, 200))
         surface.blit(label, label.get_rect(center=plate.center))
 
-    @staticmethod
-    def _fill(surface: pygame.Surface, rect: pygame.Rect, color) -> None:
-        plate = pygame.Surface(rect.size, pygame.SRCALPHA)
-        plate.fill(color)
+    def _fill(self, surface: pygame.Surface, rect: pygame.Rect, color) -> None:
+        plate = self._plates.get((rect.size, color))
+        if plate is None:
+            plate = self._plates[(rect.size, color)] = pygame.Surface(
+                rect.size, pygame.SRCALPHA
+            )
+            plate.fill(color)
         surface.blit(plate, rect, special_flags=ALPHA_BLIT)
 
     def _draw_panel(self, surface: pygame.Surface) -> None:

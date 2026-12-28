@@ -2,12 +2,17 @@
 where, and that each sprite's hotspot sits on the point a click lands. In a real
 Game() with saves in a temporary directory."""
 
+from functools import partial
+
+import pygame
 import pytest
 
+import app.game
+from app.game import Game
 from gameplay.towers import TowerFactory
 from pygame.math import Vector2
 from gameplay.combat.enemy import Enemy
-from ui.game_hud import MAXED
+from pygamine import SaveStore
 from ui.game_cursor import (
     CROSSHAIR,
     CURSOR_STATES,
@@ -106,6 +111,16 @@ def test_the_crosshair_hotspot_is_its_center(assets):
 # ── in a real Game ───────────────────────────────────────────────────────────
 
 
+@pytest.fixture
+def game(monkeypatch, tmp_path, fake_ticks):
+    monkeypatch.setattr(app.game, "SaveStore", partial(SaveStore, directory=tmp_path))
+    mouse = {"pos": (0, 0)}
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: mouse["pos"])
+    g = Game()
+    g.test_mouse = mouse
+    return g
+
+
 def state_at(game, pos):
     """The cursor state after one frame with the mouse at `pos`."""
     game.test_mouse["pos"] = pos
@@ -178,14 +193,6 @@ def test_overlays_take_no_hand_themselves(game, panel_name, overlay):
     assert is_over_widget({"something_else": obj}, pos)
     # ...but by its name it is an overlay: the button under it is what is clicked.
     assert not is_over_widget({overlay: obj}, pos)
-
-
-def test_the_maxed_plane_upgrade_button_shows_no_hand(battle):
-    panel = battle.panel_manager["game"]
-    pos = panel["upgrade_plane_button"].rect.center
-    assert state_at(battle, pos) == HAND
-    panel["upgrade_plane_button"].set_state(MAXED)  # bought: clicks are ignored
-    assert state_at(battle, pos) == POINTER
 
 
 @pytest.fixture

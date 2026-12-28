@@ -115,7 +115,8 @@ def flight_speed(px_per_tick: int) -> float:
 
 
 def _tiles(px: int) -> str:
-    return decimal(px / TILE_SIZE)
+    # A strike's splash radius need not be a round part of a tile.
+    return decimal(round(px / TILE_SIZE, 2))
 
 
 def _rate(reload_ms: int) -> str:

@@ -44,15 +44,15 @@ class GameSaveMixin:
             "enemies": [e.to_save() for e in self.enemies],
             "wave_manager": self.wave_manager.to_save(),
         }
-        shots = shots_to_save(cast("Game", self))
-        if shots:  # no key at all without one
-            data["shots"] = shots
-        strike = self.game_state.air_strike.to_save()
         cleared = self.tilemap.cleared_to_save()
         if cleared:  # no key at all without one
             data["cleared_obstacles"] = cleared
+        strike = self.game_state.air_strike.to_save()
         if strike:  # no key at all for a run that never used the skill
             data["air_strike"] = strike
+        shots = shots_to_save(cast("Game", self))
+        if shots:  # no key at all without one
+            data["shots"] = shots
         self.save_store.save(data)
 
     # ── load ─────────────────────────────────────────────────────────────────
