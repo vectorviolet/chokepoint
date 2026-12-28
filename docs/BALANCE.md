@@ -61,8 +61,8 @@ Like the smoke test, the script sends every save to a temporary folder and fails
   center 0.5 to 1.6 tiles from it), "back" the row behind (1.6 to 3 tiles); when a ring is full,
   any free tile. Destroyed towers free their tile, so the bot rebuilds there.
 - **Air strike:** once unlocked, the bot fires it whenever it is ready and the best line it finds
-  would hit at least 4 enemies (or all that are left). It tries lines every 15 degrees through 8 of
-  the enemies, leading them along the path by the time the planes and bombs need
+  would hit at least 4 enemies (or all that are left). It tries lines every 15 degrees through the
+  tiles of 8 of the enemies, leading them along the path by the time the planes and bombs need
   (`scripts/balance_strike.py`).
 - **Seed:** the game has no randomness, so results are deterministic; the seed only breaks ties
   between equally good build tiles. Same seed and options, same files byte for byte (tested).

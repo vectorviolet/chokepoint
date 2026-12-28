@@ -7,7 +7,7 @@ from pygame.math import Vector2
 
 from domain.air_strike import AirStrikeConfig
 from domain.game_state import GameState
-from gameplay.strike_route import lane_starts
+from gameplay.strike_route import formation_starts, tile_center
 from gameplay.towers import PlaneTower
 
 
@@ -67,8 +67,13 @@ class AirStrikeControl:
         return self._pay(price)
 
     @property
+    def formation(self) -> list[tuple[float, float]]:
+        """Each plane's (side, back) offset at the Squadron level."""
+        return self.config.formations[self.state.levels["squadron"] - 1]
+
+    @property
     def plane_count(self) -> int:
-        return self.config.planes[self.state.levels["squadron"] - 1]
+        return len(self.formation)
 
     @property
     def cooldown_seconds(self) -> float:
@@ -79,23 +84,19 @@ class AirStrikeControl:
         """The width the squadron's bombs cover: the outer lanes plus a blast
         radius on each side."""
         radius = self.config.radius[self.state.levels["bombs"] - 1]
-        return (self.plane_count - 1) * self.config.plane_spacing + 2 * radius
+        return 2 * (max(abs(side) for side, _ in self.formation) + radius)
 
     def launch(self, target: Vector2) -> list[PlaneTower]:
-        """Sends the squadron along the aimed direction through `target` (world)
-        and starts the cooldown. Empty (nothing changes) if it isn't ready."""
+        """Sends the squadron along the aimed direction through the tile at
+        `target` (world) and starts the cooldown. Empty (nothing changes) if it isn't ready."""
         if not self.state.is_ready:
             return []
         angle = self.state.angle
+        aim = tile_center(target, self._map_size)
         # The first plane tells how long it is, which is how far out they start.
-        probe = self._make_plane(Vector2(target), angle)
-        starts = lane_starts(
-            Vector2(target),
-            angle,
-            self.plane_count,
-            self.config.plane_spacing,
-            self._map_size,
-            probe.length / 2,
+        probe = self._make_plane(aim, angle)
+        starts = formation_starts(
+            aim, angle, self.formation, self._map_size, probe.length / 2
         )
         planes = [probe] + [self._make_plane(start, angle) for start in starts[1:]]
         for plane, start in zip(planes, starts):

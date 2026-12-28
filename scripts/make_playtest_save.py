@@ -340,13 +340,12 @@ def add_tank(game) -> None:
 
 
 def launch_strike(game) -> None:
-    """The air strike unlocked at the middle levels (a squadron of two), and
+    """The air strike unlocked at the middle levels (a V of five planes), and
     one strike just launched at the path near the entrance, its planes on the
     map; the cooldown is running."""
     state = game.game_state.air_strike
     state.unlocked = True
-    for track in state.levels:
-        state.levels[track] = 2
+    state.levels.update(bombs=2, squadron=4, cooldown=2)
     target, _ = path_point(game, PLANE_PATH_TILES)
     game.strike.launch(target)
     # Flown in until they are a little way short of the aimed point.

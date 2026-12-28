@@ -547,8 +547,8 @@ def strike_section(
         f"each dropping a bomb every {BOMB_DROP_INTERVAL_MS} ms "
         f"({num(bombs_per_s, 1)} a second). A bomb deals its damage to every "
         "enemy inside its splash radius where it lands. Planes have no HP. The "
-        f"cooldown runs on game time from the launch; a squadron flies "
-        f"{strike.plane_spacing} px apart.",
+        "cooldown runs on game time from the launch. A squadron flies in "
+        "formation; planes in a second row bomb the same lanes again.",
         "",
         "### Bombs",
         "",
@@ -566,22 +566,34 @@ def strike_section(
         ),
         "",
     ]
-    for track, title, header_name, values in (
-        ("squadron", "Squadron", "Planes", strike.planes),
-        ("cooldown", "Cooldown", "Seconds", strike.cooldown_s),
+    for track, title, header_names, rows in (
+        (
+            "squadron",
+            "Squadron",
+            ["Planes", "Formation width (px)", "Formation length (px)"],
+            [
+                [
+                    str(len(formation)),
+                    num(2 * max(abs(side) for side, _ in formation)),
+                    num(max(back for _, back in formation)),
+                ]
+                for formation in strike.formations
+            ],
+        ),
+        ("cooldown", "Cooldown", ["Seconds"], [[str(v)] for v in strike.cooldown_s]),
     ):
         lines += [
             f"### {title}",
             "",
             table(
-                ["Level", "Upgrade price", header_name],
+                ["Level", "Upgrade price", *header_names],
                 [
                     [
                         str(j + 1),
                         money(strike.prices[track][j - 1]) if j else "-",
-                        str(value),
+                        *row,
                     ]
-                    for j, value in enumerate(values)
+                    for j, row in enumerate(rows)
                 ],
             ),
             "",

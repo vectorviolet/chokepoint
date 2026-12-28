@@ -80,7 +80,7 @@ def test_save_loads_in_a_real_game_as_described(script, tmp_path, tower_config):
     assert strike.unlocked and set(strike.levels.values()) == {2}  # mid levels
     assert strike.cooldown_left_ms > 0
     planes = [t for t in game.towers if t.is_flying]
-    assert len(planes) == 2 and all(p.level == 2 for p in planes)  # a squadron
+    assert len(planes) == 5 and all(p.level == 2 for p in planes)  # a V
     assert all(p.tower_type == PLANE_TYPE for p in planes)
     for plane in planes:  # in the air over the map
         assert not plane.should_remove()

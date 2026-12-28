@@ -17,7 +17,7 @@ released versions, which hold planes and a one-time plane upgrade, must still lo
   its full length, the aimed angle, kills and money earned), and **only when the run has something
   of the skill's to keep**. Other saves are written as before.
 - A strike's planes stay entries of `towers` (type 4), so their bombs and the shot save keep
-  working. A plane adds `angle` when it isn't 0 and `since_bomb_ms` once it has timed a bomb.
+  working. A formation is not saved: each plane's position is. A plane adds `angle` when it isn't 0 and `since_bomb_ms` once it has timed a bomb.
 - The old keys stay, with their old meaning: `game_state.plane_level` and a plane's `level` are 2
   at the top Bombs level and 1 otherwise. The loaded level comes from `air_strike`.
 - A save without `air_strike` and with `plane_level` 2 loads as unlocked with Bombs at the top

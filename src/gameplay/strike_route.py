@@ -1,8 +1,10 @@
-"""Where an air strike flies: a straight route through the aimed point, one lane
-per plane of the squadron, from one edge of the map to the other. Pure geometry,
+"""Where an air strike flies: a straight route through the aimed tile, the
+squadron in formation beside and behind it, from one edge of the map to the other. Pure geometry,
 shared by the launch, the aiming band and the balance bots."""
 
 from pygame.math import Vector2
+
+from util.constants import TILE_SIZE
 
 
 def direction(angle: float) -> Vector2:
@@ -16,9 +18,15 @@ def side_of(heading: Vector2) -> Vector2:
     return Vector2(-heading.y, heading.x)
 
 
-def lane_offsets(planes: int, spacing: float) -> list[float]:
-    """How far each plane flies beside the aimed line."""
-    return [spacing * (i - (planes - 1) / 2) for i in range(planes)]
+def tile_center(point: Vector2, map_size: tuple[int, int]) -> Vector2:
+    """The center of the map's tile under `point` (the nearest tile if it is
+    off the map): what a strike is aimed at."""
+    return Vector2(
+        *(
+            (min(max(int(at // TILE_SIZE), 0), size // TILE_SIZE - 1) + 0.5) * TILE_SIZE
+            for at, size in zip(point, map_size)
+        )
+    )
 
 
 def crossing(
@@ -40,20 +48,21 @@ def crossing(
     return (low, high) if low <= high else None
 
 
-def lane_starts(
+def formation_starts(
     target: Vector2,
     angle: float,
-    planes: int,
-    spacing: float,
+    formation: list[tuple[float, float]],
     map_size: tuple[int, int],
     lead: float,
 ) -> list[Vector2]:
-    """Where each plane of a strike aimed at `target` starts: abreast, `lead`
-    px before the first of their lanes reaches the map."""
+    """Where each plane of a strike aimed at `target` starts, in the
+    `formation`'s order ((side, back) per plane): the formation as it is, its
+    front `lead` px before the first of its lanes reaches the map."""
     heading = direction(angle)
-    origins = [
-        target + side_of(heading) * offset for offset in lane_offsets(planes, spacing)
-    ]
+    origins = [target + side_of(heading) * side for side, _ in formation]
     spans = [crossing(origin, heading, *map_size) for origin in origins]
     entry = min((span[0] for span in spans if span), default=0.0)
-    return [origin + heading * (entry - lead) for origin in origins]
+    return [
+        origin + heading * (entry - lead - back)
+        for origin, (_, back) in zip(origins, formation)
+    ]

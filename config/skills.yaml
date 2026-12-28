@@ -9,7 +9,6 @@
 air_strike:
   price: 600
   plane_speed: 2          # world px per tick at x1
-  plane_spacing: 128      # world px between the planes of a squadron, side by side
   bombs:                  # the tower info panel's "level" of a plane
     prices: [800, 1600, 3000]
     radius: [96, 107, 117, 128]
@@ -17,8 +16,21 @@ air_strike:
     sprites: [1, 1, 1, 2]           # the picture, tower_4_lvl<n>
     scales: [1.0, 1.08, 1.16, 1.0]  # its size (and the shadow's)
   squadron:
-    prices: [1500, 3000]
-    planes: [1, 2, 3]
+    prices: [1000, 2000, 3500, 5500, 8000]
+    # Each level's formation, one [side, back] pair per plane, in world px:
+    # side is across the route, back behind the leading plane. Neighbors are
+    # close enough for their blasts to overlap; a second row flies the same
+    # lanes and bombs the same ground again. Planes must not overlap: pairs
+    # need 68 px sideways or 54 px along (the largest sprite).
+    formations:
+      - [[0, 0]]
+      - [[-36, 0], [36, 0]]                     # abreast
+      - [[0, 0], [-48, 64], [48, 64]]           # a triangle
+      - [[0, 0], [-72, 48], [72, 48], [-144, 96], [144, 96]]          # a V
+      - [[0, 0], [-48, 64], [48, 64],           # two triangles
+         [0, 176], [-48, 240], [48, 240]]
+      - [[0, 0], [-72, 48], [72, 48], [-144, 96], [144, 96],          # two Vs
+         [0, 192], [-72, 240], [72, 240], [-144, 288], [144, 288]]
   cooldown:
     prices: [600, 1200, 2400]
     seconds: [45, 39, 33, 27]

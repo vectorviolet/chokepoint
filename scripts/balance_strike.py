@@ -3,7 +3,12 @@ leading them by the time the planes and their bombs take to get there."""
 
 from pygame.math import Vector2
 
-from gameplay.strike_route import direction, lane_starts, side_of
+from gameplay.strike_route import (
+    direction,
+    formation_starts,
+    side_of,
+    tile_center,
+)
 
 # Fire once this many enemies would be hit (or every enemy, if fewer are left).
 MIN_TARGETS = 4
@@ -34,15 +39,8 @@ def hits(strike, enemies: list, waypoints: list, map_size, target: Vector2, angl
     config = strike.config
     heading = direction(angle)
     side = side_of(heading)
-    starts = lane_starts(
-        target,
-        angle,
-        strike.plane_count,
-        config.plane_spacing,
-        map_size,
-        0,
-    )
-    start = starts[0].dot(heading)
+    starts = formation_starts(target, angle, strike.formation, map_size, 0)
+    start = max(point.dot(heading) for point in starts)  # the front plane
     half = strike.band_width / 2
     count = 0
     for enemy in enemies:
@@ -64,7 +62,9 @@ def best_line(strike, enemies: list, waypoints: list, map_size):
     best = None
     for enemy in enemies[::step]:
         # Aim where it will be about when the planes are half way across.
-        target = position_after(enemy, waypoints, map_size[0] / 4 + FALL_TICKS)
+        target = tile_center(
+            position_after(enemy, waypoints, map_size[0] / 4 + FALL_TICKS), map_size
+        )
         for angle in ANGLES:
             count = hits(strike, enemies, waypoints, map_size, target, angle)
             if best is None or count > best[0]:

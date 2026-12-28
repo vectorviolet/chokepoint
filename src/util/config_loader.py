@@ -93,18 +93,20 @@ def load_air_strike_config() -> AirStrikeConfig:
     config = AirStrikeConfig(
         price=data["price"],
         plane_speed=data["plane_speed"],
-        plane_spacing=data["plane_spacing"],
         prices={track: list(data[track]["prices"]) for track in TRACKS},
         radius=bombs["radius"],
         damage=bombs["damage"],
         sprites=bombs["sprites"],
         scales=bombs["scales"],
-        planes=squadron["planes"],
+        formations=[
+            [(side, back) for side, back in formation]
+            for formation in squadron["formations"]
+        ],
         cooldown_s=cooldown["seconds"],
     )
     per_level = {
         "bombs": (config.radius, config.damage, config.sprites, config.scales),
-        "squadron": (config.planes,),
+        "squadron": (config.formations,),
         "cooldown": (config.cooldown_s,),
     }
     for track, lists in per_level.items():
@@ -113,6 +115,8 @@ def load_air_strike_config() -> AirStrikeConfig:
                 f"config/skills.yaml: every list of {track} needs one entry per "
                 "level (one more than its prices)"
             )
+    if not all(config.formations):
+        raise ValueError("config/skills.yaml: a squadron formation has no planes")
     return config
 
 

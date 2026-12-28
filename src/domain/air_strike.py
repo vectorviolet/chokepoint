@@ -16,18 +16,23 @@ ANGLE_STEP_DEG = 15
 @dataclass(frozen=True)
 class AirStrikeConfig:
     """`prices[track]` is what reaching level 2, 3, ... of a track costs; every
-    other list has one entry per level of its track."""
+    other list has one entry per level of its track. A formation is each
+    plane's (side, back) offset in world px, the leading plane's first."""
 
     price: int
     plane_speed: int
-    plane_spacing: int
     prices: dict[str, list[int]]
     radius: list[int]
     damage: list[int]
     sprites: list[int]
     scales: list[float]
-    planes: list[int]
+    formations: list[list[tuple[float, float]]]
     cooldown_s: list[float]
+
+    @property
+    def planes(self) -> list[int]:
+        """The number of planes at each Squadron level."""
+        return [len(formation) for formation in self.formations]
 
     def max_level(self, track: str) -> int:
         return len(self.prices[track]) + 1

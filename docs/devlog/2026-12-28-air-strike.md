@@ -35,12 +35,24 @@ The owner decided on 2026-12-28:
 - The line turns with the mouse wheel in 15 degree steps, with no finer steps.
 - The button hides with Tab and with "Hide tower panel while placing", like the rest of the HUD.
 
+After trying it, the same day:
+
+- **The strike is aimed at a tile,** marked as tower placement marks one; the direction is still
+  chosen with the wheel. Aiming at any free point was rejected: it didn't feel in harmony with
+  placing towers.
+- **More Squadron levels, with a stronger feeling of improvement:** planes fly close together, in
+  shapes, and the late levels hit the same ground twice. Three levels spread widely apart were
+  rejected: they only made the line wider.
+- **The arrows move,** from the start of the route to its end.
+
 Choices made by Claude while building it, for review:
 
 - Planes fly at one speed at every level. The old level 2 flew at half speed, so it dropped twice
   as many bombs on the same ground; the top Bombs level keeps its radius, damage and picture, not
   its speed.
-- The two middle Bombs levels, the prices and the cooldown seconds are proposals (see Result).
+- The formations: 1 plane, 2 abreast, a triangle of 3, a V of 5, two triangles (6), two Vs (10).
+- The Squadron prices are proposals from simulation (see Result). The other numbers were approved
+  by the owner.
 - While aiming with "Hide tower panel while placing" off, the level, lives, info and control panels
   still hide, as they did while a plane was being placed.
 - Kills and money earned are totals of the skill, shown on any plane's info panel.
@@ -53,8 +65,12 @@ Choices made by Claude while building it, for review:
 <td><img src="img/16-ready.png" width="420"><br>Ready.</td>
 </tr>
 <tr>
-<td><img src="img/16-aim-1.png" width="420"><br>Aiming with one plane.</td>
-<td><img src="img/16-aim-3.png" width="420"><br>Aiming with three.</td>
+<td><img src="img/16-aim-1.png" width="420"><br>Aiming at a tile: level 1.</td>
+<td><img src="img/16-aim-3.png" width="420"><br>Level 3, a triangle.</td>
+</tr>
+<tr>
+<td><img src="img/16-aim-4.png" width="420"><br>Level 4, a V.</td>
+<td><img src="img/16-aim-6.png" width="420"><br>Level 6, two Vs.</td>
 </tr>
 <tr>
 <td><img src="img/16-cooling.png" width="420"><br>Cooling down.</td>

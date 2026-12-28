@@ -279,7 +279,8 @@ The plane is a skill (#16, #281), not a tower: unlocked once per run for coins, 
 that runs on game time. Its numbers are in `config/skills.yaml`, which `load_tower_config()` turns into
 tower type 4's row. `domain/air_strike.py` holds the run state (`GameState.air_strike`; the plane level is
 its Bombs level), `gameplay/air_strike.py` the rules (unlock, upgrade, launch: the HUD and the balance
-bots share them), `gameplay/strike_route.py` the geometry, `ui/skill_bar.py` the round button and upgrade
+bots share them), `gameplay/strike_route.py` the geometry (a strike is aimed at a tile: `tile_center()`;
+each Squadron level is a formation in `config/skills.yaml`, `[side, back]` per plane), `ui/skill_bar.py` the round button and upgrade
 panel (drawn in code; `SKILLS` is the list a second skill joins), `ui/strike_aim.py` the aiming band and
 `app/skill_events.py` the input. The key is the saved action `tower_4`, the panel's `upgrade_planes`. The
 button is its own HUD group (`skill`). Anything that can reach pygamine's localization listeners (a
@@ -288,8 +289,10 @@ its own planes and no skill UI.
 A launch takes a whole left click on the map while aiming (`_note_aim_press`; a popup, page change,
 lost focus or the end of the aiming forgets the press, in `_drop_cut_off_press`), and U does nothing
 while the `skill` group is hidden. The upgrade panel stands left of the control panel where there is no
-room under it (125%). The band repaints only what moved and is blitted in slices (`band_slices`):
-never scan it (`get_bounding_rect`) or blit the whole canvas, it costs milliseconds a frame.
+room under it (125%). The aiming band is drawn anew only when it moves (a tile, a wheel step, the
+camera) and is blitted in slices (`band_slices`): never scan it (`get_bounding_rect`) or blit the
+whole canvas, it costs milliseconds a frame. The arrows flow on real time (`StrikeAim.update()`),
+drawn over it from one cached sprite.
 
 ### Saves
 `SaveStore("save")` holds one `save.json`: `game_state`, `towers`, `enemies`, `wave_manager` and, only when there is something to put in them, `shots` and `cleared_obstacles`. Each part is written and read by the class that owns it: `GameState.to_save()` / `restore()`, `BaseTower.to_save()` / `restore()` (after `TowerFactory.create(..., level=)` built the tower), `Enemy.to_save()` / `restore()` (after `create_enemy()`), `WaveManager.to_save()` / `restore(saved, game_state, enemies)`. `GameSaveMixin` (`src/app/game_save.py`) only calls them in order (game state, towers, enemies, wave manager: the enemies are built with the restored level, and the wave manager's defaults and its clear rule read the game state and the enemies), refunds towers standing on cells the map now blocks, and runs `_enter_run()`. Players' old saves must keep loading: a key an older save lacks takes the default `restore()` names, a required key stays required, and the bytes a save writes (keys and their order) don't change without a deliberate format change. `tests/test_save_fixtures.py` loads real save files from the released versions, a hand-made file in the oldest format in git history and a hand-made file with only the required keys (`tests/fixtures/saves/`, inputs that tests never regenerate; the test's docstring says where each came from). A format change updates that test's expected values and, if old saves must still load, adds a fixture.

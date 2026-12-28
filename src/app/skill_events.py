@@ -160,6 +160,8 @@ class SkillEventsMixin:
             self.skill_bar.close_panel()
         self.skill_bar.reduce_flashing = game.toggles["reduce_flashing"]
         self.skill_bar.aiming = self.aiming
+        if self.aiming:
+            self.strike_aim.update(frame_ms)
         self.skill_bar.update(frame_ms)
 
     def _battle_cursor_target(self: Any, position: tuple) -> str | None:

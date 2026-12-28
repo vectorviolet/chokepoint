@@ -48,7 +48,7 @@ The game keeps a log of each session (the last 10), with the traceback if it cra
 ## Features
 
 - Three towers (rapid gun, homing missile, heavy cannon) with upgrade paths, buy tooltips and a stats panel with upgrade previews.
-- An air strike skill with a cooldown: aim the line, and a squadron bombs across the map; upgrade its bombs, its planes and its cooldown.
+- An air strike skill with a cooldown: pick a tile and a direction, and a squadron bombs across the map in formation; upgrade its bombs, its planes and its cooldown.
 - Obstacles you can pay to clear, opening new build tiles.
 - Armed tanks that shoot back and can knock out your towers: repair the wrecks or sell them.
 - 25 rounds, a victory screen, then endless mode; runs are saved and can be continued.
@@ -106,7 +106,7 @@ The keys below are the defaults; change them in Settings > KEYS (Esc, F11, the a
 | Repair all wrecks | R, or the wrench button |
 | Keep placing | Shift, or the circular-arrows button |
 | Start / pause the rounds | Space, or the play button |
-| Air strike: unlock, aim, cancel | 4, or the round button; the wheel turns the line, left click launches, right click cancels |
+| Air strike: unlock, aim, cancel | 4, or the round button; the line runs through the tile under the cursor, the wheel turns it, left click launches, right click cancels |
 | Air strike upgrades | U, or the arrow on the button |
 | Game speed (x1 / x2 / x4) | Speed button |
 | Scroll the map | W A S D or the arrow keys; or the mouse at a screen edge; or hold the right button and drag |

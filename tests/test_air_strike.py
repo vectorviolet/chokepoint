@@ -5,6 +5,7 @@ the desktop and in the fake browser. Saves go to a temporary folder (conftest)."
 import gc
 import logging
 from functools import partial
+from itertools import pairwise
 
 import pygame
 import pytest
@@ -17,8 +18,8 @@ from app.game import Game
 from domain.air_strike import TRACKS
 from gameplay.combat.enemy_factory import create_enemy
 from gameplay.towers import PlaneTower
-from ui.strike_aim import StrikeAim
-from util.constants import TICK_MS
+from ui.strike_aim import ARROW_SIZE, ARROW_SPACING, ARROW_SPEED, StrikeAim
+from util.constants import HALF_TILE, TICK_MS, TILE_SIZE
 
 KEY, UPGRADES_KEY = pygame.K_4, pygame.K_u
 MONEY = 20_000
@@ -241,8 +242,9 @@ def test_picking_a_tower_ends_the_aiming_and_aiming_ends_the_placement(game):
 def test_the_band_is_as_wide_as_the_bombs_cover(game):
     config = game.strike_config
     assert game.strike.band_width == 2 * config.radius[0]
-    unlocked(game, squadron=3, bombs=4)
-    assert game.strike.band_width == 2 * config.plane_spacing + 2 * config.radius[3]
+    unlocked(game, squadron=4, bombs=4)
+    widest = max(side for side, _ in config.formations[3])
+    assert game.strike.band_width == 2 * widest + 2 * config.radius[3]
 
 
 def test_the_band_is_drawn_once_while_nothing_moves(game):
@@ -263,7 +265,10 @@ def test_the_band_is_drawn_once_while_nothing_moves(game):
 # ── launching and the cooldown ───────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("squadron", [1, 2, 3])
+LEVELS = [1, 2, 3, 4, 5, 6]
+
+
+@pytest.mark.parametrize("squadron", LEVELS)
 def test_a_click_launches_the_squadron_from_off_the_map(game, squadron):
     unlocked(game, squadron=squadron)
     tap(game, KEY)
@@ -272,23 +277,120 @@ def test_a_click_launches_the_squadron_from_off_the_map(game, squadron):
 
     assert not game.aiming
     flying = planes(game)
-    assert len(flying) == squadron
-    target = game.camera.screen_to_world(map_point(game))
-    for plane in flying:
+    assert len(flying) == [1, 2, 3, 5, 6, 10][squadron - 1]
+    target = tile_under(game, map_point(game))
+    front = max(p.position.x for p in flying)
+    for plane, (side, back) in zip(flying, game.strike.formation):
         assert plane.position.x <= 0  # outside the left edge, flying right
-    assert sum(p.position.y for p in flying) / squadron == pytest.approx(
-        target.y, abs=2
-    )
+        assert plane.position.x == pytest.approx(front - back)
+        assert plane.position.y == pytest.approx(target.y + side)
     assert game.game_state.air_strike.cooldown_left_ms == pytest.approx(45_000)
 
 
-@pytest.mark.parametrize("angle", range(0, 360, 45))
-def test_planes_cross_the_whole_map_at_any_angle(game, angle):
+def tile_under(game, pos) -> Vector2:
+    """The center of the map tile at screen `pos`."""
+    world = game.camera.screen_to_world(pos)
+    return Vector2(
+        world.x // TILE_SIZE * TILE_SIZE + HALF_TILE,
+        world.y // TILE_SIZE * TILE_SIZE + HALF_TILE,
+    )
+
+
+@pytest.mark.parametrize("level", range(6))
+def test_no_formation_has_overlapping_planes_and_their_blasts_touch(game, level):
+    config = game.strike_config
+    formation = config.formations[level]
+    plane = game.assets.get_image("tower_4_lvl1").get_bounding_rect()
+    scale = max(config.scales)
+    for i, (side, back) in enumerate(formation):
+        for other_side, other_back in formation[i + 1 :]:
+            # The picture faces right: its width runs along the route.
+            assert (
+                abs(side - other_side) >= plane.height * scale
+                or abs(back - other_back) >= plane.width * scale
+            )
+    lanes = sorted({side for side, _ in formation})
+    assert all(b - a < 2 * config.radius[0] for a, b in zip(lanes, lanes[1:]))
+
+
+@pytest.mark.parametrize("squadron", [5, 6])
+def test_a_second_row_flies_the_lanes_of_the_first(game, squadron):
+    formation = game.strike_config.formations[squadron - 1]
+    half = len(formation) // 2
+    assert [s for s, _ in formation[:half]] == [s for s, _ in formation[half:]]
+
+
+def test_the_strike_is_aimed_at_a_tile(game):
     unlocked(game)
+    tap(game, KEY)
+    center = game.camera.world_to_screen(tile_under(game, map_point(game)))
+    move(game, center + Vector2(1, 1))
+    game.draw()
+    built = game.strike_aim.rebuilds
+    move(game, center - Vector2(5, 5))  # still the same tile
+    game.draw()
+    assert game.strike_aim.rebuilds == built
+    step = TILE_SIZE * game.camera.scale
+    move(game, center + Vector2(0, step))
+    game.draw()
+    assert game.strike_aim.rebuilds == built + 1
+    target = tile_under(game, center + Vector2(0, step))
+    click(game, center + Vector2(5, step - 5))
+    (plane,) = planes(game)
+    assert plane.position.y == target.y
+
+
+def test_the_aimed_tile_is_marked(game, monkeypatch):
+    unlocked(game)
+    tap(game, KEY)
+    marked = []
+    monkeypatch.setattr(
+        game.strike_aim,
+        "_draw_mark",
+        lambda surface, camera, target: marked.append(target),
+    )
+    move(game, map_point(game))
+    game.draw()
+    assert marked[-1] == tile_under(game, map_point(game))
+
+
+def test_the_arrows_flow_from_the_start_of_the_route_to_its_end(game):
+    unlocked(game)
+    game.game_state.air_strike.angle = 90
+    tap(game, KEY)
+    move(game, map_point(game))
+    assert not game.game_state.is_started  # they move while paused too
+    aim = game.strike_aim
+    target = tile_under(game, map_point(game))
+
+    def arrows():
+        return [a.y for a in aim.arrow_positions(target)]
+
+    before = arrows()
+    frame(game, 100)
+    after = arrows()
+    moved = ARROW_SPEED / 10
+    assert after[0] == pytest.approx(before[0] + moved)
+    # From before the start to past the end, so none appears on the map.
+    for ys in (before, after):
+        assert ys[0] <= ARROW_SPACING - ARROW_SIZE
+        assert ys[-1] >= game.tilemap.map_height - ARROW_SPACING + ARROW_SIZE
+        assert all(b - a == pytest.approx(ARROW_SPACING) for a, b in pairwise(ys))
+    game.draw()
+    band = aim.rebuilds
+    frame(game, 16)
+    game.draw()
+    assert aim.rebuilds == band  # only the arrows are drawn anew
+
+
+@pytest.mark.parametrize("squadron", [1, 6])
+@pytest.mark.parametrize("angle", range(0, 360, 45))
+def test_planes_cross_the_whole_map_at_any_angle(game, angle, squadron):
+    unlocked(game, squadron=squadron)
     game.game_state.air_strike.angle = angle
     tap(game, KEY)
     click(game, map_point(game))
-    (plane,) = planes(game)
+    plane = planes(game)[-1]  # the last of the formation
     start = Vector2(plane.position)
     size = (game.tilemap.map_width, game.tilemap.map_height)
     seen_on_map = False
@@ -621,7 +723,7 @@ def test_a_press_cut_off_before_its_release_launches_nothing(game, cut):
     assert planes(game)
 
 
-@pytest.mark.parametrize("squadron", [1, 3])
+@pytest.mark.parametrize("squadron", [1, 6])
 @pytest.mark.parametrize("angle", [0, 45, 90, 210])
 def test_the_band_is_blitted_only_where_it_has_pixels(new_game, squadron, angle):
     game = new_game()
@@ -633,8 +735,8 @@ def test_the_band_is_blitted_only_where_it_has_pixels(new_game, squadron, angle)
     canvas = pygame.Surface(game.size)
     aim = game.strike_aim
     x, y = map_point(game)
-    # Small steps (only the edges' way is repainted) and a jump (all of it).
-    for dx, dy in [(0, 0), (7, 3), (-12, 9), (1, -20), (300, 200), (-5, -5)]:
+    # From tile to tile: nothing of the last band may stay.
+    for dx, dy in [(0, 0), (37, 3), (-12, 49), (1, -60), (300, 200), (-5, -5)]:
         x, y = x + dx, y + dy
         aim.draw(canvas, game.camera, (x, y))
         band, slices = aim._band, aim.slices
@@ -644,7 +746,7 @@ def test_the_band_is_blitted_only_where_it_has_pixels(new_game, squadron, angle)
         for rect in slices:
             outside.fill((0, 0, 0, 0), rect)
         assert not outside.get_bounding_rect()
-        assert sum(r.w * r.h for r in slices) < 0.5 * game.size[0] * game.size[1]
+        assert sum(r.w * r.h for r in slices) < 0.75 * game.size[0] * game.size[1]
         fresh = StrikeAim(game.assets, game.strike, game.tilemap)
         fresh.draw(canvas, game.camera, (x, y))
         assert pygame.image.tobytes(band, "RGBA") == pygame.image.tobytes(
@@ -686,7 +788,7 @@ def snapshot(game):
 
 @pytest.mark.parametrize("angle", [0, 90, 225])
 def test_a_strike_in_flight_is_saved_like_the_run_that_went_on(new_game, angle):
-    game = unlocked(started(new_game()), bombs=3, squadron=3, cooldown=2)
+    game = unlocked(started(new_game()), bombs=3, squadron=6, cooldown=2)
     with_enemies(game)
     game.game_state.air_strike.angle = angle
     assert game.strike.launch(
