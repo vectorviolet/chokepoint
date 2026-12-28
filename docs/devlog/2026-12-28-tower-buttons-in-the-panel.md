@@ -69,6 +69,8 @@ As built (Claude's choices, for review):
 - White on the fill, contrast ratio: upgrade 2.50 idle and 2.11 hovered, sell 4.19 idle and 3.56
   hovered.
 - An unaffordable upgrade or repair has no hover look (the hand cursor and the refusal stay).
+- The HUD's grayed plane upgrade and Repair all buttons got the same rule later
+  ([#276](https://github.com/vectorviolet/chokepoint/issues/276)).
 
 <img src="img/32-hover-final.png" width="640">
 

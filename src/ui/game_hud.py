@@ -11,6 +11,8 @@ BUY_BUTTONS = tuple(f"buy_tower_{i + 1}" for i in range(4))
 PLANE_UPGRADE = "upgrade_plane_button"
 REPAIR_ALL = "repair_all_button"
 MAXED = "maxed"  # the plane upgrade's state once bought
+# The usable look of the plane upgrade and Repair all buttons (config/panels.yaml).
+READY = "ready"
 # The money counter's flash when an unaffordable tower is picked: red and
 # white in turn, FLASH_STEP_MS each, for FLASH_MS (real time).
 FLASH_MS = 450
@@ -27,6 +29,14 @@ DISABLED_SHADE = (150, 150, 150)
 def disabled_state(state):
     """The key of a buy button's grayed look for its look `state`."""
     return "disabled" if state is None else f"{state}_disabled"
+
+
+def _show_look(button, icon, state: str) -> None:
+    """Puts a button and its icon in the look `state`; a usable icon is its
+    plain picture. Unchanged looks aren't redrawn."""
+    for obj, look in ((button, state), (icon, None if state == READY else state)):
+        if obj.state != look:
+            obj.set_state(look)
 
 
 def grayed(image: pygame.Surface) -> pygame.Surface:
@@ -98,8 +108,8 @@ class GameHUD:
         icon = self._plane_upgrade_icon
         for obj in (button, icon):
             obj.add_surface(disabled_state(None), grayed(obj.images[None]))
-        # Unaffordable has no hover entry, so hovering shows the normal hover
-        # look, as it does on the buy buttons.
+        # The grayed look has no hover picture, and the button has none of its
+        # own to fall back to, so it stays gray under the mouse.
 
     def refresh_plane_upgrade(self) -> None:
         """The plane-upgrade button and its icon: grayed like a buy button while
@@ -111,10 +121,8 @@ class GameHUD:
         elif self._game_state.money < self._tower_config.plane_upgrade_price:
             state = disabled_state(None)
         else:
-            state = None
-        for obj in (self._plane_upgrade_button, self._plane_upgrade_icon):
-            if obj.state != state:  # each kill pays: skip needless redraws
-                obj.set_state(state)
+            state = READY
+        _show_look(self._plane_upgrade_button, self._plane_upgrade_icon, state)
 
     def _bind_repair_all(self, panel_manager: PanelManager) -> None:
         """The Repair all button and its wrench get a grayed copy of their look
@@ -133,10 +141,9 @@ class GameHUD:
         wreck. Called every frame: unchanged looks and texts aren't redrawn."""
         prices = self.wreck_prices()
         money_now = self._game_state.money
-        state = None if prices and money_now >= min(prices) else disabled_state(None)
-        for obj in (self._repair_button, self._repair_icon):
-            if obj.state != state:
-                obj.set_state(state)
+        usable = prices and money_now >= min(prices)
+        state = READY if usable else disabled_state(None)
+        _show_look(self._repair_button, self._repair_icon, state)
         self._repair_price_text.active = bool(prices)
         if not prices:
             return

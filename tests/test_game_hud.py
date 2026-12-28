@@ -162,7 +162,7 @@ def test_plane_upgrade_button_and_icon_gray_out_together_once_bought(tower_confi
     hud, panel, game_state = make_hud(
         tower_config, money=tower_config.plane_upgrade_price
     )
-    assert panel["upgrade_plane_button"].state is None
+    assert panel["upgrade_plane_button"].state == "ready"
     assert panel["upgrade_plane_button_icon"].state is None
 
     game_state.plane_level = 2
@@ -172,7 +172,7 @@ def test_plane_upgrade_button_and_icon_gray_out_together_once_bought(tower_confi
     assert panel["upgrade_plane_button_icon"].state == "maxed"
     game_state.plane_level = 1
     hud.refresh_plane_upgrade()
-    assert panel["upgrade_plane_button"].state is None
+    assert panel["upgrade_plane_button"].state == "ready"
     assert panel["upgrade_plane_button_icon"].state is None
 
 
