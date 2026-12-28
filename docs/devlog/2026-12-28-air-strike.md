@@ -80,7 +80,10 @@ Choices made by Claude while building it, for review:
 
 <img src="img/16-strike.gif" width="640">
 
-The starting numbers are in `config/skills.yaml`.
+The starting numbers are in `config/skills.yaml`. One launch over a path full of enemies, at the
+top Bombs level, does 13,400 damage with one plane and 25,800, 40,200, 64,000, 79,800 and 126,600
+at the next five Squadron levels. In simulated runs the top formation takes about 36 to 46% of all
+damage and adds two or three waves ([balance](../BALANCE.md#the-air-strike-2026-12-28)).
 
 ## Revisit if
 

@@ -177,25 +177,34 @@ in a playtest.
 they were made with the plane bought per flight, and before wrecks.
 
 Numbers: unlock 600; Bombs 800 / 1600 / 3000 (radius 96, 107, 117, 128 px; damage 100, 130, 165,
-200); Squadron 1500 / 3000 (1, 2, 3 planes); Cooldown 600 / 1200 / 2400 (45, 39, 33, 27 s).
+200); Squadron 1000 / 2000 / 3500 / 5500 / 8000 (formations of 1, 2, 3, 5, 6 and 10 planes);
+Cooldown 600 / 1200 / 2400 (45, 39, 33, 27 s).
 
-| run | wave reached | strikes | kills by the strike | kill money from it | share of all damage |
-|---|---:|---:|---:|---:|---:|
-| guns, no strike | dies in 23 | 0 | 0 | 0 | 0% |
-| guns + strike, cooldown always 30 s | dies in 23 | 44 | 38 | 6,463 | 14% |
-| guns + strike, cooldown always 45 s | dies in 23 | 30 | 28 | 6,935 | 11% |
-| guns + strike, cooldown always 60 s | dies in 23 | 22 | 29 | 3,729 | 6% |
-| guns + strike, always 1 plane | dies in 23 | 37 | 19 | 2,038 | 8% |
-| guns + strike, always 2 planes | dies in 23 | 37 | 28 | 6,179 | 13% |
-| guns + strike, always 3 planes | dies in 23 | 36 | 38 | 7,631 | 15% |
-| mixed, no strike | dies in 37 | 0 | 0 | 0 | 0% |
-| mixed + strike | dies in 38 | 85 | 76 | 15,132 | 12% |
+One launch along the best line over a path full of standing enemies (one every 48 px, total damage):
 
-(The one-thing-fixed rows leave the bot buying the levels as usual, with that one value held.)
+| Squadron level | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---:|---:|---:|---:|---:|---:|
+| planes | 1 | 2 | 3 | 5 | 6 | 10 |
+| Bombs level 1 | 4,100 | 7,400 | 11,100 | 18,500 | 23,000 | 36,500 |
+| Bombs level 4 | 13,400 | 25,800 | 40,200 | 64,000 | 79,800 | 126,600 |
 
-No build became trivially winning: the strike adds about a tenth of the damage and at most one
-wave. It does not change where a gun-only build dies. The bot unlocks at wave 10 and always has
-towers to pay for first, so a player who spends differently may get more or less from it.
+Whole runs of 40 waves (wave 25 is the win). "Level n" holds that formation from the unlock on,
+free, while the bot buys the other tracks as usual; "bought" is the bot as it is.
+
+| Squadron | guns: lost in wave | strike kills | share of damage | mixed: lost in wave | strike kills | share of damage |
+|---|---:|---:|---:|---:|---:|---:|
+| no strike | 23 | 0 | 0% | 37 | 0 | 0% |
+| level 1 | 23 | 10 | 8% | 38 | 33 | 7% |
+| level 2 | 24 | 63 | 15% | 38 | 68 | 11% |
+| level 3 | 24 | 51 | 22% | 38 | 81 | 13% |
+| level 4 | 24 | 62 | 23% | 38 | 110 | 19% |
+| level 5 | 24 | 92 | 33% | 39 | 225 | 25% |
+| level 6 | 25 | 137 | 46% | 40 | 304 | 36% |
+| bought | 24 | 83 | 35% | 40 | 293 | 37% |
+
+No level makes a run trivially winning: even two Vs from wave 10 on, a gun-only build falls in
+wave 25, the winning wave itself, and the top levels add at most three waves. A player who spends
+differently may get more or less from it.
 
 ## Reading the per-wave tables
 
