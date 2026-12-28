@@ -1,7 +1,7 @@
 # Every menu by keyboard alone
-<!-- index | refs: #271 | area: UI, controls -->
+<!-- index | refs: #271, PR #278 | area: UI, controls -->
 
-**Date:** 2026-12-28 · **Area:** UI, controls · **Issue:** [#271](https://github.com/vectorviolet/chokepoint/issues/271)
+**Date:** 2026-12-28 · **Area:** UI, controls · **Issue:** [#271](https://github.com/vectorviolet/chokepoint/issues/271) · **PR:** [#278](https://github.com/vectorviolet/chokepoint/pull/278)
 
 ## Context
 
