@@ -1,7 +1,7 @@
 # Arrows show the enemies' way before the first round
-<!-- index | refs: #285 | area: UI, feedback -->
+<!-- index | refs: #285, PR #288 | area: UI, feedback -->
 
-**Date:** 2026-12-28 · **Area:** UI, feedback · **Issues:** [#285](https://github.com/vectorviolet/chokepoint/issues/285)
+**Date:** 2026-12-28 · **Area:** UI, feedback · **Issues:** [#285](https://github.com/vectorviolet/chokepoint/issues/285) · **PR:** [#288](https://github.com/vectorviolet/chokepoint/pull/288)
 
 ## Context
 
