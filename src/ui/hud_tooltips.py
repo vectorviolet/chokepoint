@@ -33,7 +33,9 @@ from ui.tower_info import SELL_BUTTON, UPGRADE_BUTTON
 BUTTONS = (
     "menu_button",
     "start_pause_button",
+    "auto_pause_button",
     "keep_placing_button",
+    "speed_toggle_button",
     "repair_all_button",
 )
 # The air strike's round button (ui/skill_bar.py), which is no panel object.
@@ -55,8 +57,12 @@ def content(button: str, game_state: GameState) -> tuple[str, str | None]:
     if button == "start_pause_button":
         name = "hud.pause" if game_state.is_started else "hud.start"
         return name, "start_pause"
+    if button == "auto_pause_button":
+        return "settings.key_pause_after_round", "pause_after_round"
     if button == "keep_placing_button":
         return "settings.key_keep_placing", "keep_placing"
+    if button == "speed_toggle_button":
+        return "settings.key_game_speed", "game_speed"
     if button == SKILL_BUTTON:
         return "air_strike.title", "tower_4"  # the skill's key, saved as this
     assert button == "repair_all_button", button

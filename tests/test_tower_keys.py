@@ -361,7 +361,8 @@ def test_a_key_in_use_asks_before_the_swap(game, swap):
 
 def old_bindings(*missing, **changes):
     data = KeyBindings().to_dict()
-    for name in ("upgrade_tower", "sell_tower", *missing):
+    later = ("upgrade_tower", "sell_tower", "game_speed", "pause_after_round")
+    for name in (*later, *missing):
         del data[name]
     return {**data, **changes}
 
@@ -386,7 +387,11 @@ def test_an_old_file_gets_e_and_x(game):
         ({"upgrade_planes": "e"}, "t", "x"),
         ({"upgrade_planes": "x"}, "e", "t"),
         ({"upgrade_planes": "e", "move_up": "x"}, "t", "y"),
-        ({"move_up": "x", "move_down": "e", "move_left": "t"}, "y", "f"),
+        (
+            {"move_up": "x", "move_down": "e", "move_left": "t"},
+            "y",
+            "g",
+        ),  # f: a default
     ],
 )
 def test_an_old_file_that_uses_e_or_x_keeps_the_players_keys(

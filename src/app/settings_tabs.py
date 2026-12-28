@@ -21,7 +21,7 @@ import pygame
 from app.camera_settings import DRAG_SPEED, SCROLL_SPEED
 from app.key_bindings import (
     KEY_ROWS,
-    SELECTED_TOWER_ROWS,
+    TOWER_ROWS,
     MOVE_ACTIONS,
     TOWER_ACTIONS,
     is_fixed_action,
@@ -250,12 +250,12 @@ _LOGS_ROW = (SettingsRow("logs_open_button", "_open_logs_folder", 0),)
 _CONTROLS_TOGGLES = toggle_rows("edge_scroll", "drag_pan")
 
 # KEYS: on the left the camera and tower keys in two groups, one stop per key;
-# under them a row per action on the selected tower; on the right one row per
+# under them a row per action on towers; on the right one row per
 # other action, a locked row (Esc, F11) with no stop.
 _GROUP_KEYS = (*MOVE_ACTIONS, *TOWER_ACTIONS)
 _KEYS_ROWS = tuple(
     SettingsRow(f"{name}_key_button", "_start_binding", name)
-    for name in (*_GROUP_KEYS, *SELECTED_TOWER_ROWS, *KEY_ROWS)
+    for name in (*_GROUP_KEYS, *TOWER_ROWS, *KEY_ROWS)
     if not is_fixed_action(name)
 )
 
@@ -313,7 +313,7 @@ SETTINGS_TABS = (
     SettingsTab(
         "keys",
         shown=True,
-        row_names=(*KEY_ROWS, *SELECTED_TOWER_ROWS),
+        row_names=(*KEY_ROWS, *TOWER_ROWS),
         rows=_KEYS_ROWS,
         static_rows=tuple(name for name in KEY_ROWS if is_fixed_action(name)),
         ruled=("tower_keys_group",),

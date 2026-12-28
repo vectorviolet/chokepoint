@@ -10,7 +10,7 @@ from pygamine.util.localization import localization
 from app.key_bindings import (
     ACTIONS,
     KEY_ROWS,
-    SELECTED_TOWER_ROWS,
+    TOWER_ROWS,
     MOVE_ACTIONS,
     SAVE_KEY,
     TOWER_ACTIONS,
@@ -49,13 +49,15 @@ def test_the_defaults_are_the_keys_the_game_always_had(bindings):
         "upgrade_planes": pygame.K_u,
         "upgrade_tower": pygame.K_e,
         "sell_tower": pygame.K_x,
+        "game_speed": pygame.K_f,
+        "pause_after_round": pygame.K_p,
         "pause_menu": pygame.K_ESCAPE,
         "fullscreen": pygame.K_F11,
     }
 
 
 def test_the_tab_shows_every_action_once_in_its_groups_or_rows():
-    shown = [*MOVE_ACTIONS, *TOWER_ACTIONS, *KEY_ROWS, *SELECTED_TOWER_ROWS]
+    shown = [*MOVE_ACTIONS, *TOWER_ACTIONS, *KEY_ROWS, *TOWER_ROWS]
     assert sorted(shown) == sorted(a.name for a in ACTIONS)
     assert KEY_ROWS[-2:] == ("pause_menu", "fullscreen")
     assert [a.name for a in ACTIONS if a.locked] == ["pause_menu", "fullscreen"]
@@ -79,7 +81,13 @@ def test_an_entry_saved_before_the_grouped_keys_loads_and_saves_unchanged(bindin
         "upgrade_planes": "u",
     }
     assert bindings.load(dict(entry)) is True
-    later = {"upgrade_tower": "e", "sell_tower": "x"}  # added since, on their defaults
+    # Added since, on their defaults; P is taken here, so that one gets a spare.
+    later = {
+        "upgrade_tower": "e",
+        "sell_tower": "x",
+        "game_speed": "f",
+        "pause_after_round": "t",
+    }
     assert list(bindings.to_dict().items()) == list({**entry, **later}.items())
     assert bindings.display_keys("move_up")[1] == (pygame.K_UP, True)
     assert bindings.display_keys("tower_1")[1] == (pygame.K_KP1, True)
