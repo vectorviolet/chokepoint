@@ -14,6 +14,8 @@ from app.frame_rate import FrameRate, FrameRateOptions, is_valid
 from app.game_save import GameSaveMixin
 from app.key_bindings import SAVE_KEY, KeyBindings
 from app.menu_actions import BACK, ActionMenu, HeldKeys, action_of
+from app.play_page import PlayPage
+from app.save_slots import SaveSlots
 from app.settings_screen import SettingsScreen
 from app.settings_tabs import close_hidden_rows, TOGGLE_SETTINGS
 from app.volume_settings import VOLUME_SETTINGS, saved_volume
@@ -100,6 +102,7 @@ from ui.overlay_panel import (
     OverlayPanel,
 )
 from ui.keycaps import KeycapRenderer, make_key_caps_factory
+from ui.dark_widgets import dark_factories
 from ui.settings_backdrop import (
     make_settings_backdrop_factory,
     make_settings_tab_factory,
@@ -297,7 +300,8 @@ class Game(
         self._panel_builds = 0
 
         gameplay = gameplay_settings(self.settings)
-        self.save_store = self._make_store("save")
+        self.save_slots = SaveSlots(self._make_store)
+        self.save_store = self.save_slots.active_store  # the active slot's
         self._starting_money = gameplay["starting_money"]
         self._starting_lives = gameplay["starting_lives"]
         # panels.yaml's positions/sizes/font sizes are authored for this
@@ -662,9 +666,10 @@ class Game(
 
         self.click_sound_path = self.assets.sound_path("click")
         self.settings_screen = SettingsScreen(self)
+        self.play_page = PlayPage(self)
         self.handlers = {
             "main_menu": self._handle_main_menu_event,
-            "play_menu": self._handle_play_menu_event,
+            "play_menu": self.play_page.handle_event,
             "credits": self._handle_credits_event,
             "settings": self.settings_screen.handle_event,
             "thanks": self._handle_thanks_event,
@@ -720,7 +725,6 @@ class Game(
         # The first is focused to begin with.
         stops = {
             "main_menu": ("play", "credits", "settings", "exit", MUSIC_BUTTON),
-            "play_menu": ("continue_game", "new_game", "back", MUSIC_BUTTON),
             "credits": ("back", MUSIC_BUTTON),
             "thanks": ("thanks_rate", "thanks_back"),
         }
@@ -728,6 +732,7 @@ class Game(
             panel: self.menu_controller([self.panel_manager[panel][n] for n in names])
             for panel, names in stops.items()
         }
+        self.play_page.bind()
 
     def load_panels(self, window_transform) -> None:
         self.assets.load_manifest("config/assets.yaml")
@@ -767,6 +772,8 @@ class Game(
             "settings_backdrop", make_settings_backdrop_factory(loader.scale)
         )
         loader.register("settings_tab", make_settings_tab_factory())
+        for type_name, factory in dark_factories(loader.scale).items():
+            loader.register(type_name, factory)
         loader.register(
             "key_caps",
             make_key_caps_factory(
@@ -887,6 +894,7 @@ class Game(
     def _refresh_language_texts(self) -> None:
         """Re-sets every text the game builds in code, in the current language."""
         self.settings_screen.refresh_language()
+        self.play_page.refresh()
         self.refresh_music_toggles()
         self._refresh_game_language_texts()
 
@@ -1258,7 +1266,10 @@ class Game(
         position = self.mouse.position
         only = None
         target = None
-        if panel_name == "settings":
+        if panel_name == "play_menu":
+            if self.play_page.open_popup is not None:
+                only = self.play_page.popup_object_ids()
+        elif panel_name == "settings":
             if self.settings_screen.rebinder.question:
                 only = self.settings_screen.question_object_ids()
             elif self.settings_screen.is_over_fixed_key(position):
@@ -1399,19 +1410,24 @@ class Game(
             controller.handle_event(event, self.mouse.position)
         panel = self.panel_manager.current_panel
         # Read before the handler: the press that closes the question is its own.
-        was_asking = self.settings_screen.rebinder.question is not None
+        was_asking = (
+            self.settings_screen.rebinder.question is not None
+            or self.play_page.open_popup is not None
+        )
         if self.panel_manager.current_panel == "game":
             self.hud_tooltips.handle_event(event)
         if handler := self.handlers.get(self.panel_manager.current_panel):
             handler(event)
         if was_asking or self.panel_manager.current_panel != panel:
-            return  # nothing behind the swap question, nor on a page just opened
+            return  # nothing behind a question, nor on a page just opened
         self._handle_music_toggle(event)
 
     def _menu_here(self) -> tuple[object, ActionMenu | None]:
         """The open popup, if any, and the keyboard menu of what is shown
         (Settings has its own)."""
         panel = self.panel_manager.current_panel
+        if panel == "play_menu":
+            return self.play_page.open_popup, self.play_page.menu
         if panel != "game":
             return None, self.menu_controllers.get(panel)
         for popup in (self.victory_panel, self.game_over_panel, self.pause_panel):
@@ -1759,7 +1775,9 @@ class Game(
                 self._close_pause_menu()
             else:
                 self._open_pause_menu()
-        elif panel in ("play_menu", "credits", "thanks"):
+        elif panel == "play_menu":
+            self.play_page.go_back()
+        elif panel in ("credits", "thanks"):
             self.panel_manager.current_panel = "main_menu"
 
     def _back_from_settings(self) -> None:

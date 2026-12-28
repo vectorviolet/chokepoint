@@ -99,7 +99,7 @@ install_instructions: |
   macOS: open Chokepoint.app. The app isn't signed, so macOS blocks the first launch: open System Settings > Privacy & Security, click Open Anyway next to Chokepoint, then Open.
   Linux: run ./chokepoint/chokepoint from the unzipped folder.
 
-  Your run is saved automatically (the browser version saves in your browser, so clearing the site's data erases it). Press CONTINUE to resume it.
+  Your run is saved automatically (the browser version saves in your browser, so clearing the site's data erases it). There are three save slots: press PLAY and click a run to resume it.
 
 community:
   comments: true
@@ -153,7 +153,7 @@ description:
           - "**Air strike:** pick a tile and a direction and send your bombers across the map, then wait out the cooldown. Upgrade the bombs, the squadron (up to ten planes in formation) and the cooldown."
           - "**Clear the ground:** pay to remove a bush, a plant or a rock and build on its tile."
           - "**Enemies that fight back:** armed tanks shoot your towers and can knock them out. A wreck keeps its place: repair it or sell it."
-          - "**25 rounds, then endless mode.** Your run is saved, so you can quit and continue later."
+          - "**25 rounds, then endless mode.** Three save slots, so you can quit and continue later."
           - "**Your pace:** x1, x2 and x4 speed, auto-pause between rounds, and continuous placement."
           - "**Click anything to inspect it:** a tower's kills, earnings and upgrade preview, or an enemy's HP."
           - "**Punchy feedback:** hit flashes, explosions and flying coins, with a \"reduce flashing\" option."
@@ -188,7 +188,7 @@ description:
           - "**Windows:** run `chokepoint.exe`. The game isn't code-signed, so the first launch may show \"Windows protected your PC\": click **More info**, then **Run anyway**."
           - "**macOS:** open `Chokepoint.app`. The app isn't signed, so macOS blocks the first launch: open **System Settings → Privacy & Security**, click **Open Anyway** next to Chokepoint, then **Open**."
           - "**Linux:** run `./chokepoint/chokepoint`."
-      - p: "Your run is saved automatically: the browser version saves in your browser (clearing the site's data erases it). Press CONTINUE to resume it."
+      - p: "Your run is saved automatically: the browser version saves in your browser (clearing the site's data erases it). There are three save slots: press PLAY and click a run to resume it."
   - heading: Credits
     blocks:
       - p: "Art, UI and sound from [Kenney](https://www.kenney.nl/) (Tower Defense Top-Down, UI Pack, Impact Sounds, Smoke Particles). Coins from [La Red Games](https://laredgames.itch.io/gems-coins-free). Fonts: Anton and Fira Sans (SIL OFL). Music: [Sakura Girl - Clown](https://hypeddit.com/sakuragirl/clown). The CREDITS page in the game's main menu lists them too; the full list with licenses is in [CREDITS.md]({{repo}}/blob/main/CREDITS.md)."

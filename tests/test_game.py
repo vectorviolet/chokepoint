@@ -109,6 +109,7 @@ def make_game(**overrides):
     game._ui_scale_wait_ms = None
     game._held_buttons = set()
     game.menu_controllers = {}
+    game.play_page = SimpleNamespace(open_popup=None)
     game._held_keys, game._shown, game._panel_builds = HeldKeys(), None, 0
     game.save_settings_if_changed = Spy()  # tests/test_settings_autosave.py
     game.towers = []

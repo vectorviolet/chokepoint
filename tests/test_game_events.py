@@ -217,12 +217,7 @@ class FakeGame(GameEventsMixin):
                     "exit": FakeButton(),
                     "music_toggle_icon": FakeButton(),
                 },
-                "play_menu": {
-                    "continue_game": FakeButton(),
-                    "new_game": FakeButton(),
-                    "back": FakeButton(),
-                    "music_toggle_icon": FakeButton(),
-                },
+                "play_menu": {"music_toggle_icon": FakeButton()},
                 "credits": {
                     "back": FakeButton(),
                     "music_toggle_icon": FakeButton(),
@@ -280,12 +275,16 @@ class FakeGame(GameEventsMixin):
         self.game_over_panel = FakeOverlayPanel()
         self._resume_on_unpause = False
         self._has_saved_game_value = has_saved_game
+        self.play_page = SimpleNamespace(open=lambda: self.calls.append("play_page"))
         self.life_lost_feedback = FakeLifeLostFeedback()
         self.calls: list = []
 
     # -- stand-ins for GameSaveMixin / Game / Application ---------------------
     def _has_saved_game(self) -> bool:
         return self._has_saved_game_value
+
+    def select_save_slot(self, slot: int) -> None:
+        self.calls.append(f"select_save_slot {slot}")
 
     def apply_ui_scale(self) -> None:
         pass  # no pending UI scale resize here (tests/test_ui_scale.py)
@@ -387,8 +386,7 @@ def test_main_menu_play_with_a_saved_game_opens_play_menu():
 
     game._handle_main_menu_event(click_up())
 
-    assert game.panel_manager.current_panel == "play_menu"
-    assert "_start_new_game" not in game.calls
+    assert game.calls == ["play_page"]
 
 
 def test_main_menu_play_without_a_saved_game_starts_a_new_game():
@@ -397,7 +395,7 @@ def test_main_menu_play_without_a_saved_game_starts_a_new_game():
 
     game._handle_main_menu_event(click_up())
 
-    assert "_start_new_game" in game.calls
+    assert game.calls == ["select_save_slot 1", "_start_new_game"]
 
 
 def test_main_menu_credits_and_settings_and_exit():
@@ -415,36 +413,6 @@ def test_main_menu_credits_and_settings_and_exit():
     game3.panel_manager["main_menu"]["exit"].clicked = True
     game3._handle_main_menu_event(click_up())
     assert "on_exit_request" in game3.calls
-
-
-# ── play menu ────────────────────────────────────────────────────────────────
-
-
-def test_play_menu_continue_loads_the_saved_game():
-    game = FakeGame()
-    game.panel_manager["play_menu"]["continue_game"].clicked = True
-
-    game._handle_play_menu_event(click_up())
-
-    assert "_load_game" in game.calls
-
-
-def test_play_menu_new_game_starts_fresh():
-    game = FakeGame()
-    game.panel_manager["play_menu"]["new_game"].clicked = True
-
-    game._handle_play_menu_event(click_up())
-
-    assert "_start_new_game" in game.calls
-
-
-def test_play_menu_back_returns_to_main_menu():
-    game = FakeGame()
-    game.panel_manager["play_menu"]["back"].clicked = True
-
-    game._handle_play_menu_event(click_up())
-
-    assert game.panel_manager.current_panel == "main_menu"
 
 
 # ── credits ──────────────────────────────────────────────────────────────────

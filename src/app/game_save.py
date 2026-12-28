@@ -2,6 +2,7 @@ import logging
 from typing import TYPE_CHECKING, cast
 
 from app.game_events import SPEED_BUTTON_STATES
+from app.save_slots import SAVED_AT_KEY, SlotState, timestamp
 from app.shot_save import restore_shots, shots_to_save
 from gameplay.combat.enemy_factory import create_enemy
 from gameplay.combat.tank import Tank
@@ -14,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 class GameSaveMixin:
-    """Mid-game snapshot/restore via the shared SaveStore -- lets a player
+    """Mid-game snapshot/restore via the active slot's SaveStore (app.save_slots) -- lets a player
     leave the game panel and Continue exactly where they left off: enemy
     positions/HP/path progress, tower positions/levels/HP, wave-in-progress
     state, the shots in flight, and the economy (money/lives/level/speed).
@@ -31,8 +32,20 @@ class GameSaveMixin:
     cell the map now blocks, and `_enter_run()`.
     """
 
+    def select_save_slot(self, slot: int) -> None:
+        """The slot Continue loads from and the run is saved to (and deleted
+        from when lost). Raises ValueError for a broken one."""
+        self.save_store = self.save_slots.select(slot)
+
+    def delete_save_slot(self, slot: int) -> None:
+        try:
+            self.save_slots.delete(slot)
+        except OSError:
+            logger.warning("Couldn't delete save slot %d", slot, exc_info=True)
+
     def _has_saved_game(self) -> bool:
-        return self.save_store.exists()
+        """Whether any slot has something in it, a broken file included."""
+        return any(s.state is not SlotState.EMPTY for s in self.save_slots.summaries())
 
     # ── save ─────────────────────────────────────────────────────────────────
 
@@ -53,6 +66,7 @@ class GameSaveMixin:
         shots = shots_to_save(cast("Game", self))
         if shots:  # no key at all without one
             data["shots"] = shots
+        data[SAVED_AT_KEY] = timestamp()  # for the slot's line in the menu
         self.save_store.save(data)
 
     # ── load ─────────────────────────────────────────────────────────────────

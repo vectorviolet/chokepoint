@@ -28,6 +28,57 @@ object_templates:
     asset: btn
     hover: btn_hover
     nine_slice: 10
+  # The Play page's save slots (ui/dark_widgets.py): the card is the button,
+  # its texts are placed from its center and turn yellow or white when it is lit.
+  slot_card:
+    type: dark_card
+    size: [460, 470]
+  slot_delete:
+    type: dark_bin
+    size: [64, 64]
+  slot_round_text:
+    type: text
+    font: anton
+    font_size: 104
+    color: white
+    hover_color: [255, 204, 0]
+    anchor: center
+    position: [0, -30]
+    text_key: "play.round"
+    text_params: {level: 1}
+  slot_date_text:
+    type: text
+    font: fira_sans
+    font_size: 34
+    color: [190, 195, 200]
+    anchor: center
+    position: [0, 70]
+    text: ""
+  slot_new_text:
+    type: text
+    font: anton
+    font_size: 52
+    color: [190, 195, 200]
+    hover_color: white
+    anchor: center
+    position: [0, 75]
+    text_key: "menu.new_game"
+  slot_mark_text:
+    type: text
+    font: anton
+    font_size: 140
+    color: [190, 195, 200]
+    anchor: center
+    position: [0, -55]
+    text: "!"
+  slot_unreadable_text:
+    type: text
+    font: anton
+    font_size: 42
+    color: [190, 195, 200]
+    anchor: center
+    position: [0, 75]
+    text_key: "play.unreadable"
   # Settings page (src/app/settings_tabs.py, src/ui/settings_backdrop.py). The numbers
   # are for the 1920x1080 layout: the panel is at [190, 190], 1540x700, its tab
   # strip the left 300 px; the rows area (the tab groups) is the rest.
@@ -277,24 +328,87 @@ panels:
       ui_corner:
         position: [0, 0]
         size: WINDOW
-      play_menu_buttons:
-        layout: { direction: vertical, start: [CENTER, 300], spacing: 120 }
-        objects:
-          continue_game: { extends: btn-lg }
-          new_game:      { extends: btn-lg }
-          back:          { extends: btn-lg }
-
-      new_game_text:
-        extends: button_text
-        parent: new_game
-        text_key: "menu.new_game"
-      continue_game_text:
-        extends: button_text
-        parent: continue_game
-        text_key: "menu.continue"
+      # One card per save slot (app/play_page.py; 190..1730, Settings' panel's
+      # span), its texts and its bin. A card shows the run, a plus for a new
+      # one, or that its file can't be read.
+      slot1_card:
+        extends: slot_card
+        position: [190, 370]
+      slot1_round_text:
+        extends: slot_round_text
+        parent: slot1_card
+      slot1_date_text:
+        extends: slot_date_text
+        parent: slot1_card
+      slot1_new_text:
+        extends: slot_new_text
+        parent: slot1_card
+      slot1_mark_text:
+        extends: slot_mark_text
+        parent: slot1_card
+      slot1_unreadable_text:
+        extends: slot_unreadable_text
+        parent: slot1_card
+      slot1_delete:
+        extends: slot_delete
+        position: [570, 386]
+      slot2_card:
+        extends: slot_card
+        position: [730, 370]
+      slot2_round_text:
+        extends: slot_round_text
+        parent: slot2_card
+      slot2_date_text:
+        extends: slot_date_text
+        parent: slot2_card
+      slot2_new_text:
+        extends: slot_new_text
+        parent: slot2_card
+      slot2_mark_text:
+        extends: slot_mark_text
+        parent: slot2_card
+      slot2_unreadable_text:
+        extends: slot_unreadable_text
+        parent: slot2_card
+      slot2_delete:
+        extends: slot_delete
+        position: [1110, 386]
+      slot3_card:
+        extends: slot_card
+        position: [1270, 370]
+      slot3_round_text:
+        extends: slot_round_text
+        parent: slot3_card
+      slot3_date_text:
+        extends: slot_date_text
+        parent: slot3_card
+      slot3_new_text:
+        extends: slot_new_text
+        parent: slot3_card
+      slot3_mark_text:
+        extends: slot_mark_text
+        parent: slot3_card
+      slot3_unreadable_text:
+        extends: slot_unreadable_text
+        parent: slot3_card
+      slot3_delete:
+        extends: slot_delete
+        position: [1650, 386]
+      slots_full_text:
+        type: text
+        font: fira_sans
+        font_size: 30
+        color: white
+        position: [CENTER, 860]
+        text_key: "play.full"
+      back:  # where Settings' is, under the first card's left edge
+        extends: btn-sm
+        size: [300, 72]
+        position: [190, 914]
       back_text:
         extends: button_text
         parent: back
+        font_size: 34
         text_key: "common.back"
 
       music_toggle_button:
@@ -303,6 +417,68 @@ panels:
         position: [25, 25]
       music_toggle_icon:
         extends: music_toggle_icon
+
+      # The delete question (PlayPage shows it with `.active`): declared last,
+      # so it draws over the page.
+      delete_overlay:
+        position: [0, 0]
+        size: WINDOW
+        color: [0, 0, 0, 165]
+      delete_popup_bg:
+        type: dark_popup
+        position: [CENTER, CENTER]
+        size: [700, 440]
+      delete_title_text:
+        type: text
+        font: anton
+        font_size: 56
+        color: white
+        parent: delete_popup_bg
+        anchor: center
+        position: [0, -135]
+        text_key: "play.delete_title"
+      delete_info_text:
+        type: text
+        font: fira_sans_bold
+        font_size: 34
+        color: white
+        parent: delete_popup_bg
+        anchor: center
+        position: [0, -55]
+        text: ""
+      delete_warning_text:
+        type: text
+        font: fira_sans
+        font_size: 28
+        color: [190, 195, 200]
+        parent: delete_popup_bg
+        anchor: center
+        position: [0, 0]
+        text_key: "play.delete_warning"
+      delete_cancel:
+        type: dark_button
+        parent: delete_popup_bg
+        anchor: center
+        position: [-158, 120]
+        size: [285, 80]
+      delete_cancel_text:
+        extends: button_text
+        parent: delete_cancel
+        font_size: 40
+        text_key: "play.cancel"
+      delete_confirm:
+        type: outlined_button
+        parent: delete_popup_bg
+        anchor: center
+        position: [157, 120]
+        size: [285, 80]
+        asset: btn_active_2
+        nine_slice: 10
+      delete_confirm_text:
+        extends: button_text
+        parent: delete_confirm
+        font_size: 40
+        text_key: "play.delete"
 
   # The web build's Exit screen: the browser tab can't be closed by the game,
   # so Exit opens this instead. The same green panel as the pause menu, over the

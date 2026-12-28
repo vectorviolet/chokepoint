@@ -1050,3 +1050,71 @@ def test_the_hand_is_over_the_button_only_while_it_does_something(game):
     tap(game, UPGRADES_KEY)
     assert game.skill_bar.is_usable_at(game.skill_bar.arrow_rect.center)
     assert game._battle_cursor_target(at) is None
+
+
+# ── save slots ───────────────────────────────────────────────────────────────
+
+
+def strike_of(game) -> tuple:
+    """Everything a run knows of the strike, and what it has in the air."""
+    state = game.game_state.air_strike
+    return (
+        state.unlocked,
+        dict(state.levels),
+        state.cooldown_left_ms,
+        state.cooldown_total_ms,
+        state.angle,
+        [(tuple(p.position), p.angle) for p in planes(game)],
+        len(list(game.shots())),
+    )
+
+
+def assert_clean(game):
+    assert strike_of(game) == (False, dict.fromkeys(TRACKS, 1), 0, 0, 0, [], 0)
+    assert not game.aiming and not game.skill_bar.is_open
+    assert game.skill_bar.icon is game.skill_bar._icons[None]
+
+
+@pytest.mark.parametrize("left_while", ["flying", "aiming", "upgrading"])
+def test_the_strike_stays_in_its_own_save_slot(new_game, left_while):
+    game = new_game()
+    game.select_save_slot(1)
+    started(game)
+    unlocked(game, bombs=3, squadron=4, cooldown=2)
+    tap(game, KEY)
+    wheel(game, -2)
+    if left_while == "flying":
+        click(game, map_point(game))
+        game._set_started(True)
+        run(game, 2)
+        assert planes(game) and game.shots()
+        assert game.game_state.air_strike.cooldown_left_ms > 0
+    elif left_while == "aiming":
+        assert game.aiming
+    else:
+        tap(game, UPGRADES_KEY)
+        assert game.skill_bar.is_open
+    game._leave_run_for_main_menu(save=True)
+    first = strike_of(game)
+    assert first[0] and first[4] != 0
+
+    game.select_save_slot(2)
+    started(game)
+    frame(game)
+    assert_clean(game)
+    game._leave_run_for_main_menu(save=True)
+    assert "air_strike" not in game.save_store.load()
+
+    game.select_save_slot(1)
+    game._load_game()
+    assert strike_of(game) == first
+    assert not game.aiming and not game.skill_bar.is_open
+    keys = list(game.save_store.load())
+    after = ["air_strike", "shots"] if left_while == "flying" else ["air_strike"]
+    assert keys[keys.index("wave_manager") + 1 :] == [*after, "saved_at"]
+
+    # and in the other order: the clean run, loaded after the used one
+    game.select_save_slot(2)
+    game._load_game()
+    frame(game)
+    assert_clean(game)

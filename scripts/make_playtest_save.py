@@ -1,5 +1,5 @@
 """Writes a ready-made play-test save (issue #63) into a folder, normally a
-worktree's own saves/, so a PR can be play-tested at once with Continue:
+worktree's own saves/, so a PR can be play-tested at once from the first save slot:
 
     uv run python scripts/make_playtest_save.py --out saves
 
@@ -11,7 +11,7 @@ middle levels with one strike in flight toward the path by the entrance. --wreck
 default) adds N more towers that are already wrecks, on the tiles nearest
 the entrance, to try repairing and selling. --shots lets the battle run on
 until shots are in the air (adding a tank if none is on the path) and pauses
-there, to see them land after Continue. The settings: master,
+there, to see them land after loading the slot. The settings: master,
 music and SFX volume 0, music on, auto-pause off, Skip intro on, windowed.
 
 It builds all of this with the real game: a Game() whose saving is

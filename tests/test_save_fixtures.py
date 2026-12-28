@@ -34,10 +34,14 @@ Where each file comes from:
   `cleared_obstacles` key (issue #20, ADR 0014), written by that change's own
   code, run headless with an isolated save folder: a new run with a bush and a
   rock cleared and a missile tower on the rock's tile.
+- saved_at: not from a release. The first format with the `saved_at` key
+  (issue #22): the v1.1.0_wave_cleared run with that key added by
+  hand. None of the older files has it.
 """
 
 import json
 from collections import Counter
+from datetime import datetime
 from functools import partial
 from pathlib import Path
 
@@ -45,6 +49,7 @@ import pygame
 import pytest
 
 import app.game
+import app.save_slots
 from app.game import Game
 from gameplay.combat.wave_manager import WaveManager
 from pygamine import SaveStore
@@ -177,13 +182,19 @@ def load_fixture(game: Game, name: str) -> dict:
 
 
 def saved_data(game: Game) -> dict:
+    """What the game saves now, without `saved_at`: the time of writing, which
+    is the one value a save doesn't take from the run."""
     game._save_game()
-    return json.loads(game.save_store.path.read_text(encoding="utf-8"))
+    data = json.loads(game.save_store.path.read_text(encoding="utf-8"))
+    assert list(data)[-1] == "saved_at"
+    del data["saved_at"]
+    return data
 
 
 def with_migrated_strike(original: dict) -> dict:
     """What re-saving a released save writes: the old plane upgrade adds the
-    air strike's entry after the others (before the shots); nothing else changes."""
+    air strike's entry after the others (before the shots and the time of
+    writing); nothing else changes."""
     if original["game_state"]["plane_level"] != 2:
         return original
     strike = {
@@ -198,8 +209,9 @@ def with_migrated_strike(original: dict) -> dict:
         "money_earned": 0,
     }
     migrated = {**original, "air_strike": strike}
-    if "shots" in migrated:  # they stay the file's last key
-        migrated["shots"] = migrated.pop("shots")
+    for later in ("shots", "saved_at"):  # these stay behind it
+        if later in migrated:
+            migrated[later] = migrated.pop(later)
     return migrated
 
 
@@ -456,3 +468,16 @@ def test_the_cleared_obstacles_fixture_keeps_its_tower_and_saves_the_same_json(
     assert game.tilemap.buildable_grid[tower.row][tower.col]
     assert game.game_state.money == original["game_state"]["money"]  # no refund
     assert json.dumps(saved_data(game)) == json.dumps(original)
+
+
+def test_saving_writes_the_time_last(new_game, monkeypatch):
+    monkeypatch.setattr(app.save_slots, "now", lambda: datetime(2027, 1, 2, 3, 4, 5))
+    game = new_game()
+    original = load_fixture(game, "saved_at")
+    assert original["saved_at"] == "2026-12-28T14:03:00"
+    game._save_game()
+    saved = json.loads(game.save_store.path.read_text(encoding="utf-8"))
+    expected = with_migrated_strike(original)  # the file has the old upgrade
+    assert list(saved) == list(expected)
+    assert list(saved)[-2:] == ["air_strike", "saved_at"]
+    assert saved == {**expected, "saved_at": "2027-01-02T03:04:05"}

@@ -346,44 +346,40 @@ def test_the_four_looks_differ_and_an_empty_box_never_outshines_a_checked_one(ga
 # ── the Play and Credits pages (#234) ─────────────────────────────────────────
 
 
-def test_the_play_page_has_no_title_and_continue_sits_where_play_does(game):
-    main = game.panel_manager["main_menu"]
+def test_the_play_page_has_no_title_and_back_is_where_settings_has_it(game):
     play = game.panel_manager["play_menu"]
     assert "play_menu_title_text" not in play
-    assert play["continue_game"].rect.topleft == main["play"].rect.topleft
-    step = main["credits"].rect.top - main["play"].rect.top
-    assert play["new_game"].rect.top - play["continue_game"].rect.top == step
-    assert play["back"].rect.top - play["new_game"].rect.top == step
-    assert play["back"].rect.topleft == main["settings"].rect.topleft
+    assert play["back"].rect == game.panel_manager["settings"]["back"].rect
+    assert play["back"].rect.left == play["slot1_card"].rect.left
 
 
-def test_one_click_on_play_never_also_clicks_continue(game, monkeypatch):
-    monkeypatch.setattr(game, "_has_saved_game", lambda: True)
+def test_one_click_on_play_never_also_clicks_a_card(game, monkeypatch):
+    game.save_slots.store(1).save({"game_state": {"level": 3}})
     monkeypatch.setattr(game, "_load_game", lambda: pytest.fail("Continue clicked"))
     monkeypatch.setattr(game, "_start_new_game", lambda: pytest.fail("New game"))
     play = game.panel_manager["main_menu"]["play"].rect.center
     click(game, play)
     assert game.panel_manager.current_panel == "play_menu"
-    # The mouse rests on Continue now; the release that opened the page is gone.
+    # The mouse rests on a card now; the release that opened the page is gone.
     game.update()
     assert game.panel_manager.current_panel == "play_menu"
 
 
-def test_one_click_on_back_never_also_opens_settings(game, monkeypatch):
-    game.panel_manager.current_panel = "play_menu"
+def test_one_click_on_back_never_also_clicks_the_main_menu(game):
+    game.play_page.open()
     click(game, game.panel_manager["play_menu"]["back"].rect.center)
     assert game.panel_manager.current_panel == "main_menu"
     game.update()
-    assert game.panel_manager.current_panel == "main_menu"  # not Settings
+    assert game.panel_manager.current_panel == "main_menu"
 
 
-def test_a_second_click_on_the_same_place_does_continue(game, monkeypatch):
-    monkeypatch.setattr(game, "_has_saved_game", lambda: True)
+def test_a_second_click_on_a_card_does_continue(game, monkeypatch):
+    game.save_slots.store(1).save({"game_state": {"level": 3}})
     loaded = []
     monkeypatch.setattr(game, "_load_game", lambda: loaded.append(1))
     click(game, game.panel_manager["main_menu"]["play"].rect.center)
     assert loaded == []
-    click(game, game.panel_manager["play_menu"]["continue_game"].rect.center)
+    click(game, game.panel_manager["play_menu"]["slot1_card"].rect.center)
     assert loaded == [1]
 
 

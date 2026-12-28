@@ -18,7 +18,16 @@ menu:
   settings: "SETTINGS"
   exit: "EXIT"
   new_game: "NEW GAME"
-  continue: "CONTINUE"
+
+play:
+  # The save slots (app/play_page.py).
+  round: "ROUND {level}"
+  unreadable: "UNREADABLE SAVE"
+  full: "Delete a run to start a new game."
+  delete_title: "DELETE THIS RUN?"
+  delete_warning: "This can't be undone."
+  delete: "DELETE"
+  cancel: "CANCEL"
 
 credits:
   developer: "Developer"
@@ -113,6 +122,7 @@ keys:
   num: "NUM {number}"
 
 format:
+  date: "{month}/{day}/{year}"
   decimal_separator: "."
   upper_from: ""
   upper_to: ""

@@ -28,7 +28,7 @@ uv run python scripts/make_playtest_save.py --out saves
 uv run python __main__.py
 ```
 
-Press **Continue** for a paused round-10 run with $100,000, towers at every level and muted
+Press **Play**, then the first card, for a paused round-10 run with $100,000, towers at every level and muted
 audio. The generator always refuses the main checkout's real saves. Replacing existing
 generated files in the worktree requires `--overwrite`.
 

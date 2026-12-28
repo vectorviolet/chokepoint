@@ -39,7 +39,7 @@ Grab a ready-to-play build for your OS from [itch.io](https://umutcanekinci.itch
 
 </details>
 
-**Where your saves are.** The downloaded game keeps its settings and saved run in your user-data folder, so they survive an uninstall or an update: `%APPDATA%\VectorViolet\chokepoint\saves` on Windows, `~/Library/Application Support/VectorViolet/chokepoint/saves` on macOS, `~/.local/share/VectorViolet/chokepoint/saves` on Linux (`$XDG_DATA_HOME` if set). In the browser they are in the browser's local storage. Running from source keeps them in a `saves/` folder in the project. Saves from older downloads are not moved over: they are in the `saves` folder inside the old game folder (`chokepoint\_internal\saves` in the Windows zip, inside the app bundle on macOS, `chokepoint/_internal/saves` on Linux); copy `save.json` and `settings.json` into the new folder by hand if you want them. Installing over an old unzipped folder removes them.
+**Where your saves are.** The downloaded game keeps its settings and saved runs (`save.json`, `save_2.json`, `save_3.json`, one per slot) in your user-data folder, so they survive an uninstall or an update: `%APPDATA%\VectorViolet\chokepoint\saves` on Windows, `~/Library/Application Support/VectorViolet/chokepoint/saves` on macOS, `~/.local/share/VectorViolet/chokepoint/saves` on Linux (`$XDG_DATA_HOME` if set). In the browser they are in the browser's local storage. Running from source keeps them in a `saves/` folder in the project. Saves from older downloads are not moved over: they are in the `saves` folder inside the old game folder (`chokepoint\_internal\saves` in the Windows zip, inside the app bundle on macOS, `chokepoint/_internal/saves` on Linux); copy `save.json` and `settings.json` into the new folder by hand if you want them. Installing over an old unzipped folder removes them.
 
 ## Logs
 
@@ -51,7 +51,7 @@ The game keeps a log of each session (the last 10), with the traceback if it cra
 - An air strike skill with a cooldown: pick a tile and a direction, and a squadron bombs across the map in formation; upgrade its bombs, its planes and its cooldown.
 - Obstacles you can pay to clear, opening new build tiles.
 - Armed tanks that shoot back and can knock out your towers: repair the wrecks or sell them.
-- 25 rounds, a victory screen, then endless mode; runs are saved and can be continued.
+- 25 rounds, a victory screen, then endless mode; runs are saved in three slots and can be continued.
 - Game speed x1, x2 and x4, auto-pause between rounds and continuous placement.
 - A live battle plays itself behind the main menu.
 - Kill rewards, hit flashes, explosions and rubble, with a "reduce flashing" setting.

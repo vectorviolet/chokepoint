@@ -70,7 +70,7 @@ Windows: run chokepoint.exe. The game isn't code-signed, so the first launch may
 macOS: open Chokepoint.app. The app isn't signed, so macOS blocks the first launch: open System Settings > Privacy & Security, click Open Anyway next to Chokepoint, then Open.
 Linux: run ./chokepoint/chokepoint from the unzipped folder.
 
-Your run is saved automatically (the browser version saves in your browser, so clearing the site's data erases it). Press CONTINUE to resume it.
+Your run is saved automatically (the browser version saves in your browser, so clearing the site's data erases it). There are three save slots: press PLAY and click a run to resume it.
 ```
 
 ## Screenshots

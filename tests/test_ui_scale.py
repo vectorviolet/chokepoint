@@ -592,11 +592,7 @@ def test_the_credits_back_is_the_size_of_settings_back(game):
             == settings(game)["back_text"].font.get_height()
         )
         play = game.panel_manager["play_menu"]
-        assert (
-            play["back"].rect.size
-            == play["new_game"].rect.size
-            == play["continue_game"].rect.size
-        )
+        assert play["back"].rect == settings_back, step  # its place too
 
 
 def test_localization_is_untouched_by_a_rescale(game):
