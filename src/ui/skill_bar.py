@@ -1,0 +1,477 @@
+"""The skills' buttons in a battle's bottom-right corner, and the air strike's
+upgrade panel above its button.
+
+Drawn in code, not from config/panels.yaml: a round button with a clock-style
+cooldown sweep has no panel object. All sizes are those of the authored
+1920x1080 layout times `ui_scale`, measured from the canvas's bottom-right
+corner, so the bar follows the UI scale and a resize. Looks and clicks only:
+what a click does is app.skill_events'.
+
+`rect` and `visible` are what ui.hud_slide moves and hides: everything of the
+button is placed from `rect`. A second skill would take the slot to the left
+(`SKILLS`).
+"""
+
+import math
+
+import pygame
+from pygamine import ALPHA_BLIT, AssetManager, nine_slice_scale
+from pygamine.util.localization import tr
+
+from app.key_bindings import TOWER_ACTIONS, KeyBindings
+from app.key_names import key_label
+from domain.air_strike import TRACKS
+from gameplay.air_strike import AirStrikeControl
+from ui.game_hud import grayed
+from ui.keycaps import fit_text
+from ui.tower_info import lighter
+from util.text import money
+
+# The skills, rightmost first, by the key that uses each.
+SKILLS = ("air_strike",)
+# What handle_event() reports clicked; else a track of the upgrade panel.
+SKILL = "skill"
+ARROW = "arrow"
+
+# Authored px (ui_scale 1).
+RADIUS = 68
+SLOT_WIDTH = 190
+MARGIN = 36  # from the canvas's right and bottom edges
+PRICE_HEIGHT = 40  # the price under a locked button
+BADGE_RADIUS = 20
+ARROW_RADIUS = 24
+PANEL_WIDTH = 540
+PANEL_PADDING = 22
+TITLE_HEIGHT = 54
+ROW_HEIGHT = 66
+BUY_SIZE = (158, 52)
+BUTTON_CORNER = 9  # the nine-slice corner of the buttons' picture
+PIP_SIZE = (30, 22)
+PIP_GAP = 9
+PIPS_X = 222
+SWEEP_STEPS = 180
+PULSE_MS = 700
+
+GREEN = (24, 168, 112)
+GREEN_LIT = (48, 196, 140)
+GRAY = (110, 110, 110)
+RIM = (235, 245, 240)
+AIM_RIM = (255, 205, 40)
+PANEL_BG = (50, 50, 50, 215)
+PIP_ON = (255, 205, 40)
+PIP_OFF = (105, 105, 105)
+WHITE = (255, 255, 255)
+LABEL = (200, 200, 200)
+MONEY_OK = (0, 255, 0)
+MONEY_SHORT = (255, 40, 40)
+
+
+class _Button:
+    """What a tooltip hovers: the round button where it is now."""
+
+    def __init__(self, bar: "SkillBar") -> None:
+        self._bar = bar
+
+    @property
+    def active(self) -> bool:
+        return self._bar.visible
+
+    @property
+    def rect(self) -> pygame.Rect:
+        return self._bar.button_rect
+
+
+class SkillBar:
+    def __init__(
+        self,
+        assets: AssetManager,
+        strike: AirStrikeControl,
+        key_bindings: KeyBindings,
+        canvas: tuple[int, int],
+        ui_scale: float,
+    ) -> None:
+        self._assets = assets
+        self._strike = strike
+        self._key_bindings = key_bindings
+        self.visible = True  # ui.hud_slide hides it
+        self.aiming = False
+        self.reduce_flashing = False
+        self.button = _Button(self)
+        self.layout(canvas, ui_scale)
+        self.reset()
+
+    def reset(self) -> None:
+        """A new or loaded run."""
+        self.is_open = False  # the upgrade panel
+        self._pressed: str | None = None
+        self._mouse: tuple | None = None
+        self._pulse_left = 0.0
+        self._was_ready = self._strike.state.is_ready
+
+    # ── layout ────────────────────────────────────────────────────────────────
+
+    def _px(self, value: float) -> int:
+        return max(1, round(value * self._scale))
+
+    def layout(self, canvas: tuple[int, int], ui_scale: float) -> None:
+        self._canvas = canvas
+        self._scale = ui_scale
+        radius, margin = self._px(RADIUS), self._px(MARGIN)
+        overhang = self._px(ARROW_RADIUS) // 2
+        size = (
+            2 * radius + 2 * overhang,
+            2 * radius + overhang + self._px(PRICE_HEIGHT),
+        )
+        self.rect = pygame.Rect((0, 0), size)
+        self.rect.bottomright = (canvas[0] - margin + overhang, canvas[1] - margin // 2)
+        self._fonts: dict[tuple[str, int], pygame.font.Font] = {}
+        self._texts: dict[tuple, pygame.Surface] = {}
+        self._sweeps: dict[int, pygame.Surface] = {}
+        self._buy_looks = self._make_buy_looks()
+        self._icons = self._make_icons()
+
+    @property
+    def button_rect(self) -> pygame.Rect:
+        radius = self._px(RADIUS)
+        overhang = self._px(ARROW_RADIUS) // 2
+        return pygame.Rect(
+            self.rect.left + overhang, self.rect.top + overhang, 2 * radius, 2 * radius
+        )
+
+    @property
+    def arrow_rect(self) -> pygame.Rect:
+        """The up-arrow on the button's upper right; only once unlocked."""
+        radius = self._px(ARROW_RADIUS)
+        rect = pygame.Rect(0, 0, 2 * radius, 2 * radius)
+        rect.topright = self.rect.topright
+        return rect
+
+    @property
+    def panel_rect(self) -> pygame.Rect:
+        height = TITLE_HEIGHT + ROW_HEIGHT * len(TRACKS) + PANEL_PADDING
+        rect = pygame.Rect(0, 0, self._px(PANEL_WIDTH), self._px(height))
+        rect.bottomright = (self.rect.right, self.rect.top - self._px(12))
+        return rect
+
+    def buy_rect(self, track: str) -> pygame.Rect:
+        panel = self.panel_rect
+        rect = pygame.Rect((0, 0), (self._px(BUY_SIZE[0]), self._px(BUY_SIZE[1])))
+        row = TITLE_HEIGHT + ROW_HEIGHT * TRACKS.index(track) + ROW_HEIGHT / 2
+        rect.midright = (
+            panel.right - self._px(PANEL_PADDING),
+            panel.top + self._px(row),
+        )
+        return rect
+
+    # ── input ─────────────────────────────────────────────────────────────────
+
+    def open_panel(self) -> None:
+        self.is_open = True
+
+    def close_panel(self) -> None:
+        self.is_open = False
+
+    def open_allowed(self, unlocked: bool) -> None:
+        if not unlocked:
+            self.close_panel()
+
+    def cancel_press(self) -> None:
+        """Something came between a press and its release."""
+        self._pressed = None
+
+    def clear_hover(self) -> None:
+        self._mouse = None
+
+    def target_at(self, position: tuple) -> str | None:
+        """SKILL, ARROW or a track whose buy button is at `position`."""
+        if not self.visible:
+            return None
+        if self.is_open:
+            for track in TRACKS:
+                if self.buy_rect(track).collidepoint(position):
+                    return track
+        if self._strike.state.unlocked and self.arrow_rect.collidepoint(position):
+            return ARROW
+        button = self.button_rect
+        if math.dist(button.center, position) <= button.width / 2:
+            return SKILL
+        return None
+
+    def is_over(self, position: tuple) -> bool:
+        """Whether `position` is on the bar, so the map beneath takes no click."""
+        if not self.visible:
+            return False
+        if self.is_open and self.panel_rect.collidepoint(position):
+            return True
+        return self.target_at(position) is not None
+
+    def is_usable_at(self, position: tuple) -> bool:
+        """Whether a click at `position` would do something (the hand cursor)."""
+        target = self.target_at(position)
+        if target is None:
+            return False
+        if target == ARROW:
+            return True
+        if target != SKILL:
+            return self._strike.next_price(target) is not None
+        state = self._strike.state
+        if not state.unlocked:
+            return self._can_pay(self._strike.config.price)
+        return self.aiming or state.is_ready
+
+    def handle_event(self, event, position: tuple) -> tuple[bool, str | None]:
+        """(whether the event was the bar's, what a finished click was on).
+        A click is a left press and release on the same thing."""
+        if event.type == pygame.MOUSEMOTION:
+            self._mouse = position
+        if event.type == pygame.WINDOWFOCUSLOST:
+            self.cancel_press()
+        if event.type not in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+            return False, None
+        self._mouse = position
+        if event.button != 1:
+            return False, None
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            self._pressed = self.target_at(position)
+            return self.is_over(position), None
+        pressed, self._pressed = self._pressed, None
+        clicked = self.target_at(position)
+        return self.is_over(position), clicked if clicked == pressed else None
+
+    def update(self, frame_ms: float) -> None:
+        ready = self._strike.state.is_ready
+        if ready and not self._was_ready and not self.reduce_flashing:
+            self._pulse_left = PULSE_MS
+        self._was_ready = ready
+        self._pulse_left = max(0.0, self._pulse_left - frame_ms)
+
+    # ── drawing ───────────────────────────────────────────────────────────────
+
+    def _can_pay(self, price: int) -> bool:
+        return self._strike.money >= price
+
+    def _font(self, key: str, size: int) -> pygame.font.Font:
+        font = self._fonts.get((key, size))
+        if font is None:
+            font = pygame.font.Font(self._assets.font_path(key), size)
+            self._fonts[(key, size)] = font
+        return font
+
+    def _text(
+        self, text: str, key: str, size: int, color, max_width: int = 10_000
+    ) -> pygame.Surface:
+        cache_key = (text, key, size, color, max_width)
+        image = self._texts.get(cache_key)
+        if image is None:
+            image = self._texts[cache_key] = fit_text(
+                lambda points: self._font(key, points),
+                text,
+                color,
+                max_width,
+                self._px(size),
+                self._px(size / 2),
+            )
+        return image
+
+    def _make_buy_looks(self) -> dict[str, pygame.Surface]:
+        size = (self._px(BUY_SIZE[0]), self._px(BUY_SIZE[1]))
+        corner = min(BUTTON_CORNER, size[1] // 2)
+        button = nine_slice_scale(self._assets.get_image("btn"), size, corner)
+        maxed = pygame.transform.smoothscale(
+            self._assets.get_image("btn_max"), (self._px(104), self._px(52))
+        )
+        full = pygame.Surface(size, pygame.SRCALPHA)
+        full.blit(maxed, maxed.get_rect(center=full.get_rect().center))
+        return {
+            "normal": button,
+            "lit": lighter(button),
+            "short": grayed(button),
+            "maxed": full,
+        }
+
+    def _make_icons(self) -> dict[bool, pygame.Surface]:
+        """The plane on the button, nose up; gray while locked."""
+        plane = pygame.transform.rotate(self._assets.get_image("tower_4_lvl1"), 90)
+        size = self._px(RADIUS * 1.35)
+        plane = pygame.transform.smoothscale(plane, (size, size))
+        return {True: plane, False: grayed(plane)}
+
+    def draw(self, surface: pygame.Surface) -> None:
+        if self.rect.top >= self._canvas[1]:
+            return  # slid out
+        state = self._strike.state
+        button = self.button_rect
+        self._draw_button(surface, button)
+        self._draw_badge(surface, button)
+        if state.unlocked:
+            self._draw_arrow(surface)
+        else:
+            self._draw_price(surface, button)
+        if self.is_open:
+            self._draw_panel(surface)
+
+    def _draw_button(self, surface: pygame.Surface, button: pygame.Rect) -> None:
+        state = self._strike.state
+        radius = button.width // 2
+        hovered = self._mouse is not None and self.target_at(self._mouse) == SKILL
+        fill = GRAY
+        if state.unlocked:
+            fill = GREEN_LIT if hovered and state.is_ready else GREEN
+        elif hovered and self._can_pay(self._strike.config.price):
+            fill = (135, 135, 135)
+        pygame.draw.circle(surface, fill, button.center, radius)
+        icon = self._icons[state.unlocked]
+        surface.blit(icon, icon.get_rect(center=button.center))
+        if state.cooldown_left_ms > 0:
+            self._draw_cooldown(surface, button)
+        rim = AIM_RIM if self.aiming else RIM
+        width = self._px(7 if self.aiming else 4)
+        pygame.draw.circle(surface, rim, button.center, radius, width)
+        if self._pulse_left > 0:
+            done = 1 - self._pulse_left / PULSE_MS
+            grow = self._px(4 + 16 * done)
+            pygame.draw.circle(
+                surface,
+                RIM,
+                button.center,
+                radius + grow,
+                max(1, self._px(8 * (1 - done))),
+            )
+
+    def _draw_cooldown(self, surface: pygame.Surface, button: pygame.Rect) -> None:
+        state = self._strike.state
+        total = max(state.cooldown_total_ms, state.cooldown_left_ms)
+        step = math.ceil(SWEEP_STEPS * state.cooldown_left_ms / total)
+        surface.blit(self._sweep(step, button.width), button, special_flags=ALPHA_BLIT)
+        seconds = math.ceil(state.cooldown_left_ms / 1000)
+        label = self._text(str(seconds), "anton", 58, WHITE)
+        surface.blit(label, label.get_rect(center=button.center))
+
+    def _sweep(self, step: int, size: int) -> pygame.Surface:
+        """The shade over the part of the cooldown still to run: a clock's hand
+        going round from the top."""
+        image = self._sweeps.get(step)
+        if image is None:
+            image = self._sweeps[step] = pygame.Surface((size, size), pygame.SRCALPHA)
+            color = (0, 20, 15, 190)
+            radius = size / 2
+            if step >= SWEEP_STEPS:
+                pygame.draw.circle(image, color, (radius, radius), radius)
+                return image
+            first = 1 - step / SWEEP_STEPS
+            points = [(radius, radius)]
+            for i in range(step + 1):
+                angle = math.tau * (first + i / SWEEP_STEPS) - math.pi / 2
+                points.append(
+                    (
+                        radius + radius * math.cos(angle),
+                        radius + radius * math.sin(angle),
+                    )
+                )
+            pygame.draw.polygon(image, color, points)
+        return image
+
+    def _draw_badge(self, surface: pygame.Surface, button: pygame.Rect) -> None:
+        """The key that uses the skill, as on the tower bar."""
+        radius = self._px(BADGE_RADIUS)
+        key = self._key_bindings.key_for(TOWER_ACTIONS[-1])
+        label = self._text(key_label(key), "anton", 24, WHITE, button.width)
+        badge = pygame.Rect(
+            0, 0, max(2 * radius, label.get_width() + radius), 2 * radius
+        )
+        inset = button.width * 0.12
+        badge.center = (round(button.left + inset), round(button.top + inset))
+        pygame.draw.rect(surface, (30, 30, 30), badge, border_radius=radius)
+        pygame.draw.rect(surface, WHITE, badge, self._px(2), border_radius=radius)
+        surface.blit(label, label.get_rect(center=badge.center))
+
+    def _draw_arrow(self, surface: pygame.Surface) -> None:
+        arrow = self.arrow_rect
+        radius = arrow.width // 2
+        hovered = self._mouse is not None and self.target_at(self._mouse) == ARROW
+        pygame.draw.circle(
+            surface, GREEN_LIT if hovered else (45, 45, 45), arrow.center, radius
+        )
+        pygame.draw.circle(
+            surface, AIM_RIM if self.is_open else RIM, arrow.center, radius, self._px(3)
+        )
+        x, y = arrow.center
+        wide, tall = radius * 0.5, radius * 0.3
+        pygame.draw.lines(
+            surface,
+            WHITE,
+            False,
+            [(x - wide, y + tall), (x, y - tall), (x + wide, y + tall)],
+            self._px(5),
+        )
+
+    def _draw_price(self, surface: pygame.Surface, button: pygame.Rect) -> None:
+        price = self._strike.config.price
+        color = MONEY_OK if self._can_pay(price) else MONEY_SHORT
+        label = self._text(money(price), "fira_sans_bold", 24, color)
+        plate = label.get_rect(midtop=(button.centerx, button.bottom + self._px(4)))
+        plate = plate.inflate(self._px(20), self._px(4))
+        self._fill(surface, plate, (30, 30, 30, 200))
+        surface.blit(label, label.get_rect(center=plate.center))
+
+    @staticmethod
+    def _fill(surface: pygame.Surface, rect: pygame.Rect, color) -> None:
+        plate = pygame.Surface(rect.size, pygame.SRCALPHA)
+        plate.fill(color)
+        surface.blit(plate, rect, special_flags=ALPHA_BLIT)
+
+    def _draw_panel(self, surface: pygame.Surface) -> None:
+        panel = self.panel_rect
+        padding = self._px(PANEL_PADDING)
+        self._fill(surface, panel, PANEL_BG)
+        title = self._text(
+            tr("air_strike.title"),
+            "fira_sans_bold",
+            32,
+            WHITE,
+            panel.width - 2 * padding,
+        )
+        surface.blit(
+            title,
+            title.get_rect(
+                midleft=(
+                    panel.left + padding,
+                    panel.top + self._px(TITLE_HEIGHT / 2 + 4),
+                )
+            ),
+        )
+        for track in TRACKS:
+            self._draw_row(surface, track, panel.left + padding)
+
+    def _draw_row(self, surface: pygame.Surface, track: str, left: int) -> None:
+        buy = self.buy_rect(track)
+        name = self._text(
+            tr(f"air_strike.{track}"),
+            "fira_sans",
+            27,
+            LABEL,
+            self._px(PIPS_X - PANEL_PADDING - 8),
+        )
+        surface.blit(name, name.get_rect(midleft=(left, buy.centery)))
+        level = self._strike.state.levels[track]
+        for i in range(self._strike.config.max_level(track) - 1):
+            pip = pygame.Rect(0, 0, self._px(PIP_SIZE[0]), self._px(PIP_SIZE[1]))
+            x = self.panel_rect.left + self._px(PIPS_X + i * (PIP_SIZE[0] + PIP_GAP))
+            pip.midleft = (x, buy.centery)
+            pygame.draw.rect(
+                surface, PIP_ON if i < level - 1 else PIP_OFF, pip, 0, self._px(5)
+            )
+        self._draw_buy(surface, track, buy)
+
+    def _draw_buy(self, surface: pygame.Surface, track: str, buy: pygame.Rect) -> None:
+        price = self._strike.next_price(track)
+        if price is None:
+            surface.blit(self._buy_looks["maxed"], buy, special_flags=ALPHA_BLIT)
+            return
+        short = not self._can_pay(price)
+        hovered = self._mouse is not None and self.target_at(self._mouse) == track
+        look = "short" if short else "lit" if hovered else "normal"
+        surface.blit(self._buy_looks[look], buy, special_flags=ALPHA_BLIT)
+        color = MONEY_SHORT if short else WHITE
+        label = self._text(money(price), "fira_sans_bold", 26, color, buy.width - 8)
+        surface.blit(label, label.get_rect(center=buy.center))

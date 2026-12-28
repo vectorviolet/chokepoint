@@ -2,16 +2,15 @@ from collections.abc import Callable
 
 import pygame
 
-from domain.game_state import PLANE_TYPE, GameState, TowerConfig
+from domain.game_state import GameState, TowerConfig
 from pygamine import PanelManager
 from ui.odometer import Odometer
 from util.text import money
 
-BUY_BUTTONS = tuple(f"buy_tower_{i + 1}" for i in range(4))
-PLANE_UPGRADE = "upgrade_plane_button"
+BUY_BUTTONS = tuple(f"buy_tower_{i + 1}" for i in range(3))
 REPAIR_ALL = "repair_all_button"
-MAXED = "maxed"  # the plane upgrade's state once bought
-# The usable look of the plane upgrade and Repair all buttons (config/panels.yaml).
+MAXED = "maxed"  # a top-level upgrade button's state: it ignores clicks
+# The usable look of the Repair all button (config/panels.yaml).
 READY = "ready"
 # The money counter's flash when an unaffordable tower is picked: red and
 # white in turn, FLASH_STEP_MS each, for FLASH_MS (real time).
@@ -97,33 +96,6 @@ class GameHUD:
         game_state.add_level_listener(self._on_level_changed)
         game_state.add_lives_listener(self._on_lives_changed)
 
-    def _bind_plane_upgrade(self, panel_manager: PanelManager) -> None:
-        """The plane-upgrade button and its icon each get a grayed copy of
-        their look, the buy buttons' disabled one, shown while the upgrade is
-        unaffordable. The maxed look (yellow button, full-color icon) is a
-        state of their own in config/panels.yaml (see refresh_plane_upgrade)."""
-        self._plane_upgrade_button = panel_manager["game"][PLANE_UPGRADE]
-        self._plane_upgrade_icon = panel_manager["game"]["upgrade_plane_button_icon"]
-        button = self._plane_upgrade_button
-        icon = self._plane_upgrade_icon
-        for obj in (button, icon):
-            obj.add_surface(disabled_state(None), grayed(obj.images[None]))
-        # The grayed look has no hover picture, and the button has none of its
-        # own to fall back to, so it stays gray under the mouse.
-
-    def refresh_plane_upgrade(self) -> None:
-        """The plane-upgrade button and its icon: grayed like a buy button while
-        the upgrade is unaffordable, and in the yellow maxed look for good
-        (clicks do nothing) once planes are upgraded. Maxed wins over
-        unaffordable."""
-        if self._game_state.planes_upgraded:
-            state = MAXED
-        elif self._game_state.money < self._tower_config.plane_upgrade_price:
-            state = disabled_state(None)
-        else:
-            state = READY
-        _show_look(self._plane_upgrade_button, self._plane_upgrade_icon, state)
-
     def _bind_repair_all(self, panel_manager: PanelManager) -> None:
         """The Repair all button and its wrench get a grayed copy of their look
         (see refresh_repair_all); the price under them is shown or hidden."""
@@ -165,17 +137,11 @@ class GameHUD:
                 button.add_surface(disabled_state(state), grayed(image))
 
     def refresh_buy_buttons(self) -> None:
-        """Shows each buy button grayed while its tower is unaffordable; the
-        plane's in its level-2 look once planes are upgraded."""
+        """Shows each buy button grayed while its tower is unaffordable."""
         money = self._game_state.money
         for i, button in enumerate(self.buy_buttons):
-            look = (
-                "lvl2"
-                if i + 1 == PLANE_TYPE and self._game_state.planes_upgraded
-                else None
-            )
             affordable = money >= self._tower_config.buy_price(i + 1)
-            state = look if affordable else disabled_state(look)
+            state = None if affordable else disabled_state(None)
             if button.state != state:  # each kill pays: skip needless redraws
                 button.set_state(state)
 
@@ -321,7 +287,6 @@ class GameHUD:
             )
         self._color_coin_text()
         self.refresh_buy_buttons()
-        self.refresh_plane_upgrade()
         self.refresh_repair_all()
 
     def _set_fee_texts(self) -> None:
@@ -362,8 +327,7 @@ class GameHUD:
         self._bind_odometer()
         self.level_text = panel_manager["game"]["level_text"]
         self._bind_buy_buttons(panel_manager)
-        self.fee_texts = [panel_manager["game"][f"fee_text_{i + 1}"] for i in range(4)]
+        self.fee_texts = [panel_manager["game"][f"fee_text_{i + 1}"] for i in range(3)]
         self._set_fee_texts()
-        self._bind_plane_upgrade(panel_manager)
         self._bind_repair_all(panel_manager)
         self.refresh()

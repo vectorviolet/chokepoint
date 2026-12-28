@@ -150,6 +150,8 @@ class GameEventsMixin:
         if self.activate(panel["menu_button"], event):
             self._open_pause_menu()
             return
+        if self._handle_aim_wheel(event):
+            return  # the wheel turns the route: it doesn't zoom too
         if self.key_bindings.is_action(event, "hide_hud"):
             self.hud_slide.toggle()
         position = self._canvas_position(event)
@@ -170,13 +172,14 @@ class GameEventsMixin:
             and event.button == 3
             and self._right_dragged
         )
-        self.tower_controller.handle_event(
-            event, self.mouse.position, ended_drag=ended_drag
-        )
+        if not self._handle_skill_event(event, ended_drag):
+            self.tower_controller.handle_event(
+                event, self.mouse.position, ended_drag=ended_drag
+            )
+        self._end_aim_for_placement()
         self._handle_tower_action_buttons(event)
         self._handle_tower_action_keys(event)
         self._handle_clear_button(event)
-        self._handle_upgrade_plane_button(event)
         self._handle_repair_all_button(event)
         self._handle_start_pause(event)
         self._handle_auto_pause_toggle(event)
@@ -352,49 +355,11 @@ class GameEventsMixin:
         ):
             self._action_press = None
 
-    def _handle_upgrade_plane_button(self, event) -> None:
-        """The HUD's plane-upgrade button, or a press of its key (U): the same action
-        either way (_upgrade_planes). Like the other hotkeys, U works while
-        the HUD is hidden, ignores key repeat and Ctrl/Alt/Meta chords, and
-        waits while a popup or the pause menu has the input (they return
-        before this is reached)."""
-        button = self.panel_manager["game"]["upgrade_plane_button"]
-        is_hotkey = self._is_plain_press(event, "upgrade_planes")
-        if self.activate(button, event, sound=False) or is_hotkey:
-            self._upgrade_planes(button)
-
-    def _upgrade_planes(self, button) -> None:
-        """The plane upgrade from the button or the U key: buys the upgrade with
-        its click sound, or plays the denied sound and flashes the money
-        counter if it's unaffordable. Nothing at all once it's bought (the
-        button is grayed)."""
-        if self.game_state.planes_upgraded:
-            return  # maxed: grayed, and a click does nothing (not even a sound)
-        if not self._buy_plane_upgrade():
-            self._deny_purchase()  # the denied sound only, like a refused tower pick
-            return
-        self.play_click(button)
-
-    def _buy_plane_upgrade(self) -> bool:
-        """The plane upgrade: every plane flies at level 2 from now on, for its
-        price. False, and nothing changes, if it's already bought or not
-        affordable. The HUD button and the balance simulator both buy it
-        through here."""
-        if self.game_state.planes_upgraded:
-            return False
-        price = self.tower_config.plane_upgrade_price
-        if self.game_state.money < price:
-            return False
-        # plane_level first: the money listener then shows the plane's buy
-        # button in its lvl2 look and the plane-upgrade button maxed.
-        self.game_state.plane_level = 2
-        self.game_state.decrease_money(price)
-        return True
-
     def _handle_repair_all_button(self, event) -> None:
         """The HUD's Repair all button, or a press of its key (R): the same
-        action either way (_repair_all), under the same rules as the plane
-        upgrade's button and key."""
+        action either way (_repair_all). Like the other hotkeys, the key works
+        while the HUD is hidden, ignores key repeat and Ctrl/Alt/Meta chords,
+        and waits while a popup or the pause menu has the input."""
         button = self.panel_manager["game"]["repair_all_button"]
         is_hotkey = self._is_plain_press(event, "repair_all")
         if self.activate(button, event, sound=False) or is_hotkey:
@@ -460,7 +425,7 @@ class GameEventsMixin:
         )
 
     def _deny_purchase(self, tower_type: int | None = None) -> None:
-        """A tower, the plane upgrade, or a tower's upgrade or repair the player
+        """A tower, the air strike or its upgrade, or a tower's upgrade or repair the player
         can't afford was asked for: a short "denied" sound and a red flash of the money counter,
         which peeks back if the HUD is hidden."""
         self.audio.play_sfx(str(self.assets.sound_path("denied")))

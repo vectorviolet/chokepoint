@@ -5,7 +5,7 @@ from app.game_events import SPEED_BUTTON_STATES
 from app.shot_save import restore_shots, shots_to_save
 from gameplay.combat.enemy_factory import create_enemy
 from gameplay.combat.tank import Tank
-from gameplay.towers import TowerFactory
+from gameplay.towers import PlaneTower, TowerFactory
 
 if TYPE_CHECKING:
     from app.game import Game
@@ -47,9 +47,12 @@ class GameSaveMixin:
         shots = shots_to_save(cast("Game", self))
         if shots:  # no key at all without one
             data["shots"] = shots
+        strike = self.game_state.air_strike.to_save()
         cleared = self.tilemap.cleared_to_save()
         if cleared:  # no key at all without one
             data["cleared_obstacles"] = cleared
+        if strike:  # no key at all for a run that never used the skill
+            data["air_strike"] = strike
         self.save_store.save(data)
 
     # ── load ─────────────────────────────────────────────────────────────────
@@ -63,6 +66,8 @@ class GameSaveMixin:
 
         self._clear_orphan_shots()  # none left from the run before
         self.game_state.restore(data.get("game_state", {}))
+        # Before the towers: the planes' level is the skill's.
+        self._restore_air_strike(data)
         # Before the towers: one on a cleared tile must not be refunded.
         self.tilemap.restore_cleared(data.get("cleared_obstacles"))
         towers = self._restore_towers(data.get("towers", []))
@@ -74,6 +79,17 @@ class GameSaveMixin:
         self._log_run_start("loaded from the save")
 
         self._enter_run()
+
+    def _restore_air_strike(self, data: dict) -> None:
+        """A save from before the skill that had bought the one-time plane
+        upgrade (`plane_level` 2) has the skill unlocked with Bombs at its top;
+        any other one has it locked."""
+        state = self.game_state.air_strike
+        saved = data.get("air_strike")
+        state.restore(saved, self.strike_config)
+        if saved is None and data.get("game_state", {}).get("plane_level") == 2:
+            state.unlocked = True
+            state.levels["bombs"] = self.strike_config.max_level("bombs")
 
     def _restore_towers(self, saved: list) -> list:
         """Returns the tower of each saved entry (None for one dropped), which
@@ -93,7 +109,11 @@ class GameSaveMixin:
                 self.audio,
                 self.tilemap.map_width,
                 level=t["level"],
+                map_height=self.tilemap.map_height,
             )
+            if isinstance(tower, PlaneTower):
+                tower.record = self.game_state.air_strike
+                tower.set_level(self.game_state.plane_level)
             if not tower.is_flying and not self._cell_is_buildable(
                 grid, t["row"], t["col"]
             ):
@@ -174,6 +194,7 @@ class GameSaveMixin:
             # wave manager has announced nothing.)
             self._open_victory_if_won()
         self.tower_controller.buying_tower_type = 0
+        self._reset_skill()
         self.kill_feedback.clear()
         self.spend_feedback.clear()
         self.place_sell_feedback.clear()

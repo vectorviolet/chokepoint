@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from typing import Callable, TYPE_CHECKING
 
+from domain.air_strike import AirStrike
 from util.constants import TICK_MS
 
 if TYPE_CHECKING:
@@ -13,7 +14,7 @@ if TYPE_CHECKING:
 GUN_TYPE = 1  # rapid gun: twin barrels
 MISSILE_TYPE = 2  # homing missile: its projectile trails a flame
 CANNON_TYPE = 3  # heavy cannon: twin barrels at its last level
-PLANE_TYPE = 4  # flies over the map; its level is a global upgrade
+PLANE_TYPE = 4  # the air strike's plane; its level is the skill's Bombs track
 GROUND_TOWER_TYPES = (GUN_TYPE, MISSILE_TYPE, CANNON_TYPE)
 # Ground towers whose shot is an instant muzzle flash, not a flying missile.
 MUZZLE_FLASH_TYPES = (GUN_TYPE, CANNON_TYPE)
@@ -36,7 +37,8 @@ class TowerConfig:
 
     prices[type-1][level-1] is the buy/upgrade cost to *reach* that level
     (same index scheme used by the original code throughout). For planes,
-    whose level is a global upgrade, prices[3][1] is that upgrade's cost.
+    (built from config/skills.yaml) prices[3] is the unlock price, then the
+    Bombs track's.
     """
 
     prices: list[list[int]]
@@ -92,11 +94,6 @@ class TowerConfig:
     def shoot_sound(self, tower_type: int) -> str | None:
         return self.shoot_sounds[tower_type - 1]
 
-    @property
-    def plane_upgrade_price(self) -> int:
-        """The cost of the global plane upgrade (the planes' level-2 price)."""
-        return self.price_at(PLANE_TYPE, 2)
-
 
 @dataclass(frozen=True)
 class ObstacleKind:
@@ -122,7 +119,10 @@ class GameState:
         self.selected_enemy: "Enemy | None" = None
         # The map obstacle clicked, for its Clear panel; never saved.
         self.selected_obstacle: "Obstacle | None" = None
-        self.plane_level: int = 1  # 1, or 2 once the global upgrade is bought
+        self.air_strike = AirStrike()
+        # The Bombs track's top level (config/skills.yaml); the game sets it, for
+        # the legacy `plane_level` of save files.
+        self.top_plane_level: int = 4
         self.has_won: bool = False
         # Game time in ms: advances one TICK_MS * speed per tick while the
         # game runs, and stands still while it's paused. Every gameplay
@@ -138,14 +138,14 @@ class GameState:
 
     def reset(self, money: int, lives: int) -> None:
         """A new run: the starting `money` and `lives`, round 1 at speed x1,
-        stopped, planes at level 1, not won, nothing selected. Game time and
+        stopped, the air strike locked, not won, nothing selected. Game time and
         the listeners stay."""
         self.money = money
         self.lives = lives
         self.level = 1
         self.speed = 1
         self.is_started = False
-        self.plane_level = 1
+        self.air_strike.reset()
         self.has_won = False
         self.selected_tower = None
         self.selected_enemy = None
@@ -159,29 +159,35 @@ class GameState:
             "level": self.level,
             "speed": self.speed,
             "is_started": self.is_started,
-            "plane_level": self.plane_level,
+            # What releases with the one-time plane upgrade read; the levels
+            # themselves are the save's `air_strike` entry.
+            "plane_level": 2 if self.plane_level >= self.top_plane_level else 1,
             "has_won": self.has_won,
         }
 
     def restore(self, saved: dict) -> None:
         """Loads a `to_save()` dict. A key an older save lacks keeps the current
         money, lives, level and speed, or takes the new-run value (not started,
-        plane level 1, not won). Nothing stays selected."""
+        not won). The air strike is restored by the save code. Nothing stays
+        selected."""
         self.money = saved.get("money", self.money)
         self.lives = saved.get("lives", self.lives)
         self.level = saved.get("level", self.level)
         self.speed = saved.get("speed", self.speed)
         self.is_started = saved.get("is_started", False)
-        self.plane_level = saved.get("plane_level", 1)
         self.has_won = saved.get("has_won", False)
         self.selected_tower = None
         self.selected_enemy = None
         self.selected_obstacle = None
 
     @property
-    def planes_upgraded(self) -> bool:
-        """True once the global plane upgrade is bought (the max level)."""
-        return self.plane_level >= 2
+    def plane_level(self) -> int:
+        """The level every plane flies at: the air strike's Bombs level."""
+        return self.air_strike.levels["bombs"]
+
+    @plane_level.setter
+    def plane_level(self, level: int) -> None:
+        self.air_strike.levels["bombs"] = level
 
     # ── listeners ────────────────────────────────────────────────────────────
 
@@ -193,7 +199,7 @@ class GameState:
 
     def add_spend_listener(self, cb: Callable[[int], None]) -> None:
         """`cb(amount)` is called for every spend (`decrease_money`: a tower
-        bought, a tower or the planes upgraded), after the money listeners."""
+        bought, a tower or the air strike paid for), after the money listeners."""
         self._spend_cbs.append(cb)
 
     def add_level_listener(self, cb: Callable[[int], None]) -> None:
@@ -222,6 +228,7 @@ class GameState:
     def tick(self) -> None:
         if self.is_started:
             self.time_ms += TICK_MS * self.speed
+            self.air_strike.tick(TICK_MS * self.speed)
 
     def advance_level(self) -> None:
         self.level += 1

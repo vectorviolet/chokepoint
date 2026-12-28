@@ -72,15 +72,15 @@ settings:
   key_tower_1: "TOWER 1"
   key_tower_2: "TOWER 2"
   key_tower_3: "TOWER 3"
-  key_tower_4: "TOWER 4"
-  key_upgrade_planes: "UPGRADE PLANES"
+  key_tower_4: "AIR STRIKE"
+  key_upgrade_planes: "STRIKE UPGRADES"
   key_repair_all: "REPAIR ALL"
   key_upgrade_tower: "UPGRADE / REPAIR"
   key_sell_tower: "SELL TOWER"
   key_pause_menu: "PAUSE MENU"
   key_fullscreen: "FULLSCREEN"
   keys_move_camera: "MOVE CAMERA"
-  keys_buy_towers: "BUY TOWERS"
+  keys_buy_towers: "TOWERS AND STRIKE"
   keys_waiting: "PRESS A KEY"
   keys_reserved: "RESERVED KEY"
   keys_swap_used: "{name} IS USED BY {action}."
@@ -126,11 +126,18 @@ hud:
   # are the KEYS tab's.
   start: "START"
   pause: "PAUSE"
-  planes_upgraded: "PLANES UPGRADED"
   # The tower info panel buttons' tooltips.
   upgrade: "UPGRADE"
   repair: "REPAIR"
   sell: "SELL"
+
+# The air strike skill: its name (the button's tooltip and the upgrade panel's
+# title) and the panel's three tracks (ui/skill_bar.py).
+air_strike:
+  title: "Air strike"
+  bombs: "Bombs"
+  squadron: "Squadron"
+  cooldown: "Cooldown"
 
 tower_info:
   kills: "Kills"
@@ -173,11 +180,6 @@ tower_3:
   name: "Heavy cannon"
   strength: "Long range, heavy hits, sturdy"
   weakness: "Slow to fire, expensive, can't hit enemies up close"
-tower_4:
-  name: "Plane"
-  strength: "Splash bombs along its flight; tanks can't hit it"
-  weakness: "Flies once to the map's right edge, then it's gone"
-
 pause:
   title: "PAUSED"
   music_on: "MUSIC: ON"

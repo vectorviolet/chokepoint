@@ -1,0 +1,24 @@
+# Skills: the round buttons in a battle's bottom-right corner. One so far.
+#
+# The air strike is bought once a run (`price`) and then used for free, on a
+# cooldown. Its planes are tower type 4 in the code and the saves: the config
+# loader builds that type's stats from the numbers here.
+#
+# Three upgrade tracks, linear: level 1 comes with the unlock, and `prices` are
+# what reaching level 2, 3, ... costs. Every other list has one entry per level.
+air_strike:
+  price: 600
+  plane_speed: 2          # world px per tick at x1
+  plane_spacing: 128      # world px between the planes of a squadron, side by side
+  bombs:                  # the tower info panel's "level" of a plane
+    prices: [800, 1600, 3000]
+    radius: [96, 107, 117, 128]
+    damage: [100, 130, 165, 200]
+    sprites: [1, 1, 1, 2]           # the picture, tower_4_lvl<n>
+    scales: [1.0, 1.08, 1.16, 1.0]  # its size (and the shadow's)
+  squadron:
+    prices: [1500, 3000]
+    planes: [1, 2, 3]
+  cooldown:
+    prices: [600, 1200, 2400]
+    seconds: [45, 39, 33, 27]

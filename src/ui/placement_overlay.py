@@ -12,7 +12,7 @@ import pygame
 from pygamine import ALPHA_BLIT, AssetManager, Camera, PanelManager
 from app.key_bindings import TOWER_ACTIONS, KeyBindings
 from app.key_names import key_label
-from domain.game_state import PLANE_TYPE, GameState, TowerConfig
+from domain.game_state import GROUND_TOWER_TYPES, GameState, TowerConfig
 from ui.keycaps import fit_text
 from ui.range_ring import draw_range_ring
 from util.constants import HALF_TILE, TILE_SIZE
@@ -35,8 +35,6 @@ SHORTCUT_TEXT_COLOR = (255, 255, 255)
 
 # Multiplied into the tower preview while the hovered tile can't be built on.
 BLOCKED_TINT = (255, 70, 70)
-# Index of the upgraded plane's picture in `_tower_images` (after the four types' level-1 ones).
-UPGRADED_PLANE_IMAGE = 4
 
 
 def shortcut_overhang(ui_scale: float) -> int:
@@ -79,11 +77,8 @@ class PlacementOverlay:
         self._block = assets.get_image("tile_block")
         self._enable = assets.get_image("tile_enable")
         self._tower_images = [
-            assets.get_image("tower_1_lvl1"),
-            assets.get_image("tower_2_lvl1"),
-            assets.get_image("tower_3_lvl1"),
-            assets.get_image("tower_4_lvl1"),
-            assets.get_image("tower_4_lvl2"),
+            assets.get_image(f"tower_{tower_type}_lvl1")
+            for tower_type in GROUND_TOWER_TYPES
         ]
         self._blocked_tower_images = [
             _tinted(image, BLOCKED_TINT) for image in self._tower_images
@@ -142,7 +137,7 @@ class PlacementOverlay:
         surface.blits(blits, doreturn=False)
 
     def _draw_cursor_preview(self, surface: pygame.Surface, mouse_pos: tuple) -> None:
-        index = self._image_index()
+        index = self._controller.buying_tower_type - 1
         if not self._game_area.collidepoint(mouse_pos):
             self._draw_off_map_preview(surface, mouse_pos, index)
             return
@@ -150,13 +145,6 @@ class PlacementOverlay:
         tile_blocked = not self._controller.is_placeable(row, col)
         self._draw_tile_preview(surface, index, row, col, tile_blocked)
         self._draw_preview_ring(surface, row, col, tile_blocked)
-
-    def _image_index(self) -> int:
-        """Which of `_tower_images` shows the tower being placed."""
-        buying = self._controller.buying_tower_type
-        if buying == PLANE_TYPE and self._game_state.planes_upgraded:
-            return UPGRADED_PLANE_IMAGE
-        return buying - 1
 
     def _draw_off_map_preview(
         self, surface: pygame.Surface, mouse_pos: tuple, index: int
@@ -227,7 +215,8 @@ class PlacementOverlay:
     def draw_shortcuts(self, surface: pygame.Surface) -> None:
         """The badge over each buy button, naming the key that picks it now."""
         radius = self._shortcut_radius
-        for i, action in enumerate(TOWER_ACTIONS):
+        # The fourth tower key is the air strike's: its button has its own badge.
+        for i, action in enumerate(TOWER_ACTIONS[: len(GROUND_TOWER_TYPES)]):
             btn = self._panel_manager["game"][f"buy_tower_{i + 1}"]
             text = key_label(self._key_bindings.key_for(action))
             label = self._shortcut_label(text, btn.rect.width - radius)

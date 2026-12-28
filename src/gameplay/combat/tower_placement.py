@@ -6,7 +6,7 @@ from pygamine import PanelManager
 from pygamine import Camera
 from app.key_bindings import TOWER_ACTIONS, KeyBindings
 from util.constants import TILE_SIZE
-from domain.game_state import PLANE_TYPE, GameState, TowerConfig
+from domain.game_state import GROUND_TOWER_TYPES, GameState, TowerConfig
 from gameplay.combat.enemy import Enemy
 from gameplay.tilemap import Obstacle, Tilemap
 from gameplay.towers import BaseTower, PlaneTower
@@ -81,6 +81,8 @@ class TowerPlacementController:
         self._on_tower_sold = on_tower_sold
         self._on_denied = on_denied
         self.keep_placing = False
+        # HUD drawn outside the panels (the air strike's button and panel).
+        self.extra_ui: Callable[[tuple], bool] | None = None
         self._enemies = enemies if enemies is not None else []
 
         self.buying_tower_type: int = 0
@@ -107,8 +109,8 @@ class TowerPlacementController:
         selects (in its order: a plane, else an enemy, which gets no hand, else a
         ground tower, else a clearable obstacle); else None. Nothing over the rest of
         the HUD or outside the map."""
-        for i in range(4):
-            btn = self._panel_manager["game"][f"buy_tower_{i + 1}"]
+        for tower_type in GROUND_TOWER_TYPES:
+            btn = self._panel_manager["game"][f"buy_tower_{tower_type}"]
             if btn.active and btn.is_mouse_over(mouse_pos):
                 return BUY_BUTTON
         if not self._game_area.collidepoint(mouse_pos) or self.is_over_ui(mouse_pos):
@@ -217,6 +219,8 @@ class TowerPlacementController:
 
     def is_over_ui(self, mouse_pos: tuple) -> bool:
         """Whether `mouse_pos` is on an active, visible HUD object."""
+        if self.extra_ui is not None and self.extra_ui(mouse_pos):
+            return True
         for obj in self._panel_manager["game"].values():
             if hasattr(obj, "active") and not obj.active:
                 continue
@@ -228,7 +232,8 @@ class TowerPlacementController:
         return False
 
     def _handle_tower_hotkey(self, event) -> None:
-        for tower_type, action in enumerate(TOWER_ACTIONS, start=1):
+        # The fourth tower key is the air strike's (app.skill_events).
+        for tower_type, action in zip(GROUND_TOWER_TYPES, TOWER_ACTIONS):
             if self._key_bindings.is_action(event, action):
                 self._pick(tower_type)
                 return
@@ -369,10 +374,10 @@ class TowerPlacementController:
         return self._game_state.money >= self._tower_config.buy_price(tower_type)
 
     def _handle_buy_tower_buttons(self, event, mouse_pos: tuple) -> None:
-        for i in range(4):
-            btn = self._panel_manager["game"][f"buy_tower_{i + 1}"]
+        for tower_type in GROUND_TOWER_TYPES:
+            btn = self._panel_manager["game"][f"buy_tower_{tower_type}"]
             if btn.is_clicked(event, mouse_pos):
-                self._pick(i + 1)
+                self._pick(tower_type)
 
     @property
     def grid_size(self) -> tuple[int, int]:
@@ -381,10 +386,8 @@ class TowerPlacementController:
         return len(grid), len(grid[0]) if grid else 0
 
     def is_placeable(self, row: int | None, col: int | None) -> bool:
-        """Whether the tower being placed can go on tile (row, col): a plane
-        anywhere, a ground tower on a buildable tile no tower stands on."""
-        if self.buying_tower_type == PLANE_TYPE:
-            return True
+        """Whether the tower being placed can go on tile (row, col): a
+        buildable tile no tower stands on."""
         if row is None or col is None:
             return False
         grid = self._tilemap.buildable_grid

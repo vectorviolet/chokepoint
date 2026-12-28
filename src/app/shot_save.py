@@ -24,7 +24,7 @@ from gameplay.combat.enemy_factory import TANK_TYPES, create_enemy
 from gameplay.combat.projectile import Bomb, LostTarget, Projectile
 from gameplay.combat.shots import saved_point
 from gameplay.combat.tank import Tank, TankBullet
-from gameplay.towers import TowerFactory
+from gameplay.towers import PlaneTower, TowerFactory
 
 if TYPE_CHECKING:
     from app.game import Game
@@ -132,7 +132,10 @@ def _shooter(game: Game, entry: dict, towers: list, tower_type: int, level: int)
         game.audio,
         game.tilemap.map_width,
         level=level,
+        map_height=game.tilemap.map_height,
     )
+    if isinstance(stand_in, PlaneTower):
+        stand_in.record = game.game_state.air_strike
     return stand_in, True
 
 

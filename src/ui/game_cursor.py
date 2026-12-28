@@ -34,7 +34,6 @@ CURSOR_STATES: Final[dict[str, tuple[str, tuple[int, int]]]] = {
 OVERLAYS: Final = frozenset(
     {
         "start_pause_button_icon",
-        "upgrade_plane_button_icon",
         "repair_all_button_icon",
         "repair_all_price_text",
         "music_toggle_icon",
@@ -67,8 +66,8 @@ def is_over_widget(
     panel: Any, mouse_pos: tuple[float, float], only: set[int] | None = None
 ) -> bool:
     """Whether the mouse is on an active, visible button or slider of `panel` that
-    a click would act on: not an overlay icon, not a maxed button (the bought plane
-    upgrade and a top-level tower's upgrade button ignore clicks). With `only` (ids of objects), nothing else counts: a
+    a click would act on: not an overlay icon, not a maxed button (a top-level
+    tower's upgrade button ignores clicks). With `only` (ids of objects), nothing else counts: a
     popup blocks what is behind it. A hidden object (a slid-out HUD button, a closed
     tab's row) never is."""
     overlays = {id(panel[name]) for name in OVERLAYS if name in panel}
