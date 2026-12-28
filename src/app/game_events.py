@@ -76,8 +76,9 @@ class GameEventsMixin:
         panel = self.panel_manager["main_menu"]
         if self.activate(panel["play"], event):
             if self._has_saved_game():
-                self.panel_manager.current_panel = "play_menu"
+                self.play_page.open()
             else:
+                self.select_save_slot(1)
                 self._start_new_game()
         elif self.activate(panel["credits"], event):
             self.panel_manager["credits"][
@@ -100,15 +101,6 @@ class GameEventsMixin:
         if self.activate(panel["thanks_rate"], event):
             web.open_in_new_tab(self.itch_url)
         elif self.activate(panel["thanks_back"], event):
-            self.panel_manager.current_panel = "main_menu"
-
-    def _handle_play_menu_event(self, event) -> None:
-        panel = self.panel_manager["play_menu"]
-        if self.activate(panel["continue_game"], event):
-            self._load_game()
-        elif self.activate(panel["new_game"], event):
-            self._start_new_game()
-        elif self.activate(panel["back"], event):
             self.panel_manager.current_panel = "main_menu"
 
     def _handle_credits_event(self, event) -> None:

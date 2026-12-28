@@ -15,7 +15,16 @@ menu:
   settings: "AYARLAR"
   exit: "ÇIKIŞ"
   new_game: "YENİ OYUN"
-  continue: "DEVAM ET"
+
+play:
+  # The save slots (app/play_page.py).
+  round: "TUR {level}"
+  unreadable: "OKUNAMAYAN KAYIT"
+  full: "Yeni oyun için bir kaydı sil."
+  delete_title: "BU KAYIT SİLİNSİN Mİ?"
+  delete_warning: "Bu işlem geri alınamaz."
+  delete: "SİL"
+  cancel: "VAZGEÇ"
 
 credits:
   developer: "Geliştirici"
@@ -107,6 +116,7 @@ keys:
   num: "NUM {number}"
 
 format:
+  date: "{day}.{month}.{year}"
   decimal_separator: ","
   upper_from: "iı"
   upper_to: "İI"

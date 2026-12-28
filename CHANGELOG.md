@@ -21,6 +21,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - Resting the pointer on a HUD button that has a key shows its name and key; the tower tooltips show their key too ([#267](https://github.com/vectorviolet/chokepoint/pull/267), [devlog](docs/devlog/2026-12-27-hud-tooltips.md)).
 - Pay to clear an obstacle and build on its tile: click a bush or a plant ($50) or a rock ($100), then Clear; a new run has every obstacle back ([#279](https://github.com/vectorviolet/chokepoint/pull/279), [devlog](docs/devlog/2026-12-28-clear-obstacles.md)).
 - E upgrades the selected tower (repairs a wreck) and X sells it, both rebindable in Settings > KEYS; the info panel's two buttons show a tooltip with their key ([#280](https://github.com/vectorviolet/chokepoint/pull/280), [devlog](docs/devlog/2026-12-28-tower-keys.md)).
+- Three save slots on the Play page, each with its round and date: continue, start or delete a run per slot; your saved run is in the first one (devlog: [save slots](docs/devlog/2026-12-28-save-slots.md)).
 
 ### Changed
 

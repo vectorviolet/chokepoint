@@ -1,5 +1,5 @@
-"""The game panel's popups: the pause menu, the victory popup and the game over
-popup. Each is a group of objects declared in config/panels.yaml (`pause_*`,
+"""Popups: the game panel's pause menu, victory popup and game over popup (and,
+through `panel=`, the Play page's delete question, app/play_page.py). Each is a group of objects declared in config/panels.yaml (`pause_*`,
 `victory_*`, `gameover_*` on the game panel, so they scale with the rest of the
 UI) that is shown or hidden together by one `OverlayPanel`; this module only
 toggles them and holds the popup's keyboard focus. Game handles the buttons and
@@ -74,7 +74,9 @@ class OverlayPanel:
         names: Sequence[str],
         buttons: Sequence[str] = (),
         make_menu: Callable[[list], ActionMenu] | None = None,
+        panel: str = "game",
     ) -> None:
+        self._panel = panel
         self._names = tuple(names)
         self._buttons = tuple(buttons)
         self._make_menu = make_menu
@@ -83,9 +85,9 @@ class OverlayPanel:
         self.rebind(panel_manager)
 
     def rebind(self, panel_manager: PanelManager) -> None:
-        """Pick up the objects of a freshly (re)built game panel, shown or
+        """Pick up the objects of a freshly (re)built panel, shown or
         hidden as this popup is now."""
-        panel = panel_manager["game"]
+        panel = panel_manager[self._panel]
         self._objects = [panel[name] for name in self._names]
         if self._make_menu is not None:
             focus = None if self.menu is None else self.menu.focused_index()

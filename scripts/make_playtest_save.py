@@ -1,5 +1,5 @@
 """Writes a ready-made play-test save (issue #63) into a folder, normally a
-worktree's own saves/, so a PR can be play-tested at once with Continue:
+worktree's own saves/, so a PR can be play-tested at once from the first save slot:
 
     uv run python scripts/make_playtest_save.py --out saves
 

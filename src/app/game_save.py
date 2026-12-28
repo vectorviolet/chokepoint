@@ -2,7 +2,7 @@ import logging
 from typing import TYPE_CHECKING, cast
 
 from app.game_events import SPEED_BUTTON_STATES
-from app.save_slots import SAVED_AT_KEY, timestamp
+from app.save_slots import SAVED_AT_KEY, SlotState, timestamp
 from app.shot_save import restore_shots, shots_to_save
 from gameplay.combat.enemy_factory import create_enemy
 from gameplay.combat.tank import Tank
@@ -37,8 +37,15 @@ class GameSaveMixin:
         from when lost). Raises ValueError for a broken one."""
         self.save_store = self.save_slots.select(slot)
 
+    def delete_save_slot(self, slot: int) -> None:
+        try:
+            self.save_slots.delete(slot)
+        except OSError:
+            logger.warning("Couldn't delete save slot %d", slot, exc_info=True)
+
     def _has_saved_game(self) -> bool:
-        return self.save_store.exists()
+        """Whether any slot has something in it, a broken file included."""
+        return any(s.state is not SlotState.EMPTY for s in self.save_slots.summaries())
 
     # ── save ─────────────────────────────────────────────────────────────────
 
