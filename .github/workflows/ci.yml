@@ -167,7 +167,7 @@ jobs:
           uv run --group dev python -m pytest -q -m "" -n auto --durations=25
           --cov --cov-report=
           -p scripts.ci_split
-          --split-part ${{ matrix.part }}/4
+          --split-part ${{ matrix.part }}/${{ strategy.job-total }}
           --split-ids-file ran-ids.${{ matrix.part }}.txt
 
       - name: Hand the coverage data and test ids to the last job
