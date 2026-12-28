@@ -277,7 +277,7 @@ Tower lookups are `TowerConfig` methods taking the 1-based type and level (`rang
 
 The plane is a skill (#16, #281), not a tower: unlocked once per run for coins, then free on a cooldown
 that runs on game time. Its numbers are in `config/skills.yaml`, which `load_tower_config()` turns into
-tower type 4's row. `domain/air_strike.py` holds the run state (`GameState.air_strike`; the plane level is
+tower type 4's row (`load_air_strike_config()` reads the file once a process: every plane asks). `domain/air_strike.py` holds the run state (`GameState.air_strike`; the plane level is
 its Bombs level), `gameplay/air_strike.py` the rules (unlock, upgrade, launch: the HUD and the balance
 bots share them), `gameplay/strike_route.py` the geometry (a strike is aimed at a tile: `tile_center()`;
 each Squadron level is a formation in `config/skills.yaml`, `[side, back]` per plane), `ui/skill_bar.py` the round button and upgrade

@@ -9,6 +9,7 @@ from itertools import pairwise
 
 import pygame
 import pytest
+import yaml
 from pygame.math import Vector2
 from pygamine import SaveStore
 from pygamine.util.localization import set_language
@@ -17,7 +18,7 @@ import app.game
 from app.game import Game
 from domain.air_strike import TRACKS
 from gameplay.combat.enemy_factory import create_enemy
-from gameplay.towers import PlaneTower
+from gameplay.towers import PLANE_TYPE, PlaneTower, TowerFactory
 from ui.strike_aim import ARROW_SIZE, ARROW_SPACING, ARROW_SPEED, StrikeAim
 from util.constants import HALF_TILE, TICK_MS, TILE_SIZE
 
@@ -752,6 +753,38 @@ def test_the_band_is_blitted_only_where_it_has_pixels(new_game, squadron, angle)
         assert pygame.image.tobytes(band, "RGBA") == pygame.image.tobytes(
             fresh._band, "RGBA"
         )
+
+
+def test_a_battle_reads_no_config_file(new_game, monkeypatch):
+    game = unlocked(started(new_game()), bombs=3, squadron=6)
+    loaded = new_game()
+    reads = []
+    real = yaml.safe_load
+    monkeypatch.setattr(
+        yaml, "safe_load", lambda *args: reads.append(args) or real(*args)
+    )
+
+    assert game.strike.launch(Vector2(game.tilemap.waypoints[1]))
+    run(game, 1)
+    game._save_game()
+    loaded._load_game()  # planes in flight
+    assert len(planes(loaded)) == 10
+    # What a departed plane's shots and the menu demo build: a plane that was
+    # not handed the config.
+    TowerFactory.create(
+        PLANE_TYPE, 0, 0, game.tower_config, game.assets, game.audio, 3008
+    )
+
+    assert not reads
+
+
+def test_aiming_builds_the_explosion_ahead_of_the_first_bomb(game):
+    unlocked(game, bombs=4)
+    cache = game.bomb_impacts._frames_cache
+    size = game.bomb_impacts.world_size(game.strike_config.radius[3])
+    assert size not in cache._frames_by_size
+    tap(game, KEY)
+    assert size in cache._frames_by_size
 
 
 # ── saves ────────────────────────────────────────────────────────────────────

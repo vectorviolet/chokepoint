@@ -101,6 +101,8 @@ class SkillEventsMixin:
             self.tower_controller.cancel()  # no placement, no selection
             self.skill_bar.close_panel()
             self.aiming = True
+            radius = self.strike.config.radius[state.levels["bombs"] - 1]
+            self.bomb_impacts.prepare(radius, self.camera)
             self.play_click(None)
         else:
             self.audio.play_sfx(str(self.assets.sound_path("denied")))

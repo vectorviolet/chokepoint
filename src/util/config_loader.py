@@ -1,4 +1,6 @@
+import functools
 from dataclasses import dataclass
+from pathlib import Path
 
 import yaml
 
@@ -85,9 +87,16 @@ def parse_hps(tower: dict) -> list[int] | None:
 
 
 def load_air_strike_config() -> AirStrikeConfig:
-    """config/skills.yaml's air strike. Raises ValueError unless every list has
-    one entry per level of its track."""
-    with open(_CONFIG_DIR / "skills.yaml") as f:
+    """config/skills.yaml's air strike, read once a process: every plane asks
+    for it, and reading it takes milliseconds. Shared, so don't change its
+    lists (take a copy with dataclasses.replace). Raises ValueError unless
+    every list has one entry per level of its track."""
+    return _read_air_strike_config(_CONFIG_DIR / "skills.yaml")
+
+
+@functools.cache
+def _read_air_strike_config(path: Path) -> AirStrikeConfig:
+    with open(path) as f:
         data = yaml.safe_load(f)["air_strike"]
     bombs, squadron, cooldown = (data[track] for track in TRACKS)
     config = AirStrikeConfig(
@@ -133,8 +142,9 @@ def load_tower_config() -> TowerConfig:
         prices=[t["prices"] for t in towers]
         + [[strike.price, *strike.prices["bombs"]]],
         max_levels=[t["max_level"] for t in towers] + [levels],
-        ranges=[t["ranges"] for t in towers] + [strike.radius],
-        damages=[t["damages"] for t in towers] + [strike.damage],
+        # Copies: the air strike's config is shared.
+        ranges=[t["ranges"] for t in towers] + [list(strike.radius)],
+        damages=[t["damages"] for t in towers] + [list(strike.damage)],
         speeds=[t["speeds"] for t in towers] + [[strike.plane_speed] * levels],
         hps=[parse_hps(t) for t in towers] + [None],
         shoot_sounds=[t.get("shoot_sound") for t in towers] + [None],

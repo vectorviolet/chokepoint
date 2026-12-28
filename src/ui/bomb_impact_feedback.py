@@ -174,6 +174,12 @@ class BombImpactFeedback:
         self.explosions.clear()
         self._sound_cap.clear()
 
+    def prepare(self, radius: float, camera) -> None:
+        """Builds the explosion of a splash radius of `radius` ahead of its
+        first bomb: built at the landing it holds up that frame (some 25 ms)."""
+        for frame in self._frames(self.world_size(radius)):
+            camera.scale_image(frame)
+
     # ── events ────────────────────────────────────────────────────────────────
 
     def bomb_landed(self, world_pos, radius: float) -> None:
