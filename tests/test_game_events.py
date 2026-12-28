@@ -149,8 +149,8 @@ class FakeOverlayPanel:
     def close(self) -> None:
         self.is_open = False
 
-    def handle_event(self, event, mouse_position) -> bool:  # noqa: PLR6301
-        return True  # the popups' keyboard focus: tests/test_menu_navigation.py
+    def handle_event(self, event, mouse_position) -> None:
+        pass  # the popups' keyboard focus: tests/test_menu_navigation.py
 
 
 class FakePanelManager(dict):

@@ -12,7 +12,7 @@ from app import ui_steps
 from app.frame_rate import FrameRate, FrameRateOptions, is_valid
 from app.game_save import GameSaveMixin
 from app.key_bindings import SAVE_KEY, KeyBindings
-from app.menu_actions import BACK, ActionMenu, action_of
+from app.menu_actions import BACK, ActionMenu, HeldKeys, action_of
 from app.settings_screen import SettingsScreen
 from app.settings_tabs import close_hidden_rows, TOGGLE_SETTINGS
 from app.volume_settings import VOLUME_SETTINGS, saved_volume
@@ -283,6 +283,9 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         # None: nothing to drop.
         self._swallow_press_until: int | None = None
         self._swallow_release = False
+        # Menu keys whose release still counts (see _note_place).
+        self._held_keys = HeldKeys()
+        self._panel_builds = 0
 
         gameplay = gameplay_settings(self.settings)
         self.save_store = self._make_store("save")
@@ -519,6 +522,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.victory_panel = self._popup(VICTORY_POPUP_OBJECTS, VICTORY_BUTTONS)
         self.game_over_panel = self._popup(GAMEOVER_POPUP_OBJECTS, GAMEOVER_BUTTONS)
         self._resume_on_unpause = False  # was the run going when the menu opened?
+        self._shown: tuple | None = None  # page and popup, see _note_place
         self.itch_url = self.settings["links"]["itch_page"]
         # Web: Reset wants windowed but a fullscreen request was still pending
         # (the engine ignores calls meanwhile); update() asks again once it settles.
@@ -688,6 +692,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             ui_steps.MIN_SCALE, fit * ui_steps.factor(self.ui_scale_step)
         )
         self.ui_scale = loader.scale  # the UI chrome's size relative to the layout
+        self._panel_builds += 1  # a held key's press was on the old objects
         self.version_label.ui_scale = self.ui_scale
         loader.register("object", make_factory(self.assets), default=True)
         loader.register("text", make_text_factory(self.assets))
@@ -1151,6 +1156,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._update_cursor()
         if self.panel_manager.current_panel == "settings":
             self.settings_screen.update()
+        self._note_place()  # the battle may have opened a popup
 
     def _end_drag_without_release(self) -> None:
         """While the right button is held and the camera is blocked (a popup or
@@ -1286,6 +1292,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         ):
             self._action_press = None
         self._route_event(event)
+        self._note_place()  # the event may have led elsewhere
         self._drop_cut_off_press()  # this event may have opened a popup, hidden the HUD
         if left and event.type == pygame.MOUSEBUTTONUP:
             self._action_press = None  # whoever got this release: the press is over
@@ -1301,6 +1308,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.settings_screen.tabs.note_input(
             event
         )  # on every page: which device moved last
+        if self._is_stale_release(event):
+            return
         self.panel_manager.handle_event(event, self.mouse.position)
         if controller := self.menu_controllers.get(self.panel_manager.current_panel):
             controller.handle_event(event, self.mouse.position)
@@ -1314,6 +1323,55 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         if was_asking or self.panel_manager.current_panel != panel:
             return  # nothing behind the swap question, nor on a page just opened
         self._handle_music_toggle(event)
+
+    def _menu_here(self) -> tuple[object, ActionMenu | None]:
+        """The open popup, if any, and the keyboard menu of what is shown
+        (Settings has its own)."""
+        panel = self.panel_manager.current_panel
+        if panel != "game":
+            return None, self.menu_controllers.get(panel)
+        for popup in (self.victory_panel, self.game_over_panel, self.pause_panel):
+            if popup.is_open:
+                return popup, popup.menu
+        return None, None
+
+    def _note_place(self) -> None:
+        """Keeps up with where the player is: the page, popup, tab, focused
+        stop and panel build. When that changes, menu keys already down stop
+        counting; on a page or popup just shown, a hover left from last time is
+        dropped, so one button is lit (the next mouse motion brings it back)."""
+        panel = self.panel_manager.current_panel
+        popup, menu = self._menu_here()
+        shown = (panel, popup, self._panel_builds)
+        if shown != self._shown:
+            self._shown = shown
+            for button in menu.buttons if menu else ():
+                button.clear_hover()
+        if panel == "settings":
+            focus: object = self.settings_screen.place()
+        else:
+            focus = None if menu is None else menu.focused_index()
+        self._held_keys.at((shown, focus))
+
+    def _is_stale_release(self, event) -> bool:
+        """Notes a menu key going down, and says whether a release is of a key
+        that went down somewhere else (so it must do nothing here)."""
+        self._note_place()
+        if action_of(event) is None:
+            return False
+        if event.type == pygame.KEYDOWN:
+            if not getattr(event, "repeat", False):
+                self._held_keys.press(event.key)
+            return False
+        if self._held_keys.release(event.key):
+            return False
+        self.settings_screen.key_released(event)
+        return True
+
+    def _forget_held_keys(self) -> None:
+        """The window lost focus: what was down no longer counts."""
+        self._held_keys.forget()
+        self.settings_screen.stop_repeat()
 
     def _track_held_buttons(self, event) -> None:
         if event.type == pygame.MOUSEBUTTONDOWN:
@@ -1337,6 +1395,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
                 self._window_focused = True
                 self._on_focus_gained()
         elif event.type == pygame.WINDOWFOCUSLOST:
+            self._forget_held_keys()
             self._window_focused = False
             self._focus_lost_pending = True  # acted on in update(): _sync_focus
             return True
@@ -1394,6 +1453,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         else:
             lost = pending and not self._window_focused
         if lost:
+            self._forget_held_keys()
             self.settings_screen.cancel_binding(everything=True)
         if (
             lost

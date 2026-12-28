@@ -79,8 +79,6 @@ class OverlayPanel:
         self._buttons = tuple(buttons)
         self._make_menu = make_menu
         self.menu: ActionMenu | None = None
-        # Keys that went down while this popup had the input.
-        self._pressed: set[int] = set()
         self.is_open = False
         self.rebind(panel_manager)
 
@@ -96,7 +94,6 @@ class OverlayPanel:
         self._apply()
 
     def open(self) -> None:
-        self._pressed.clear()
         if self.menu is not None:
             self.menu.focus()
         self.is_open = True
@@ -106,19 +103,11 @@ class OverlayPanel:
         self.is_open = False
         self._apply()
 
-    def handle_event(self, event: pygame.event.Event, mouse_position) -> bool:
-        """Moves the focus, and says whether `event` may press a button: the
-        release of a key that was already down when the popup opened (Space or
-        Enter from the battle) may not, nor may it move the focus."""
-        if event.type == pygame.KEYDOWN and not getattr(event, "repeat", False):
-            self._pressed.add(event.key)
-        elif event.type == pygame.KEYUP:
-            if event.key not in self._pressed:
-                return False
-            self._pressed.discard(event.key)
+    def handle_event(self, event: pygame.event.Event, mouse_position) -> None:
+        """Moves the popup's focus (a key held since before it opened never
+        gets here, see `Game._is_stale_release`)."""
         if self.menu is not None:
             self.menu.handle_event(event, mouse_position)
-        return True
 
     def _apply(self) -> None:
         for obj in self._objects:

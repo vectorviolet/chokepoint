@@ -135,7 +135,9 @@ def move_mouse(game, pos):
 
 
 def key_up(game, key):
-    game.handle_event(pygame.event.Event(pygame.KEYUP, key=key))
+    """A whole press: a release only counts if the key went down here."""
+    for kind in (pygame.KEYDOWN, pygame.KEYUP):
+        game.handle_event(pygame.event.Event(kind, key=key, mod=0, unicode=""))
     game.update()
 
 

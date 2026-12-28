@@ -32,7 +32,15 @@ from app.camera_settings import (
 from app.key_caps import specs_for
 from app.key_names import key_label
 from app.key_rebinder import KeyRebinder
-from app.menu_actions import DIRECTIONS, KEY_ACTIONS, LEFT, RIGHT, UP, action_of
+from app.menu_actions import (
+    DIRECTIONS,
+    KEY_ACTIONS,
+    LEFT,
+    RIGHT,
+    UP,
+    ActionMenu,
+    action_of,
+)
 from app.settings_tabs import (
     CHECKED,
     DEFAULT_TAB,
@@ -108,7 +116,7 @@ class SettingsScreen:
         # The KEYS tab's waiting row and swap question; the question has its own
         # keyboard navigation (Yes, No) while it is open.
         self.rebinder = KeyRebinder(game.key_bindings)
-        self._question_controller: MenuController | None = None
+        self._question_controller: ActionMenu | None = None
 
     # ── binding to the panel ──────────────────────────────────────────────────
 
@@ -203,6 +211,25 @@ class SettingsScreen:
         self.game.save_settings()
         self.game.panel_manager.current_panel = self.return_panel
         self.return_panel = "main_menu"
+
+    def place(self) -> tuple:
+        """Where a key press on this page is: the tab, the focused stop and the
+        swap question's focused answer (see `HeldKeys`)."""
+        question = self._question_controller
+        answer = None if question is None else question.focused_index()
+        focused = None if self.controller is None else self.focused_button()
+        return (self.tab, focused, answer)
+
+    def key_released(self, event) -> None:
+        """A release that no longer counts as a menu action still ends what
+        its press began: a slider's repeat, a bound key held back."""
+        if self._repeat and event.key == self._repeat[0]:
+            self._repeat = None
+        self.rebinder.holds_back(event)
+
+    def stop_repeat(self) -> None:
+        """Ends a slider's repeat: the key's release may never arrive."""
+        self._repeat = None
 
     def go_back(self) -> None:
         """The back action's key (Esc) with no wait or question to end: with
@@ -455,6 +482,8 @@ class SettingsScreen:
         self.game.audio.play_sfx(str(self.game.assets.sound_path(sound)))
         for button in self.controller.buttons:
             button.focused = button is target
+            if button is not target:
+                button.clear_hover()  # one lit control, with the mouse resting
 
     def _start_binding(self, action: str) -> None:
         """A rebindable row's click or Enter/Space (`SettingsRow.handler`): the

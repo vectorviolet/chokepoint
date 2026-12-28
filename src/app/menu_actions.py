@@ -71,6 +71,34 @@ def nearest(
     return min((r for r in rects if beyond(r)), key=rank, default=None)
 
 
+class HeldKeys:
+    """The keys that went down where the player still is. A menu key acts on its
+    release, so a release counts only if its press is still one of these: a press
+    acts on the page and stop where it began, or not at all. `at()` takes the
+    place (anything comparable) and forgets every press when it changes."""
+
+    def __init__(self) -> None:
+        self._place: object = None
+        self._keys: set[int] = set()
+
+    def at(self, place: object) -> None:
+        if place != self._place:
+            self._place = place
+            self._keys.clear()
+
+    def press(self, key: int) -> None:
+        self._keys.add(key)
+
+    def release(self, key: int) -> bool:
+        """Whether `key`'s press still counts; it is over either way."""
+        counts = key in self._keys
+        self._keys.discard(key)
+        return counts
+
+    def forget(self) -> None:
+        self._keys.clear()
+
+
 class ActionMenu(MenuController):
     """Keyboard and mouse focus over `buttons`. `linear` ignores the positions:
     up and left are the previous button, down and right the next one (a

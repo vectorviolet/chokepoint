@@ -184,8 +184,7 @@ class GameEventsMixin:
     def _handle_pause_menu_event(self, event) -> None:
         """While the pause menu is open it takes all of the game panel's
         input: the rest of the HUD, the map and the hotkeys wait."""
-        if not self.pause_panel.handle_event(event, self.mouse.position):
-            return
+        self.pause_panel.handle_event(event, self.mouse.position)
         panel = self.panel_manager["game"]
         if self.activate(panel["pause_back"], event):
             self._close_pause_menu()
@@ -241,8 +240,7 @@ class GameEventsMixin:
         )
 
     def _handle_victory_popup_event(self, event) -> None:
-        if not self.victory_panel.handle_event(event, self.mouse.position):
-            return
+        self.victory_panel.handle_event(event, self.mouse.position)
         panel = self.panel_manager["game"]
         if self.activate(panel["victory_continue"], event):
             self.victory_panel.close()
@@ -255,8 +253,7 @@ class GameEventsMixin:
             self._leave_run_for_main_menu(save=True)
 
     def _handle_gameover_popup_event(self, event) -> None:
-        if not self.game_over_panel.handle_event(event, self.mouse.position):
-            return
+        self.game_over_panel.handle_event(event, self.mouse.position)
         panel = self.panel_manager["game"]
         if self.activate(panel["gameover_play_again"], event):
             self.game_over_panel.close()

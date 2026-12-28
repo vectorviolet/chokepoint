@@ -595,6 +595,217 @@ def test_a_popup_keeps_its_focus_over_a_resize(game):
     assert game.panel_manager["game"]["pause_settings"].focused
 
 
+# ── one lit control with the mouse resting ───────────────────────────────────
+
+
+def highlighted(objects):
+    return [name for name, obj in objects.items() if getattr(obj, "highlighted", False)]
+
+
+@pytest.mark.parametrize(
+    ("tab", "rest_on"),
+    [
+        ("game", "back"),
+        ("game", "show_tower_ranges_while_placing_check_button"),
+        ("game", "language_next_button"),
+    ],
+)
+def test_a_key_leaves_no_button_lit_under_the_resting_mouse(game, tab, rest_on):
+    open_tab(game, tab)
+    tap(game, RIGHT)
+    button = settings(game)[rest_on]
+    motion(game, button.rect.center)
+    assert button.highlighted
+    tap(game, UP)
+    assert not button.highlighted or button.focused
+    assert not button.hovered
+    motion(game, (button.rect.centerx + 1, button.rect.centery))
+    assert button.hovered  # the next motion brings it back
+
+
+def leave_and_reopen(game, popup):
+    opener, buttons = POPUPS[popup]
+    panel = game.panel_manager["game"]
+    motion(game, panel[buttons[-1]].rect.center)
+    assert panel[buttons[-1]].hovered
+    game.pause_panel.close()
+    game.victory_panel.close()
+    game.game_over_panel.close()
+    game.update()
+    motion(game, (2, 300))  # hidden buttons get no motion
+    opener(game)
+    game.update()
+    return panel, buttons
+
+
+@pytest.mark.parametrize("popup", POPUPS)
+def test_a_reopened_popup_has_one_lit_button(game, popup):
+    start_run(game)
+    POPUPS[popup][0](game)
+    game.update()
+    panel, buttons = leave_and_reopen(game, popup)
+    assert [b for b in buttons if panel[b].highlighted] == [buttons[0]]
+
+
+@pytest.mark.parametrize(
+    ("page", "enter"),
+    [
+        ("main_menu", []),
+        ("play_menu", [ENTER]),
+        ("credits", [DOWN, ENTER]),
+        ("thanks", []),
+    ],
+)
+def test_a_reopened_page_has_one_lit_button(game, page, enter):
+    if page == "thanks" and not web.is_web():
+        return
+    if page == "play_menu":
+        game._start_new_game()
+        game._leave_run_for_main_menu(save=True)
+    pages = game.panel_manager
+    if page == "thanks":
+        game._open_thanks()
+    else:
+        tap(game, *enter)
+    assert pages.current_panel == page
+    game.update()
+    buttons = game.menu_controllers[page].buttons
+    motion(game, buttons[-1].rect.center)
+    assert buttons[-1].hovered
+    pages.current_panel = "settings" if page == "main_menu" else "main_menu"
+    game.update()
+    motion(game, (2, 300))
+    buttons[0].focused, buttons[-1].focused = True, False
+    pages.current_panel = page
+    game.update()
+    assert [b.highlighted for b in buttons].count(True) == 1
+
+
+# ── a press acts where it began, or not at all ───────────────────────────────
+
+
+def test_esc_is_not_undone_by_the_release_of_a_slider_key(game):
+    go_to(game, "audio", "sfx_volume")
+    send(game, kd(RIGHT))
+    tap(game, ESC)
+    send(game, ku(RIGHT))
+    assert focused(game) == "tab_audio_button"
+
+
+def test_a_slider_keys_release_after_down_moves_nothing(game):
+    go_to(game, "audio", "music_volume")
+    send(game, kd(RIGHT))
+    tap(game, DOWN)
+    assert focused(game) == "back"
+    send(game, ku(RIGHT))
+    assert focused(game) == "back"
+
+
+@pytest.mark.parametrize("key", [RIGHT, DOWN, ENTER, SPACE])
+def test_a_key_held_over_a_tab_change_does_nothing(game, key):
+    open_tab(game, "audio")
+    send(game, kd(key))
+    screen(game).show_tab("game", focus_tab=True)
+    send(game, ku(key))
+    assert screen(game).tab == "game" and focused(game) == "tab_game_button"
+
+
+@pytest.mark.parametrize("key", [RIGHT, DOWN, ENTER, SPACE])
+def test_a_key_held_while_settings_closes_and_opens_does_nothing(game, key):
+    open_settings(game)
+    send(game, kd(key))
+    tap(game, ESC)
+    motion(game, game.panel_manager["main_menu"]["settings"].rect.center)
+    for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+        send(
+            game,
+            pygame.event.Event(kind, button=1, pos=game.mouse.position),
+        )
+    assert game.panel_manager.current_panel == "settings"
+    before = focused(game)
+    send(game, ku(key))
+    assert (screen(game).tab, focused(game)) == ("display", before)
+
+
+@pytest.mark.parametrize("key", [ENTER, SPACE])
+def test_confirm_held_as_esc_changes_the_page_presses_nothing(game, key):
+    tap(game, DOWN)  # CREDITS
+    tap(game, ENTER)
+    send(game, kd(key))  # on Credits' Back
+    tap(game, ESC)
+    send(game, ku(key))  # the main menu's focus is on CREDITS
+    assert game.panel_manager.current_panel == "main_menu"
+
+
+def test_a_key_held_as_the_focus_is_lost_does_nothing(game, request):
+    go_to(game, "controls", "scroll_speed")
+    send(game, kd(DOWN))
+    send(game, kd(RIGHT))
+    speed = game.camera_speeds["scroll_speed"]
+    if web.is_web():
+        request.getfixturevalue("browser").lose_focus(back=True)
+    else:
+        send(game, pygame.event.Event(pygame.WINDOWFOCUSLOST))
+        send(game, pygame.event.Event(pygame.WINDOWFOCUSGAINED))
+    game.update()
+    game.clock_ms["t"] += 10_000
+    game.update()
+    send(game, ku(DOWN))
+    assert focused(game) == "scroll_speed"
+    assert game.camera_speeds["scroll_speed"] == speed
+
+
+@pytest.mark.parametrize("key", [ENTER, DOWN])
+def test_a_key_held_over_a_panel_rebuild_does_nothing(game, key):
+    go_to(game, "display", "show_fps_check_button")
+    send(game, kd(key))
+    game._set_ui_scale(80)
+    game.update()
+    send(game, ku(key))
+    assert focused(game) == "show_fps_check_button"
+    assert not game.toggles["show_fps"]
+
+
+@pytest.mark.parametrize("popup", POPUPS)
+def test_a_key_held_over_a_popup_opening_again_does_nothing(game, popup):
+    start_run(game)
+    opener, buttons = POPUPS[popup]
+    opener(game)
+    game.update()
+    send(game, kd(DOWN))
+    game.pause_panel.close()
+    game.victory_panel.close()
+    game.game_over_panel.close()
+    game.update()
+    opener(game)
+    game.update()
+    send(game, ku(DOWN))
+    assert game.panel_manager["game"][buttons[0]].focused
+
+
+def test_two_keys_held_each_act_only_where_they_began(game):
+    go_to(game, "audio", "master_volume")
+    send(game, kd(DOWN))
+    send(game, kd(ENTER))
+    send(game, ku(DOWN))
+    assert focused(game) == "sfx_volume"
+    send(game, ku(ENTER))
+    assert focused(game) == "sfx_volume"
+    # A second slider key takes over the repeat; releasing the first leaves it.
+    send(game, kd(LEFT))
+    send(game, kd(pygame.K_a))
+    send(game, ku(LEFT))
+    start = game.audio.sfx_volume()
+    game.clock_ms["t"] += SLIDER_REPEAT_DELAY_MS
+    game.update()
+    assert game.audio.sfx_volume() < start
+    send(game, ku(pygame.K_a))
+    stopped = game.audio.sfx_volume()
+    game.clock_ms["t"] += 10_000
+    game.update()
+    assert game.audio.sfx_volume() == stopped
+
+
 # ── the position rule ────────────────────────────────────────────────────────
 
 

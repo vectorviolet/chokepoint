@@ -47,7 +47,9 @@ def click(game, obj):
 
 
 def key_up(game, key):
-    game.handle_event(pygame.event.Event(pygame.KEYUP, key=key))
+    """A whole press: a release only counts if the key went down here."""
+    for kind in (pygame.KEYDOWN, pygame.KEYUP):
+        game.handle_event(pygame.event.Event(kind, key=key))
 
 
 def test_opens_on_display_with_only_its_rows(game):

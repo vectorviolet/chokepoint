@@ -518,7 +518,7 @@ def test_the_focus_does_not_move_when_w_or_s_is_the_key_pressed(game):
     send(game, ku(pygame.K_w))
     assert focused_name(game) == before
     screen.cancel_binding()
-    send(game, ku(pygame.K_w))  # nothing is held back any more: W moves up again
+    tap(game, pygame.K_w)  # nothing is held back any more: W moves up again
     assert focused_name(game) != before
 
 
