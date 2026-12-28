@@ -341,7 +341,16 @@ class GameEventsMixin:
         """Forgets the press on a tower or obstacle panel button once something has come
         between it and its release: a popup or another page, the panel hidden
         (Tab, placing) or rebuilt, or another selection. A left press or release
-        anywhere and a lost focus end it too (Game.handle_event and update())."""
+        anywhere and a lost focus end it too (Game.handle_event and update()).
+
+        The same for a press on the map that is to launch the air strike: a
+        popup, another page or the end of the aiming forgets it."""
+        if (
+            self.panel_manager.current_panel != "game"
+            or self._any_popup_open()
+            or not self.aiming
+        ):
+            self._aim_press = False
         if self._action_press is None:
             return
         button, subject = self._action_press

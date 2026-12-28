@@ -119,7 +119,14 @@ class SkillBar:
     def _px(self, value: float) -> int:
         return max(1, round(value * self._scale))
 
-    def layout(self, canvas: tuple[int, int], ui_scale: float) -> None:
+    def layout(
+        self,
+        canvas: tuple[int, int],
+        ui_scale: float,
+        keep_clear: pygame.Rect | None = None,
+    ) -> None:
+        """`keep_clear`: the control panel, which the upgrade panel stands
+        beside when there is no room under it."""
         self._canvas = canvas
         self._scale = ui_scale
         radius, margin = self._px(RADIUS), self._px(MARGIN)
@@ -134,6 +141,9 @@ class SkillBar:
         self._texts: dict[tuple, pygame.Surface] = {}
         self._sweeps: dict[int, pygame.Surface] = {}
         self._plates: dict[tuple, pygame.Surface] = {}
+        self._panel_inset = 0  # how far left of the button's edge the panel is
+        if keep_clear is not None and self.panel_rect.colliderect(keep_clear):
+            self._panel_inset = self.rect.right - keep_clear.left + self._px(10)
         self._buy_looks = self._make_buy_looks()
         self._icons = self._make_icons()
 
@@ -157,7 +167,10 @@ class SkillBar:
     def panel_rect(self) -> pygame.Rect:
         height = TITLE_HEIGHT + ROW_HEIGHT * len(TRACKS) + PANEL_PADDING
         rect = pygame.Rect(0, 0, self._px(PANEL_WIDTH), self._px(height))
-        rect.bottomright = (self.rect.right, self.rect.top - self._px(12))
+        rect.bottomright = (
+            self.rect.right - self._panel_inset,
+            self.rect.top - self._px(12),
+        )
         return rect
 
     def buy_rect(self, track: str) -> pygame.Rect:

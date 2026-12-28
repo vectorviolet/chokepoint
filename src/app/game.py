@@ -539,11 +539,17 @@ class Game(
             (self.tilemap.map_width, self.tilemap.map_height),
         )
         self.aiming = False
+        self._aim_press = False  # the left button is down on the map while aiming
         self.skill_bar = SkillBar(
             self.assets, self.strike, self.key_bindings, self.size, self.ui_scale
         )
+        self._lay_out_skill_bar(self.size)
         self.strike_aim = StrikeAim(self.assets, self.strike, self.tilemap)
         self.tower_controller.extra_ui = self._is_over_skill_bar
+
+    def _lay_out_skill_bar(self, canvas: tuple[int, int]) -> None:
+        control_panel = self.panel_manager["game"]["control_panel_bg"].rect
+        self.skill_bar.layout(canvas, self.ui_scale, control_panel)
 
     def _is_over_skill_bar(self, mouse_pos: tuple) -> bool:
         return self.skill_bar.is_over(mouse_pos)
@@ -1182,7 +1188,7 @@ class Game(
         self.fps_counter.ui_scale = self.ui_scale
         self.spend_feedback.ui_scale = self.ui_scale
         self.placement_overlay.set_ui_scale(self.ui_scale)
-        self.skill_bar.layout(new_size, self.ui_scale)
+        self._lay_out_skill_bar(new_size)
         self.settings_screen.bind()
         self._build_menu_controllers()
         self._sync_game_ui()
@@ -1199,6 +1205,7 @@ class Game(
         self._sync_focus()
         if not self._window_focused:
             self._action_press = None
+            self._aim_press = False
             self.skill_bar.cancel_press()
         self._drop_cut_off_press()  # a popup opened by Esc or by the battle
         self._hold_music_paused()
@@ -1366,6 +1373,8 @@ class Game(
             left and event.type == pygame.MOUSEBUTTONDOWN
         ):
             self._action_press = None
+        if event.type == pygame.WINDOWFOCUSLOST:
+            self._aim_press = False
         self._route_event(event)
         self._note_place()  # the event may have led elsewhere
         self._drop_cut_off_press()  # this event may have opened a popup, hidden the HUD

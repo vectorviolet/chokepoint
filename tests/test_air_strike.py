@@ -17,6 +17,7 @@ from app.game import Game
 from domain.air_strike import TRACKS
 from gameplay.combat.enemy_factory import create_enemy
 from gameplay.towers import PlaneTower
+from ui.strike_aim import StrikeAim
 from util.constants import TICK_MS
 
 KEY, UPGRADES_KEY = pygame.K_4, pygame.K_u
@@ -63,6 +64,25 @@ def game(request, new_game):
     if request.param == "web":
         request.getfixturevalue("browser")
     return started(new_game())
+
+
+def resize(game, size):
+    """A canvas of exactly `size`: headless, set_resolution() gives the dummy
+    screen's."""
+    game.window = pygame.Surface(size)
+    game.set_size(size)
+    game.on_canvas_resized(size)
+    assert game.size == size
+
+
+def press(game, pos, kind=pygame.MOUSEBUTTONDOWN):
+    move(game, pos)
+    game.handle_event(pygame.event.Event(kind, button=1, pos=game.test_mouse["pos"]))
+    frame(game)
+
+
+def release(game, pos):
+    press(game, pos, pygame.MOUSEBUTTONUP)
 
 
 def frame(game, ms=0):
@@ -480,12 +500,12 @@ def test_aiming_keeps_the_button_and_hides_like_placing(game):
 
 
 @pytest.mark.parametrize("language", ["en", "tr"])
-@pytest.mark.parametrize("step", [80, 100, 125])
+@pytest.mark.parametrize("step", [80, 90, 100, 110, 125])
 @pytest.mark.parametrize("size", [(1280, 720), (1920, 1080), (2560, 1440)])
 def test_the_bar_and_panel_stay_on_screen(new_game, size, step, language):
     game = new_game()
     set_language(language)
-    game.set_resolution(size)
+    resize(game, size)
     started(game)
     game._set_ui_scale(step)
     unlocked(game)
@@ -497,24 +517,139 @@ def test_the_bar_and_panel_stay_on_screen(new_game, size, step, language):
     assert not bar.panel_rect.colliderect(bar.button_rect)
     for track in TRACKS:
         assert bar.panel_rect.contains(bar.buy_rect(track))
+    hud = game.panel_manager["game"]
+    for name in (
+        "control_panel_bg",
+        "repair_all_button",
+        "repair_all_price_text",
+        "tower_panel_bg",
+        "fee_text_1",
+        "fee_text_3",
+    ):
+        assert not bar.panel_rect.colliderect(hud[name].rect), name
     game.draw()
 
 
 def test_a_resize_while_aiming_with_the_panel_open(game):
     unlocked(game)
     tap(game, KEY)
-    game.set_resolution((1280, 720))
+    resize(game, (1280, 720))
     frame(game)
     game.draw()
     assert game.aiming
     assert game.game_area.contains(game.skill_bar.button_rect)
     tap(game, KEY)
     tap(game, UPGRADES_KEY)
-    game.set_resolution((1920, 1080))
+    resize(game, (1920, 1080))
     frame(game)
     game.draw()
     assert game.skill_bar.is_open
     assert game.skill_bar.panel_rect.bottom < game.skill_bar.button_rect.top
+
+
+@pytest.mark.parametrize("how", ["tab", "setting"])
+@pytest.mark.parametrize("doing", ["placing", "aiming"])
+def test_u_does_nothing_while_the_skill_is_hidden(game, how, doing):
+    unlocked(game)
+    if how == "setting":
+        if doing == "aiming":
+            pytest.skip("aiming never hides the skill's button by itself")
+        game.set_toggle("hide_tower_panel_while_placing", True)
+    tap(game, pygame.K_1 if doing == "placing" else KEY)
+    if how == "tab":
+        tap(game, pygame.K_TAB)
+    frame(game)
+    assert not game.hud_slide.groups["skill"].shown
+    tap(game, UPGRADES_KEY)
+    assert not game.skill_bar.is_open
+    if doing == "placing":
+        assert game.tower_controller.is_construct_mode()
+    else:
+        assert game.aiming
+
+
+def nothing_launched(game):
+    assert not planes(game)
+    assert game.game_state.air_strike.cooldown_left_ms == 0
+
+
+@pytest.mark.parametrize("on", ["skill", "tower bar"])
+def test_a_press_on_the_hud_released_on_the_map_launches_nothing(game, on):
+    unlocked(game)
+    tap(game, KEY)
+    if on == "skill":
+        start = game.skill_bar.button_rect.center
+    else:
+        start = game.panel_manager["game"]["tower_panel_bg"].rect.midtop
+        start = (start[0], start[1] + 3)
+    press(game, start)
+    release(game, map_point(game))
+    nothing_launched(game)
+    assert game.aiming
+
+
+@pytest.mark.parametrize("cut", ["not yet aiming", "popup", "focus", "cancel", "page"])
+def test_a_press_cut_off_before_its_release_launches_nothing(game, cut):
+    unlocked(game)
+    if cut != "not yet aiming":
+        tap(game, KEY)
+    press(game, map_point(game))
+    if cut == "not yet aiming":
+        tap(game, KEY)
+    elif cut == "popup":
+        game._open_pause_menu()
+        frame(game)
+        game._close_pause_menu()
+        frame(game)
+    elif cut == "focus":
+        game.handle_event(pygame.event.Event(pygame.WINDOWFOCUSLOST))
+        game.handle_event(pygame.event.Event(pygame.WINDOWFOCUSGAINED))
+        # Past the swallowed refocus click.
+        frame(game, 2000)
+    elif cut == "cancel":
+        tap(game, KEY)
+        tap(game, KEY)
+    else:
+        game.panel_manager.current_panel = "settings"
+        frame(game)
+        game.panel_manager.current_panel = "game"
+        frame(game)
+    assert game.aiming
+    release(game, map_point(game))
+    nothing_launched(game)
+    click(game, map_point(game))  # a whole click still launches
+    assert planes(game)
+
+
+@pytest.mark.parametrize("squadron", [1, 3])
+@pytest.mark.parametrize("angle", [0, 45, 90, 210])
+def test_the_band_is_blitted_only_where_it_has_pixels(new_game, squadron, angle):
+    game = new_game()
+    resize(game, (1920, 1080))
+    started(game)
+    unlocked(game, squadron=squadron)
+    game.game_state.air_strike.angle = angle
+    tap(game, KEY)
+    canvas = pygame.Surface(game.size)
+    aim = game.strike_aim
+    x, y = map_point(game)
+    # Small steps (only the edges' way is repainted) and a jump (all of it).
+    for dx, dy in [(0, 0), (7, 3), (-12, 9), (1, -20), (300, 200), (-5, -5)]:
+        x, y = x + dx, y + dy
+        aim.draw(canvas, game.camera, (x, y))
+        band, slices = aim._band, aim.slices
+        for i, rect in enumerate(slices):
+            assert rect.collidelist(slices[i + 1 :]) < 0  # never blended twice
+        outside = band.copy()
+        for rect in slices:
+            outside.fill((0, 0, 0, 0), rect)
+        assert not outside.get_bounding_rect()
+        assert sum(r.w * r.h for r in slices) < 0.5 * game.size[0] * game.size[1]
+        fresh = StrikeAim(game.assets, game.strike, game.tilemap)
+        fresh.draw(canvas, game.camera, (x, y))
+        assert pygame.image.tobytes(band, "RGBA") == pygame.image.tobytes(
+            fresh._band, "RGBA"
+        )
 
 
 # ── saves ────────────────────────────────────────────────────────────────────
