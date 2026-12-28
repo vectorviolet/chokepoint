@@ -9,6 +9,8 @@ The game kept one saved run: starting a new game gave it up. The Play page now o
 each showing its round and date. The storage is in
 [ADR 0016](../decisions/0016-save-slots-as-separate-files.md).
 
+<img src="img/22-before.png" width="640"><br>The Play page before.
+
 ## Options
 
 Mockups over a capture of the old Play page, in two rounds.
