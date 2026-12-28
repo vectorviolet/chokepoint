@@ -28,6 +28,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 ### Fixed
 
 - Continue keeps the shots that were in the air: missiles, falling bombs and tank shells land as they would have ([#270](https://github.com/vectorviolet/chokepoint/pull/270), [devlog](docs/devlog/2026-12-27-shots-in-the-save.md)).
+- The grayed plane upgrade and Repair all buttons no longer light up under the mouse ([#277](https://github.com/vectorviolet/chokepoint/pull/277)).
 
 ### Development
 

@@ -434,9 +434,9 @@ def test_the_button_follows_the_money_and_the_wrecks(game):
     set_money(game, 1000)
     assert looks() == ("disabled", "disabled", False)  # no wreck
     three_wrecks(game)
-    assert looks() == (None, None, "380 $")
+    assert looks() == ("ready", None, "380 $")
     set_money(game, 50)  # the cheapest only
-    assert looks() == (None, None, "380 $")
+    assert looks() == ("ready", None, "380 $")
     set_money(game, 49)
     assert looks() == ("disabled", "disabled", "380 $")
     set_money(game, 1000)
@@ -451,7 +451,7 @@ def test_the_button_survives_a_panel_rebuild(game):
     game.on_canvas_resized((1280, 720))
     game.hud.update(16)
 
-    assert panel(game)["repair_all_button"].state is None
+    assert panel(game)["repair_all_button"].state == "ready"
     assert panel(game)["repair_all_price_text"].text == "380 $"
 
 
