@@ -1,7 +1,7 @@
 # Upgrade and sell buttons move into the tower info panel
-<!-- index | refs: #32, PR #PRNUM | area: UI -->
+<!-- index | refs: #32, PR #273 | area: UI -->
 
-**Date:** 2026-12-28 · **Area:** UI · **Issue:** [#32](https://github.com/vectorviolet/chokepoint/issues/32) · **PR:** [#PRNUM](https://github.com/vectorviolet/chokepoint/pull/PRNUM)
+**Date:** 2026-12-28 · **Area:** UI · **Issue:** [#32](https://github.com/vectorviolet/chokepoint/issues/32) · **PR:** [#273](https://github.com/vectorviolet/chokepoint/pull/273)
 
 ## Context
 
