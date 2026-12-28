@@ -15,7 +15,12 @@ from app.game import Game
 from gameplay.towers import BaseTower, TowerFactory
 from ui.game_cursor import HAND, POINTER
 from ui.hud_slide import SLIDE_MS
-from ui.tower_info import ACTION_OBJECTS, SELL_BUTTON, UPGRADE_BUTTON
+from ui.tower_info import (
+    ACTION_OBJECTS,
+    HOVER_LIFT,
+    SELL_BUTTON,
+    UPGRADE_BUTTON,
+)
 
 GREEN_PRICE = (255, 255, 255, 255)
 RED_PRICE = (200, 40, 40, 255)
@@ -483,6 +488,91 @@ def test_moving_onto_a_shown_button_lights_it(game, tower):
     settle(game)
 
     assert obj(game, SELL_BUTTON).hovered
+
+
+def fill_color(game, name):
+    """The color at the middle of the button's top edge area, as it is drawn now
+    (left of its price, above its icon's reach)."""
+    button = obj(game, name)
+    return button._active_surface.get_at((button.rect.width // 2, 6))
+
+
+def looks_lit(game, name):
+    button = obj(game, name)
+    return pygame.image.tobytes(button._active_surface, "RGBA") == pygame.image.tobytes(
+        button.images["lit"], "RGBA"
+    )
+
+
+def looks_plain(game, name, state=None):
+    button = obj(game, name)
+    return pygame.image.tobytes(button._active_surface, "RGBA") == pygame.image.tobytes(
+        button.images[state], "RGBA"
+    )
+
+
+@pytest.mark.parametrize("name", [UPGRADE_BUTTON, SELL_BUTTON])
+def test_a_hovered_button_keeps_its_color_and_gets_lighter(game, tower, name):
+    idle = fill_color(game, name)
+
+    move(game, at(game, name))
+    settle(game)
+    lit = fill_color(game, name)
+
+    assert looks_lit(game, name)
+    for before, after in zip(idle[:3], lit[:3]):
+        assert after == min(255, before + HOVER_LIFT)
+    move(game, MAP_SPOT)
+    settle(game)
+    assert fill_color(game, name) == idle
+
+
+def test_an_unaffordable_button_has_no_hover_look(game, tower):
+    set_money(game, 0)
+    settle(game)
+    move(game, at(game, UPGRADE_BUTTON))
+    settle(game)
+
+    assert looks_plain(game, UPGRADE_BUTTON, "short")
+    assert cursor_at(game, at(game, UPGRADE_BUTTON)) == HAND
+
+
+def test_the_hover_look_follows_the_money_under_a_resting_mouse(game, tower):
+    move(game, at(game, UPGRADE_BUTTON))
+    settle(game)
+    assert looks_lit(game, UPGRADE_BUTTON)
+
+    set_money(game, 0)
+    settle(game)
+    assert looks_plain(game, UPGRADE_BUTTON, "short")
+
+    set_money(game, 10_000)
+    settle(game)
+    assert looks_lit(game, UPGRADE_BUTTON)
+
+
+def test_an_upgrade_to_the_top_level_ends_the_hover_look(game, tower):
+    move(game, at(game, UPGRADE_BUTTON))
+    for _ in range(2):
+        click(game, at(game, UPGRADE_BUTTON))
+    settle(game)
+
+    assert tower.level == 3
+    assert looks_plain(game, UPGRADE_BUTTON, "maxed")
+
+
+def test_a_maxed_tower_wrecked_under_the_mouse_lights_the_repair_button(game):
+    tower = add_tower(game, level=3)
+    game.camera.center_on(tower.position)
+    select(game, tower)
+    move(game, at(game, UPGRADE_BUTTON))
+    settle(game)
+    assert looks_plain(game, UPGRADE_BUTTON, "maxed")
+
+    tower.hp = 0
+    settle(game)
+
+    assert looks_lit(game, UPGRADE_BUTTON)
 
 
 def resize(game, size):

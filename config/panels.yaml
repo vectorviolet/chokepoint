@@ -977,14 +977,14 @@ panels:
         position: [16, 0]
         size: [150, 56]
         asset: btn
-        hover: btn_hover
         nine_slice: 9  # 2 corners still fit its height at 1/3 scale
-        states:
-          short:  # the money doesn't cover it
+        states:  # no `hover:`: the lit look is a state too, a lighter `asset` (ui/tower_info.py)
+          lit:
+            asset: btn
+          short:  # the money doesn't cover it; no hover look
             asset: btn_hover
           maxed:  # takes no click (no hand cursor either, ui/game_cursor.py)
             asset: btn_active
-            hover: btn_active
       tower_info_upgrade_icon:
         parent: tower_info_upgrade_button
         anchor: left
@@ -1013,8 +1013,10 @@ panels:
         position: [174, 0]
         size: [150, 56]
         asset: btn_active_2
-        hover: btn_hover
         nine_slice: 9
+        states:
+          lit:  # under the mouse (ui/tower_info.py makes it lighter)
+            asset: btn_active_2
       tower_info_sell_icon:
         parent: tower_info_sell_button
         anchor: left

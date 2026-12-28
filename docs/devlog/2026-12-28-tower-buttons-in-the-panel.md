@@ -44,9 +44,33 @@ Choices made by Claude while building it, for review:
 - An upgrade or repair now plays the button click, like the other HUD buttons; a sale still has its
   coin clink only.
 - MAX is the same picture as before, on the yellow button (the mockup drew plain text).
-- The hover look is the other buttons' (gray), for both buttons.
 - A click needs the press and the release on the same button, with the same tower's panel up and
   nothing in between (a popup, the panel hidden, a lost focus).
+
+## Hover look
+
+The first build used the other buttons' hover, a light gray picture: the white price and icon nearly
+disappeared just as the player was about to click, and a hovered upgrade looked like an
+unaffordable one. Two options:
+
+<img src="img/32-hover-options.png" width="640">
+
+1. The button keeps its color and gets lighter; the text stays white.
+2. Today's light gray with a dark price and icon.
+
+The owner chose **1** on 2026-12-28: the text stays readable, each button keeps its color (and so
+its meaning), and the gray stays for "can't afford" alone. Option 2, rejected, would have made a
+hovered button and an unaffordable one differ only in the text's color.
+
+As built (Claude's choices, for review):
+
+- A code tint: each button's own picture, 16 lighter on each color channel, on these two buttons
+  only. No new asset. The picture above lifted by 38, which cost more contrast.
+- White on the fill, contrast ratio: upgrade 2.50 idle and 2.11 hovered, sell 4.19 idle and 3.56
+  hovered.
+- An unaffordable upgrade or repair has no hover look (the hand cursor and the refusal stay).
+
+<img src="img/32-hover-final.png" width="640">
 
 ## Result
 

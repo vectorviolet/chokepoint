@@ -51,6 +51,10 @@ ACTION_OBJECTS = (
 )
 # The upgrade button's look while the money doesn't cover it, and its price's colors.
 SHORT = "short"
+# The look under the mouse: the button's own picture, this much lighter on each color
+# channel. Small, so the white price stays readable on it.
+LIT = "lit"
+HOVER_LIFT = 16
 PRICE_COLOR = (255, 255, 255, 255)
 SHORT_PRICE_COLOR = (200, 40, 40, 255)
 
@@ -71,6 +75,12 @@ PLANE_LABELS = {
     "min_range": "tower_info.plane_speed",
     "fire_rate": "tower_info.plane_bombs",  # "Bomb rate" runs into its value
 }
+
+
+def _lighter(image: pygame.Surface) -> pygame.Surface:
+    lit = image.copy()
+    lit.fill((HOVER_LIFT,) * 3, special_flags=pygame.BLEND_RGB_ADD)
+    return lit
 
 
 def labels(tower) -> dict[str, str]:
@@ -216,6 +226,8 @@ class TowerInfoPanel:
         self._upgrade_max = panel["tower_info_upgrade_max"]
         self._sell_button = panel[SELL_BUTTON]
         self._sell_price = panel["tower_info_sell_price"]
+        for button in (self._upgrade_button, self._sell_button):
+            button.add_surface(LIT, _lighter(button.images[None]))
         icon = self._upgrade_icon
         icon.add_surface(SHORT, grayed(icon.images[None]))
         icon.add_surface("wreck_short", grayed(icon.images["wreck"]))
@@ -261,12 +273,17 @@ class TowerInfoPanel:
         self._upgrade_max.active = maxed
         self._upgrade_icon.active = self._upgrade_price.active = not maxed
         self._sell_price.set_text(money(tower.sell_price))
+        # Worked out on every call, so it is right when the state changes under
+        # a resting mouse (money runs short or comes in, MAX, a wreck).
+        lit_sell = LIT if self._sell_button.hovered else None
+        self._set_state(self._sell_button, lit_sell)
         if maxed:
             self._set_state(self._upgrade_button, MAXED)
             return
         price = tower.repair_price if wreck else tower.upgrade_price
         short = self._game_state.money < price
-        self._set_state(self._upgrade_button, SHORT if short else None)
+        lit = LIT if self._upgrade_button.hovered else None
+        self._set_state(self._upgrade_button, SHORT if short else lit)
         icon_state = "wreck" if wreck else None
         if short:
             icon_state = "wreck_short" if wreck else SHORT
