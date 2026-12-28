@@ -9,6 +9,8 @@ cycle_resolution, on_exit_request, ...) are stubbed here and log to
 `self.calls` so a test can assert what got invoked without needing a real
 Game() (which would load the actual map/panels/assets for no benefit)."""
 
+from types import SimpleNamespace
+
 import pygame
 import pytest
 
@@ -171,6 +173,8 @@ def make_game_panel():
         "speed_toggle_button": FakeButton(),
         "upgrade_plane_button": FakeButton(),
         "repair_all_button": FakeButton(),
+        "tower_info_upgrade_button": FakeButton(),
+        "tower_info_sell_button": FakeButton(),
         "buy_tower_4": FakeButton(),
         "victory_continue": FakeButton(),
         "victory_play_again": FakeButton(),
@@ -255,6 +259,7 @@ class FakeGame(GameEventsMixin):
         self.tower_config = load_tower_config()
         self.camera = FakeCamera()
         self.tower_controller = FakeTowerController()
+        self.tower_info = SimpleNamespace(tower=None)  # no tower panel open
         self.hud = FakeHud()
         self.hud_slide = FakeHudSlide()
         self.assets = FakeAssets()

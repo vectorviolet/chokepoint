@@ -9,7 +9,6 @@ from pygame.math import Vector2
 from domain.game_state import GameState
 from gameplay.battle import BattleSimulation
 from gameplay.combat.enemy import Enemy
-from ui.tower_actions import TowerActionButtons
 from gameplay.combat.tower_placement import (
     ENEMY_CLICK_PADDING,
     TowerPlacementController,
@@ -76,7 +75,6 @@ def make_controller(tower_config, assets, enemies, towers=None):
         ),
         Rect(GAME_AREA),
         KeyBindings(),
-        TowerActionButtons(assets),
         enemies=enemies,
     )
     return controller, gs

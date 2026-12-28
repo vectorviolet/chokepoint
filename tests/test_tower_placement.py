@@ -4,7 +4,6 @@ from pygame import Rect
 from domain.game_state import GameState
 from gameplay.combat.tower_placement import TowerPlacementController
 from ui.placement_overlay import PlacementOverlay
-from ui.tower_actions import TowerActionButtons
 from types import SimpleNamespace
 from gameplay.tilemap import Tilemap
 from pygamine import Camera
@@ -74,7 +73,6 @@ def make_controller(
         ),
         Rect(GAME_AREA),
         KeyBindings(),
-        TowerActionButtons(assets),
     )
     return controller, panel, gs
 
@@ -783,76 +781,56 @@ def test_a_plane_preview_is_never_tinted(tower_config, assets, monkeypatch):
     assert image is overlay._tower_images[PLANE_TYPE - 1]
 
 
-def test_a_placement_click_on_the_selected_towers_sell_or_upgrade_button_does_neither(
-    tower_config, assets
-):
-    # A pick clears the selection, but if a tower is selected in placement
-    # mode anyway (set directly here), a click on a tile under its buttons
-    # places the new tower and must not sell or upgrade the selected one.
+def test_upgrading_without_the_money_is_refused_and_told(tower_config, assets):
     controller, _, gs = make_controller(tower_config, assets)
-    tower = make_tower(tower_config, assets, row=10, col=10)
+    tower = make_tower(tower_config, assets, tower_type=2, row=3, col=3)
     controller._towers.append(tower)
     gs.selected_tower = tower
-    start = gs.money
-    camera = controller._camera
-    for rect in (
-        TowerActionButtons.sell_rect(tower, camera),
-        TowerActionButtons.upgrade_rect(tower, camera),
-    ):
-        controller.buying_tower_type = GROUND_TYPE
-        pos = rect.center
-        controller.update_cursor(pos)
-        controller.handle_event(buy_button_event(), mouse_pos=pos)
-
-        assert tower in controller._towers
-        assert tower.level == 1
-        assert gs.selected_tower is tower
-    price = tower_config.prices[GROUND_TYPE - 1][0]
-    assert start - gs.money == price * (len(controller._towers) - 1)
-
-
-def _click_button(controller, tower, rect_of):
-    pos = rect_of(tower, controller._camera).center
-    controller.update_cursor(pos)
-    controller.handle_event(buy_button_event(), mouse_pos=pos)
-
-
-def test_a_click_on_the_upgrade_button_without_money_still_keeps_the_tower_selected(
-    tower_config, assets
-):
-    controller, _, gs = make_controller(tower_config, assets)
-    other = make_tower(tower_config, assets, tower_type=2, row=10, col=10)
-    tower = make_tower(tower_config, assets, tower_type=2, row=3, col=3)
-    controller._towers.extend([tower, other])
-    gs.selected_tower = tower
     gs.money = tower.upgrade_price - 1
+    denied = []
+    controller._on_denied = denied.append
 
-    _click_button(controller, tower, TowerActionButtons.upgrade_rect)
+    assert not controller.upgrade_or_repair_selected()
 
-    assert tower.level == 1
-    assert gs.money == tower.upgrade_price - 1
-    assert gs.selected_tower is tower  # and the click selected nothing else
+    assert (tower.level, gs.money) == (1, tower.upgrade_price - 1)
+    assert gs.selected_tower is tower
+    assert denied == [2]
 
 
-def test_a_click_on_the_upgrade_button_upgrades_and_selects_the_tower(
-    tower_config, assets
-):
+def test_upgrading_the_selected_tower_keeps_it_selected(tower_config, assets):
     controller, _, gs = make_controller(tower_config, assets)
     tower = make_tower(tower_config, assets, tower_type=2, row=3, col=3)
     controller._towers.append(tower)
     gs.selected_tower = tower
     gs.money = tower.upgrade_price
 
-    _click_button(controller, tower, TowerActionButtons.upgrade_rect)
+    assert controller.upgrade_or_repair_selected()
 
-    assert tower.level == 2
-    assert gs.money == 0
+    assert (tower.level, gs.money) == (2, 0)
     assert gs.selected_tower is tower
 
 
-def test_a_click_on_the_sell_button_sells_in_order_and_tells_the_game(
-    tower_config, assets
-):
+def test_a_maxed_tower_is_neither_upgraded_nor_denied(tower_config, assets):
+    controller, _, gs = make_controller(tower_config, assets)
+    tower = make_tower(tower_config, assets, row=3, col=3)  # one level only
+    controller._towers.append(tower)
+    gs.selected_tower = tower
+    gs.money = 0
+    denied = []
+    controller._on_denied = denied.append
+
+    assert not controller.upgrade_or_repair_selected()
+    assert denied == []
+
+
+def test_nothing_selected_is_neither_upgraded_nor_sold(tower_config, assets):
+    controller, _, gs = make_controller(tower_config, assets)
+
+    assert not controller.upgrade_or_repair_selected()
+    assert not controller.sell_selected()
+
+
+def test_selling_sells_in_order_and_tells_the_game(tower_config, assets):
     controller, _, gs = make_controller(tower_config, assets)
     tower = make_tower(tower_config, assets, tower_type=2, row=3, col=3)
     controller._towers.append(tower)
@@ -866,7 +844,7 @@ def test_a_click_on_the_sell_button_sells_in_order_and_tells_the_game(
         tower_sold=lambda pos: events.append(("feedback", gs.selected_tower))
     )
 
-    _click_button(controller, tower, TowerActionButtons.sell_rect)
+    assert controller.sell_selected()
 
     # Paid and removed, selection cleared, then the hook, then the feedback.
     assert events == [

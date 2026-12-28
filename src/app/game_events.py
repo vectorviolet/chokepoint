@@ -6,6 +6,7 @@ from pygamine.util.localization import tr
 
 from pygamine import web
 from gameplay.towers.wrecks import repair_all
+from ui.tower_info import SELL_BUTTON, UPGRADE_BUTTON
 from util.constants import GAME_SPEEDS
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,9 @@ class GameEventsMixin:
     # repeating), and when the next one is due (see _hold_music_paused).
     _repause_until: int | None = None
     _next_repause: int = 0
+    # The tower panel button the left button was pressed on, and the tower the
+    # panel showed: (button, tower). None once that press is over or cut off.
+    _action_press: tuple | None = None
 
     def activate(self, button, event, *, sound: bool = True) -> bool:
         """True when the button was activated (click or focused-Space/Enter).
@@ -164,6 +168,7 @@ class GameEventsMixin:
         self.tower_controller.handle_event(
             event, self.mouse.position, ended_drag=ended_drag
         )
+        self._handle_tower_action_buttons(event)
         self._handle_upgrade_plane_button(event)
         self._handle_repair_all_button(event)
         self._handle_start_pause(event)
@@ -262,6 +267,46 @@ class GameEventsMixin:
             and not getattr(event, "repeat", False)
             and not getattr(event, "mod", 0) & chord
         )
+
+    def _handle_tower_action_buttons(self, event) -> None:
+        """The tower info panel's upgrade (a wreck's: repair) and sell buttons.
+        A button acts only on a release over it that ends a press on it, with the
+        same tower's panel up and the press never cut off in between (see
+        _drop_cut_off_press)."""
+        panel = self.panel_manager["game"]
+        buttons = (panel[UPGRADE_BUTTON], panel[SELL_BUTTON])
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for button in buttons:
+                if button.active and button.is_mouse_over(self.mouse.position):
+                    self._action_press = (button, self.tower_info.tower)
+        clicked = [b for b in buttons if self.activate(b, event, sound=False)]
+        if not clicked or self._action_press != (clicked[0], self._selected_tower()):
+            return
+        if self.tower_controller.is_construct_mode():
+            return
+        if clicked[0] is buttons[1]:
+            self.tower_controller.sell_selected()  # its coin clink is the sound
+        elif self.tower_controller.upgrade_or_repair_selected():
+            self._play_click(clicked[0])
+        # At once, so a second click in the same frame meets the new state.
+        self.tower_info.show(self._selected_tower())
+
+    def _drop_cut_off_press(self) -> None:
+        """Forgets the press on a tower panel button once something has come
+        between it and its release: a popup or another page, the panel hidden
+        (Tab, placing) or rebuilt, or another selection. A left press or release
+        anywhere and a lost focus end it too (Game.handle_event and update())."""
+        if self._action_press is None:
+            return
+        button, tower = self._action_press
+        if (
+            self.panel_manager.current_panel != "game"
+            or self._any_popup_open()
+            or button not in self.panel_manager["game"].values()
+            or not (button.active and button.visible)
+            or self._selected_tower() is not tower
+        ):
+            self._action_press = None
 
     def _handle_upgrade_plane_button(self, event) -> None:
         """The HUD's plane-upgrade button, or a press of its key (U): the same action
@@ -371,8 +416,8 @@ class GameEventsMixin:
         )
 
     def _deny_purchase(self, tower_type: int | None = None) -> None:
-        """A tower (or the plane upgrade) the player can't afford was
-        picked: a short "denied" sound and a red flash of the money counter,
+        """A tower, the plane upgrade, or a tower's upgrade or repair the player
+        can't afford was asked for: a short "denied" sound and a red flash of the money counter,
         which peeks back if the HUD is hidden."""
         self.audio.play_sfx(str(self.assets.sound_path("denied")))
         self.hud.flash_money()

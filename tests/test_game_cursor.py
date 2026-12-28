@@ -13,7 +13,6 @@ from gameplay.towers import TowerFactory
 from pygame.math import Vector2
 from gameplay.combat.enemy import Enemy
 from pygamine import SaveStore
-from ui.tower_actions import TowerActionButtons
 from ui.game_hud import MAXED
 from ui.game_cursor import (
     CROSSHAIR,
@@ -268,14 +267,6 @@ def test_an_enemy_on_a_tower_gets_the_click_so_no_hand(battle):
     assert battle.tower_controller.get_clicked_tower() is tower
     battle.enemies.clear()
     assert state_at(battle, MAP_SPOT) == HAND
-
-
-def test_the_selected_towers_sell_button_shows_the_hand(battle):
-    tower = tower_under(battle, MAP_SPOT)
-    battle.game_state.selected_tower = tower
-    sell = TowerActionButtons.sell_rect(tower, battle.camera).center
-    assert state_at(battle, sell) == HAND
-    assert battle.tower_controller.get_clicked_tower() is not tower  # not its tile
 
 
 def test_a_hidden_hud_has_no_hand_over_its_resting_buttons(battle):
