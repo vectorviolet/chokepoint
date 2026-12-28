@@ -1,4 +1,4 @@
-"""A grayed plane upgrade or Repair all button looks the same under the mouse
+"""A grayed Repair all button looks the same under the mouse
 as without it (#276), in a real Game() with real mouse motion, by the pixels."""
 
 from functools import partial
@@ -11,7 +11,7 @@ from app.game import Game
 from gameplay.towers import TowerFactory
 from pygamine import SaveStore
 
-BUTTONS = ("upgrade_plane_button", "repair_all_button")
+BUTTONS = ("repair_all_button",)
 AWAY = (400, 300)  # on the map: no edge scrolling
 
 

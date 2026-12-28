@@ -518,7 +518,7 @@ def test_prices_and_badges_stay_in_and_on_the_buy_bar_at_every_step(
         game._set_ui_scale(step)
         panel = game.panel_manager["game"]
         bar = panel["tower_panel_bg"].rect
-        for i in range(4):
+        for i in range(3):
             fee = panel[f"fee_text_{i + 1}"].rect
             button = panel[BUY_BUTTONS[i]].rect
             assert bar.contains(fee), (i, step, size, fee, bar)

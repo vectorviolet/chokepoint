@@ -10,7 +10,7 @@ from ui.tower_info import TOWER_INFO_OBJECTS
 
 SLIDE_MS = 200
 PEEK_MS = 1500
-BUY_BUTTONS = tuple(f"buy_tower_{i + 1}" for i in range(4))
+BUY_BUTTONS = tuple(f"buy_tower_{i + 1}" for i in range(3))
 # What hides while a tower is being placed (the money counter always stays), and the
 # tower bar too when the "Hide tower panel while placing" setting is on.
 PLACEMENT_HIDDEN = ("level", "lives", "tower_info", "controls")
@@ -31,23 +31,24 @@ GROUPS = {
             "auto_pause_button",
             "keep_placing_button",
             "speed_toggle_button",
-            "upgrade_plane_button",
             "repair_all_button",
             "menu_button_icon",
             "start_pause_button_icon",
             "auto_pause_button_icon",
             "keep_placing_button_icon",
             "speed_toggle_button_text",
-            "upgrade_plane_button_icon",
             "repair_all_button_icon",
             "repair_all_price_text",
         ),
         (1, 0),
     ),
     "tower_bar": (
-        ("tower_panel_bg", *BUY_BUTTONS, *(f"fee_text_{i + 1}" for i in range(4))),
+        ("tower_panel_bg", *BUY_BUTTONS, *(f"fee_text_{i + 1}" for i in range(3))),
         (0, 1),
     ),
+    # The skills' corner (ui/skill_bar.py): not panel objects, see HudSlide's
+    # `extra`.
+    "skill": ((), (0, 1)),
 }
 
 
@@ -87,6 +88,8 @@ class _Group:
         e.g. "Round 9" -> "Round 10", so a distance measured once would
         leave a sliver on screen."""
         dx, dy = self.direction
+        if not self.objects:
+            return 0
         if dy > 0:
             edge = self.canvas[1] - min(obj.rect.top for obj in self.objects)
         elif dx > 0:
@@ -149,7 +152,11 @@ class HudSlide:
         canvas: tuple[int, int],
         game_state: GameState,
         ui_scale: float = 1.0,
+        extra: dict[str, tuple] | None = None,
     ) -> None:
+        """extra: {group: objects} that aren't panel objects; each needs a
+        `rect` and a `visible` and lays itself out from the rect."""
+        self._extra = extra or {}
         self.shown = True
         self.groups = {
             name: _Group(direction) for name, (_, direction) in GROUPS.items()
@@ -169,7 +176,8 @@ class HudSlide:
         for name, (names, _) in GROUPS.items():
             group = self.groups[name]
             group.margin = _margin(name, ui_scale)
-            group.bind([panel[n] for n in names], canvas)
+            objects = [panel[n] for n in names] + list(self._extra.get(name, ()))
+            group.bind(objects, canvas)
 
     @property
     def is_sliding(self) -> bool:

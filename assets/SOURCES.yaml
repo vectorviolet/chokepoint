@@ -190,12 +190,6 @@ files:
   "images/hud/icons/icon_keep_placing.png":
     source: kenney-board-game-icons
     original: "PNG/Double (128px)/arrow_rotate.png"
-  "images/hud/icons/icon_upgrade_planes.png":
-    source: kenney-tower-defense-top-down
-    composited_from:
-      - "kenney-tower-defense-top-down: PNG/Default size/towerDefense_tile271.png"
-      - "kenney-ui-pack: PNG/Extra/Double/icon_arrow_up_dark.png"
-    modified: "plane rotated nose-up, scaled to 92 px wide and given a dark outline; the arrow tinted yellow, scaled to 58 px wide and given a dark outline; composed on a 128x128 canvas with the plane 8 px left of and 8 px below the center and the arrow in the top right corner above the plane"
   "images/hud/icons/icon_repair.png":
     source: kenney-tower-defense-top-down
     original: "PNG/Retina/towerDefense_tile016.png"
@@ -345,9 +339,6 @@ files:
     source: kenney-tower-defense-top-down
     original: "PNG/Retina/towerDefense_tile249.png"
     modified: "rotated 270 degrees (the game faces right); otherwise pixel-identical"
-  "images/hud/tower_bar/buy_tower4.png":
-    source: kenney-tower-defense-top-down
-    original: "PNG/Retina/towerDefense_tile271.png"
   "images/towers/tower1L1.png":
     source: kenney-tower-defense-top-down
     original: "PNG/Default size/towerDefense_tile203.png"

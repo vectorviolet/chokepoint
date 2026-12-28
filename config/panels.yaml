@@ -1007,7 +1007,7 @@ panels:
       control_panel_bg:
         anchor: top-right
         position: [-15, 15]
-        size: [120, 710]
+        size: [120, 610]
       button_panel:
         parent: control_panel_bg
         layout: { direction: vertical, start: [CENTER, 0], spacing: 100 }
@@ -1034,16 +1034,6 @@ panels:
                     asset: btn_active
                 x4_active:
                     asset: btn_active_2
-          upgrade_plane_button:  # grayed when unaffordable (ui/game_hud.py); the yellow "on" look once bought
-            extends: btn-sm-grayable
-            size: [60, 60]
-            states:
-              ready:
-                asset: btn
-                hover: btn_hover
-              maxed:
-                asset: btn_active
-                hover: btn_active
           repair_all_button:  # grayed while no wreck can be repaired (ui/game_hud.py)
             extends: btn-sm-grayable
             size: [60, 60]
@@ -1083,14 +1073,6 @@ panels:
         states:
           x2_active: "x2"
           x4_active: "x4"
-      upgrade_plane_button_icon:  # a plane with an up arrow; grayed when unaffordable (ui/game_hud.py), full color once bought
-        parent: upgrade_plane_button
-        position: [CENTER, CENTER]
-        size: [48, 48]
-        asset: icon_upgrade_planes
-        states:
-          maxed:
-            asset: icon_upgrade_planes
       repair_all_button_icon:  # grayed with its button (ui/game_hud.py)
         parent: repair_all_button
         position: [CENTER, CENTER]
@@ -1099,7 +1081,7 @@ panels:
       repair_all_price_text:  # what repairing every wreck costs; hidden while there is none
         extends: fee_text
         parent: control_panel_bg  # wider than its button: a price fits
-        position: [CENTER, 666]  # just under repair_all_button
+        position: [CENTER, 566]  # just under repair_all_button
         font: fira_sans_bold
         font_size: 23
         background_color: [50, 50, 50, 220]
@@ -1107,7 +1089,7 @@ panels:
       tower_panel_bg:
         anchor: bottom
         position: [0, -10]
-        size: [650, 160]
+        size: [480, 160]
         color: [50, 50, 50, 200]
       tower_buttons:
         parent: tower_panel_bg
@@ -1116,12 +1098,6 @@ panels:
           buy_tower_1: { size: [96, 96], asset: buy_tower_1 }
           buy_tower_2: { size: [96, 96], asset: buy_tower_2 }
           buy_tower_3: { size: [96, 96], asset: buy_tower_3 }
-          buy_tower_4:
-            size: [96, 96]
-            asset: buy_tower_4
-            states:
-              lvl2:
-                asset: buy_tower_4_lvl2
       fee_texts:
         parent: tower_panel_bg
         layout: { direction: horizontal, start: [40, 120], spacing: 170 }
@@ -1129,7 +1105,6 @@ panels:
           fee_text_1: { extends: fee_text }
           fee_text_2: { extends: fee_text }
           fee_text_3: { extends: fee_text }
-          fee_text_4: { extends: fee_text }
 
       # Tower info panel -- shown while a tower is selected (ui/tower_info.py
       # toggles .active and fills in the values), under the counters on the

@@ -13,7 +13,6 @@ from gameplay.towers import TowerFactory
 from pygame.math import Vector2
 from gameplay.combat.enemy import Enemy
 from pygamine import SaveStore
-from ui.game_hud import MAXED
 from ui.game_cursor import (
     CROSSHAIR,
     CURSOR_STATES,
@@ -183,7 +182,6 @@ def test_overlay_names_are_real_objects(game):
     ("panel_name", "overlay"),
     [
         ("game", "start_pause_button_icon"),
-        ("game", "upgrade_plane_button_icon"),
         ("main_menu", "music_toggle_icon"),
     ],
 )
@@ -195,14 +193,6 @@ def test_overlays_take_no_hand_themselves(game, panel_name, overlay):
     assert is_over_widget({"something_else": obj}, pos)
     # ...but by its name it is an overlay: the button under it is what is clicked.
     assert not is_over_widget({overlay: obj}, pos)
-
-
-def test_the_maxed_plane_upgrade_button_shows_no_hand(battle):
-    panel = battle.panel_manager["game"]
-    pos = panel["upgrade_plane_button"].rect.center
-    assert state_at(battle, pos) == HAND
-    panel["upgrade_plane_button"].set_state(MAXED)  # bought: clicks are ignored
-    assert state_at(battle, pos) == POINTER
 
 
 @pytest.fixture

@@ -76,12 +76,16 @@ def test_save_loads_in_a_real_game_as_described(script, tmp_path, tower_config):
     assert len(set(tiles)) == len(tiles)
     assert all(game.tilemap.buildable_grid[r][c] for r, c in tiles)
 
-    assert gs.plane_level == 2
+    strike = gs.air_strike
+    assert strike.unlocked
+    assert strike.levels == {"bombs": 2, "squadron": 4, "cooldown": 2}  # mid levels
+    assert strike.cooldown_left_ms > 0
     planes = [t for t in game.towers if t.is_flying]
-    assert len(planes) == 1 and planes[0].level == 2
-    assert planes[0].tower_type == PLANE_TYPE
-    assert not planes[0].should_remove()  # in the air over the map
-    assert planes[0].col == 0  # at the start of its flight: crosses the map
+    assert len(planes) == 5 and all(p.level == 2 for p in planes)  # a V
+    assert all(p.tower_type == PLANE_TYPE for p in planes)
+    for plane in planes:  # in the air over the map
+        assert not plane.should_remove()
+        assert 0 < plane.position.x < game.tilemap.map_width
 
 
 @pytest.mark.parametrize("level", [1, 30, 100])
@@ -104,7 +108,7 @@ def test_any_level_gives_a_paused_half_spawned_wave(script, tmp_path, level):
     # report says how many are really on the path.
     assert 0 < len(game.enemies) <= wm.spawned_count
     assert f"{len(game.enemies)} on the path" in reports[0]
-    assert len(game.towers) == len(script.tower_specs(game.tower_config)) + 1
+    assert len(game.towers) == len(script.tower_specs(game.tower_config)) + 5  # planes
 
 
 def test_cwd_is_restored(script, tmp_path, monkeypatch):

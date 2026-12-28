@@ -115,7 +115,8 @@ def ahead_of(game, point: Vector2) -> Vector2:
 def plane(game, level=1, behind=36):
     """A plane about to drop a bomb that lands on an enemy now at spot()."""
     where = ahead_of(game, spot(game))
-    game.game_state.plane_level = level
+    game.game_state.air_strike.unlocked = True
+    game.game_state.plane_level = level  # the strike's Bombs level
     built = tower(game, PLANE, (int(where.y // TILE_SIZE), 0), level=level)
     built.position = Vector2(where.x - behind, where.y)
     built.rect.center = built.position
@@ -261,7 +262,7 @@ def test_a_sold_towers_missile_still_lands(new_game, speed):
 
 
 @SPEEDS
-@pytest.mark.parametrize("level", [1, 2])
+@pytest.mark.parametrize("level", [1, 4])
 def test_a_bomb_falls_and_lands_on_the_same_tick(new_game, speed, level):
     game = started(new_game, speed)
     plane(game, level)
@@ -413,7 +414,7 @@ def test_everything_at_once(new_game, speed):
     cells = build_cells(game, 8)
     missiles = [tower(game, MISSILE, cell, level=2) for cell in cells[:3]]
     target = tower(game, CANNON, cells[7], loaded=False)
-    plane(game, 2)
+    plane(game, 4)
     for i in range(4):
         enemy(game, i + 1, offset=i * 30, hp=60)
     tank_fires(game, target)

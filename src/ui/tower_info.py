@@ -115,7 +115,8 @@ def flight_speed(px_per_tick: int) -> float:
 
 
 def _tiles(px: int) -> str:
-    return decimal(px / TILE_SIZE)
+    # A strike's splash radius need not be a round part of a tile.
+    return decimal(round(px / TILE_SIZE, 2))
 
 
 def _rate(reload_ms: int) -> str:
@@ -178,8 +179,8 @@ def _plane_texts(tower, now, nxt, preview) -> dict[str, str]:
     in the range / blind spot / fire rate rows, and no HP."""
     return {
         "title": _title(tower),
-        "kills": str(tower.kills),
-        "earned": money(tower.money_earned),
+        "kills": str(tower.shown_record[0]),
+        "earned": money(tower.shown_record[1]),
         "range": preview("range", _tiles, "tower_info.tiles"),
         "min_range": preview(
             "reload_ms",

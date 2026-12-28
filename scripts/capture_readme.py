@@ -295,22 +295,29 @@ def stage_tank_fight(game, frame_ms: float) -> None:
     raise RuntimeError("the tank never destroyed a tower")
 
 
+def add_plane(game, row: int, col: int):
+    """An air strike plane at the top Bombs level, flying right from
+    (row, col)."""
+    from gameplay.towers import PLANE_TYPE
+
+    game.game_state.plane_level = game.game_state.top_plane_level
+    return add_tower(game, PLANE_TYPE, game.game_state.plane_level, row, col)
+
+
 def stage_plane_run(
     game, frame_ms: float, level: int, clip: list[Image.Image] | None = None
 ):
     """The staged wave on the path's first straight with a plane crossing it
     and dropping bombs. Returns the plane; runs until its bombs have burst,
     adding each frame to `clip` if given."""
-    from gameplay.towers import PLANE_TYPE
     from util.constants import TILE_SIZE
 
     game._start_new_game()
     game.auto_pause = False
     center = battle_center(game)
     fill_wave(game, level)
-    game.game_state.plane_level = 2
     row = int(center.y // TILE_SIZE)
-    plane = add_tower(game, PLANE_TYPE, 2, row, int(center.x // TILE_SIZE) - 9)
+    plane = add_plane(game, row, int(center.x // TILE_SIZE) - 9)
     game.game_state.money = MONEY
     game.camera.update_with_mouse = lambda *_: None
     game.camera.center_on(center)
@@ -367,7 +374,6 @@ def stage_cover_scene(game, frame_ms: float, scene: CoverScene) -> Image.Image:
     on both sides, planes bombing, tanks and a wave on the road. Runs
     COVER_FRAMES frames and returns the busiest one, HUD hidden, the camera
     on the road; the cover crop leaves the lower road out."""
-    from gameplay.towers import PLANE_TYPE
     from util.constants import TILE_SIZE
 
     game._start_new_game()
@@ -384,11 +390,9 @@ def stage_cover_scene(game, frame_ms: float, scene: CoverScene) -> Image.Image:
     for tower_type, (row, col) in zip(cycle(scene.towers), tiles):
         max_level = game.tower_config.max_levels[tower_type - 1]
         add_tower(game, tower_type, max_level, row, col)
-    game.game_state.plane_level = 2
     row = int(center.y // TILE_SIZE)
     for i in range(scene.planes):
-        col = int(center.x // TILE_SIZE) - 9 - i * 7
-        add_tower(game, PLANE_TYPE, 2, row, col)
+        add_plane(game, row, int(center.x // TILE_SIZE) - 9 - i * 7)
     ahead = game.tilemap.waypoints[0].distance_to(center)
     for i, enemy_type in enumerate(scene.enemies):
         place_enemy(

@@ -115,7 +115,7 @@ def test_the_buy_tooltip_fits_the_window_for_every_tower(game, language, size):
     window = pygame.Rect((0, 0), size)
     for step in every_step(game):
         panel = game.panel_manager["game"]
-        for tower_type in (1, 2, 3, 4):
+        for tower_type in (1, 2, 3):  # the plane isn't bought
             game.buy_tooltip.show(None)
             game.buy_tooltip.show(tower_type)
             bg = panel["buy_tooltip_bg"].rect

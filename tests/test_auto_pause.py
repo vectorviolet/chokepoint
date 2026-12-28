@@ -21,7 +21,6 @@ COLUMN = (
     "auto_pause_button",
     "keep_placing_button",
     "speed_toggle_button",
-    "upgrade_plane_button",
 )
 MAX_TICKS = 20_000
 

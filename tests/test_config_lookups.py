@@ -46,7 +46,6 @@ def test_lookups_take_one_based_type_and_level():
     assert c.hp_at(PLANE_TYPE, 1) is None
     assert c.shoot_sound(1) == "a"
     assert c.shoot_sound(PLANE_TYPE) is None
-    assert c.plane_upgrade_price == 80
 
 
 def test_min_range_is_zero_when_the_config_has_none():

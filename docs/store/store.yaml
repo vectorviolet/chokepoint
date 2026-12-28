@@ -149,7 +149,8 @@ description:
   - heading: Features
     blocks:
       - ul:
-          - "**Four towers** with upgrade paths: a rapid gun, a homing missile, a heavy cannon and a bombing plane."
+          - "**Three towers** with upgrade paths: a rapid gun, a homing missile and a heavy cannon."
+          - "**Air strike:** pick a tile and a direction and send your bombers across the map, then wait out the cooldown. Upgrade the bombs, the squadron (up to ten planes in formation) and the cooldown."
           - "**Clear the ground:** pay to remove a bush, a plant or a rock and build on its tile."
           - "**Enemies that fight back:** armed tanks shoot your towers and can knock them out. A wreck keeps its place: repair it or sell it."
           - "**25 rounds, then endless mode.** Three save slots, so you can quit and continue later."
@@ -164,19 +165,18 @@ description:
           - "**Rapid gun:** a cheap starter that fires fast, but with short range and light damage."
           - "**Homing missile:** tracks its target; its damage grows fast with upgrades."
           - "**Heavy cannon:** long range and heavy hits, but it can't hit enemies up close."
-          - "**Plane:** flies one pass over the map, dropping splash bombs. One global upgrade makes every plane stronger, even those already in the air."
       - p: "Six enemy types march in, from the basic grunt to the siege tank. Every number (prices, ranges, damage, enemy HP and each wave's contents) is on the [stats wiki]({{repo}}/wiki/Stats)."
   - heading: Controls
     blocks:
       - p: "These are the default keys; you can change them in Settings > KEYS."
       - ul:
-          - "**Buy a tower:** click it in the bottom bar, or press 1-4. Left click a green tile to place it; right click cancels."
+          - "**Buy a tower:** click it in the bottom bar, or press 1-3. Left click a green tile to place it; right click cancels."
           - "**Inspect, upgrade or sell:** click a tower, then the arrow or the money bag in its panel, or press E to upgrade and X to sell."
           - "**Clear an obstacle:** click a bush, a plant or a rock, then Clear."
           - "**Repair a wreck:** click it, then the wrench or E. **Repair all:** R."
           - "**Keep placing:** Shift."
           - "**Start or pause the rounds:** Space."
-          - "**Upgrade the planes:** U."
+          - "**Air strike:** 4 or the round button to aim, pick a tile, the wheel turns the line, left click to launch. U opens its upgrades."
           - "**Scroll the map:** W A S D or the arrow keys, the mouse at a screen edge, or hold the right button and drag. Edge scroll, right-drag pan and both speeds are in Settings > CONTROLS."
           - "**Zoom:** mouse wheel."
           - "**Hide the HUD:** Tab. **Fullscreen:** F11. **Pause menu:** Esc."

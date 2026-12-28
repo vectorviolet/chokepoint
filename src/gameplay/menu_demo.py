@@ -191,7 +191,9 @@ class MenuDemo(BattleSimulation):
         rng = self._rng
         self.game_state = GameState(start_money=0, start_lives=1)
         self.game_state.level = rng.randint(*START_LEVELS)
-        self.game_state.plane_level = rng.choice((1, 2))
+        self.game_state.plane_level = rng.choice(
+            (1, self._tower_config.max_level(PLANE_TYPE))
+        )
         self.game_state.is_started = True
         self._last_level = self.game_state.level + WAVES_PER_RUN
         self.towers = []
@@ -251,6 +253,7 @@ class MenuDemo(BattleSimulation):
             self._audio,
             self.tilemap.map_width,
             level=level,
+            map_height=self.tilemap.map_height,
         )
 
     # ── camera ────────────────────────────────────────────────────────────────

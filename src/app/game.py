@@ -7,6 +7,7 @@ import pygame
 from pygame import Rect
 
 from app.game_events import GameEventsMixin
+from app.skill_events import SkillEventsMixin
 from app.frame_rate import DEFAULT as DEFAULT_FRAME_RATE
 from app import ui_steps
 from app.frame_rate import FrameRate, FrameRateOptions, is_valid
@@ -39,6 +40,7 @@ from util.config_loader import (
     gameplay_settings,
     hud_settings,
     load_settings,
+    load_air_strike_config,
     load_tower_config,
 )
 from pygamine import Camera
@@ -73,6 +75,8 @@ from ui.game_cursor import FIXED_KEY, GameCursor
 from ui.fps_counter import FpsCounter
 from ui.game_hud import GameHUD
 from ui.hud_slide import PLACEMENT_HIDDEN, HudSlide
+from ui.skill_bar import SkillBar
+from ui.strike_aim import StrikeAim
 from ui.bomb_impact_feedback import BombImpactFeedback, ExplosionFrames
 from ui.death_feedback import DeathFeedback
 from ui.hit_feedback import HitFeedback
@@ -107,7 +111,8 @@ from domain.game_state import GameState
 from pygamine import Transform
 from gameplay.tilemap import Tilemap
 from gameplay.combat.tower_placement import TowerPlacementController
-from gameplay.towers import BaseTower, TowerFactory
+from gameplay.air_strike import AirStrikeControl
+from gameplay.towers import PLANE_TYPE, BaseTower, PlaneTower, TowerFactory
 from gameplay.towers.wrecks import wrecks
 from gameplay.combat.wave_manager import WaveManager
 from gameplay.battle import BattleSimulation
@@ -155,7 +160,9 @@ class _PanelLoader(PanelLoader):
         close_hidden_rows(data["panels"]["settings"]["objects"])
 
 
-class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
+class Game(
+    GameEventsMixin, SkillEventsMixin, GameSaveMixin, BattleSimulation, Application
+):
     """Top-level orchestrator.
 
     Responsibilities: wiring subsystems, routing input per panel,
@@ -207,6 +214,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._build_hud()
         self._build_feedback(rng)
         self._build_tower_controller(saved_settings)
+        self._build_skill()
         self._build_hud_extras()
         self._build_feedback_and_demo(rng)
         self._build_settings_and_handlers()
@@ -385,6 +393,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._tick_backlog_ms = 0.0  # real time not yet simulated as whole ticks
         self.assets = AssetManager()
         self.tower_config = load_tower_config()
+        self.strike_config = load_air_strike_config()
         self.tilemap = Tilemap("assets/maps/tiled_tilemap.tmx")
         self.camera = Camera(
             self.game_area,
@@ -501,7 +510,53 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             self.assets,
             self.audio,
             self.tilemap.map_width,
+            map_height=self.tilemap.map_height,
         )
+
+    def _make_plane(self, position, angle: int) -> PlaneTower:
+        """A plane of an air strike at `position` (world), flying `angle`."""
+        plane = TowerFactory.create(
+            PLANE_TYPE,
+            int(position.y // TILE_SIZE),
+            int(position.x // TILE_SIZE),
+            self.tower_config,
+            self.assets,
+            self.audio,
+            self.tilemap.map_width,
+            level=self.game_state.plane_level,
+            map_height=self.tilemap.map_height,
+        )
+        assert isinstance(plane, PlaneTower)
+        plane.record = self.game_state.air_strike
+        plane.place(position)
+        plane.set_angle(angle)
+        return plane
+
+    def _build_skill(self) -> None:
+        """The air strike: its rules, its HUD button and panel, and the aiming
+        band."""
+        self.strike = AirStrikeControl(
+            self.game_state,
+            self.strike_config,
+            self.towers,
+            self._make_plane,
+            (self.tilemap.map_width, self.tilemap.map_height),
+        )
+        self.aiming = False
+        self._aim_press = False  # the left button is down on the map while aiming
+        self.skill_bar = SkillBar(
+            self.assets, self.strike, self.key_bindings, self.size, self.ui_scale
+        )
+        self._lay_out_skill_bar(self.size)
+        self.strike_aim = StrikeAim(self.assets, self.strike, self.tilemap)
+        self.tower_controller.extra_ui = self._is_over_skill_bar
+
+    def _lay_out_skill_bar(self, canvas: tuple[int, int]) -> None:
+        control_panel = self.panel_manager["game"]["control_panel_bg"].rect
+        self.skill_bar.layout(canvas, self.ui_scale, control_panel)
+
+    def _is_over_skill_bar(self, mouse_pos: tuple) -> bool:
+        return self.skill_bar.is_over(mouse_pos)
 
     def _build_hud_extras(self) -> None:
         """The enemy HP label, the version label's style, the HUD's slide and
@@ -520,7 +575,11 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         )
         self.version_label.enabled = self.toggles["version_label"]
         self.hud_slide = HudSlide(
-            self.panel_manager, self.size, self.game_state, self.ui_scale
+            self.panel_manager,
+            self.size,
+            self.game_state,
+            self.ui_scale,
+            extra={"skill": (self.skill_bar,)},
         )
         self.tower_info = TowerInfoPanel(self.panel_manager, self.game_state)
         self.obstacle_info = ObstacleInfoPanel(self.panel_manager, self.game_state)
@@ -554,6 +613,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             mouse=self.mouse,
             font_path=bold,
             selected_tower=self._selected_tower,
+            skill_bar=self.skill_bar,
         )
 
     def _build_feedback_and_demo(self, rng: Callable[[], random.Random | None]) -> None:
@@ -565,7 +625,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         )
         self.hud.pending_money = lambda: self.kill_feedback.pending_money
         self.hud.wreck_prices = lambda: [t.repair_price for t in wrecks(self.towers)]
-        # Coins spent (a tower bought, a tower or the planes upgraded): one hook
+        # Coins spent (a tower bought or upgraded, the air strike): one hook
         # for the red "-$N" and the counter's tint.
         self.spend_feedback = SpendFeedback(
             self.assets.font_path("fira_sans_bold"), self.ui_scale
@@ -1136,6 +1196,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.fps_counter.ui_scale = self.ui_scale
         self.spend_feedback.ui_scale = self.ui_scale
         self.placement_overlay.set_ui_scale(self.ui_scale)
+        self._lay_out_skill_bar(new_size)
         self.settings_screen.bind()
         self._build_menu_controllers()
         self._sync_game_ui()
@@ -1152,6 +1213,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self._sync_focus()
         if not self._window_focused:
             self._action_press = None
+            self._aim_press = False
+            self.skill_bar.cancel_press()
         self._drop_cut_off_press()  # a popup opened by Esc or by the battle
         self._hold_music_paused()
         self._end_drag_without_release()
@@ -1215,18 +1278,22 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             if self._any_popup_open():
                 only = self._popup_object_ids
             else:
-                target = self.tower_controller.cursor_target(position)
+                target = self._battle_cursor_target(position)
         self.game_cursor.update(panel, position, target, only)
 
     def _placement_hidden_groups(self) -> tuple[str, ...]:
         """The HUD groups that slide away while a tower is being placed: every
-        panel but the money counter, and the tower bar too with the "Hide tower
-        panel while placing" setting on. None when nothing is being placed."""
-        if not self.tower_controller.is_construct_mode():
+        panel but the money counter, and with the "Hide tower panel while
+        placing" setting on the tower bar and the skill's button too. Aiming the
+        air strike hides the same, but never the button being used. None when
+        neither."""
+        placing = self.tower_controller.is_construct_mode()
+        if not (placing or self.aiming):
             return ()
-        if self.toggles["hide_tower_panel_while_placing"]:
-            return (*PLACEMENT_HIDDEN, "tower_bar")
-        return PLACEMENT_HIDDEN
+        if not self.toggles["hide_tower_panel_while_placing"]:
+            return PLACEMENT_HIDDEN
+        skill = ("skill",) if placing else ()
+        return (*PLACEMENT_HIDDEN, "tower_bar", *skill)
 
     def _elapsed_frame_ms(self) -> float:
         """Wall-clock ms since the previous update(), capped at MAX_FRAME_MS."""
@@ -1271,6 +1338,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         if self.kill_feedback.pending_money and self._any_popup_open():
             self._snap_money()
         self.hud.update(frame_ms)
+        self._update_skill(frame_ms)
         self.place_sell_feedback.update(frame_ms)
         self.bomb_impacts.update(frame_ms)
         self.hit_feedback.update(frame_ms)
@@ -1291,11 +1359,14 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         away or sliding."""
         usable = not self._any_popup_open() and not self.hud_slide.is_sliding
         self.buy_tooltip.update(self.mouse.position, usable and self.hud_slide.shown)
+        if not usable:
+            self.skill_bar.clear_hover()
         if usable:
             groups = self.hud_slide.groups
             self.hud_tooltips.update(
                 controls=groups["controls"].shown,
                 tower_info=groups["tower_info"].shown,
+                skill=groups["skill"].shown,
             )
         else:
             self.hud_tooltips.hide()
@@ -1313,6 +1384,8 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             left and event.type == pygame.MOUSEBUTTONDOWN
         ):
             self._action_press = None
+        if event.type == pygame.WINDOWFOCUSLOST:
+            self._aim_press = False
         self._route_event(event)
         self._note_place()  # the event may have led elsewhere
         self._drop_cut_off_press()  # this event may have opened a popup, hidden the HUD
@@ -1551,6 +1624,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
             for obj in objects:
                 if id(obj) not in popups:
                     obj.draw(canvas)
+            self.skill_bar.draw(canvas)
             if not self._any_popup_open():  # not over a popup's overlay
                 self.placement_overlay.draw_shortcuts(canvas)
                 self.tower_info.draw_hp_fill(canvas)
@@ -1596,6 +1670,7 @@ class Game(GameEventsMixin, GameSaveMixin, BattleSimulation, Application):
         self.kill_feedback.draw_texts(canvas, self.camera)
         self.obstacle_info.draw_outline(canvas, self.camera)
         self.placement_overlay.draw(canvas, self.mouse.position)
+        self._draw_strike_aim(canvas)
         self.enemy_hp_label.draw(canvas, self.camera, self._selected_enemy())
         if self._show_debug_borders and not self._any_popup_open():
             self._draw_world_borders(canvas)

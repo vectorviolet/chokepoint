@@ -39,16 +39,38 @@ Long range, heavy hits, sturdy. Slow to fire, expensive, can't hit enemies up cl
 | 1 | $280 | $280 | $196 | $140 | $84 | 256 (4 tiles) | 96 (1.5 tiles) | 90 | 2,200 ms | 0.45 | 40.9 | 0.146 | 120 |
 | 2 | $560 | $840 | $588 | $420 | $252 | 288 (4.5 tiles) | 96 (1.5 tiles) | 170 | 1,800 ms | 0.56 | 94.4 | 0.112 | 200 |
 
-## 4. Plane
+## Air strike
 
-![Level 1](images/stats-tower-4-level-1.png) ![Level 2](images/stats-tower-4-level-2.png)
+![Levels 1-2](images/stats-tower-4-level-1.png) ![Levels 3-4](images/stats-tower-4-level-3.png)
 
-Splash bombs along its flight; tanks can't hit it. Flies once to the map's right edge, then it's gone.
+A skill, not a tower: it is unlocked once per run for $600, then free to use whenever its cooldown is over. You pick the line; the planes enter at one edge of the map and leave at the other at 2 px/tick (330 px/s), each dropping a bomb every 500 ms (2.0 a second). A bomb deals its damage to every enemy inside its splash radius where it lands. Planes have no HP. The cooldown runs on game time from the launch. A squadron flies in formation; planes in a second row bomb the same lanes again.
 
-A plane flies once to the map's right edge, dropping a bomb every 500 ms; each bomb deals its damage to every enemy inside its splash radius where it lands. Planes have no HP, can't be sold and aren't upgraded one by one: the one-time **UPG PLANES** upgrade ($5,000) makes every plane level 2, including the ones already flying. A plane always costs its level-1 price.
+### Bombs
 
-| Level | Price per plane | Splash radius (px) | Damage per bomb | Speed | Bombs/s | Distance between bombs |
-|---|---|---|---|---|---|---|
-| 1 | $600 | 96 (1.5 tiles) | 100 | 2 px/tick (330 px/s) | 2.0 | 165 px |
-| 2 | $600 | 128 (2 tiles) | 200 | 1 px/tick (165 px/s) | 2.0 | 82.5 px |
+| Level | Upgrade price | Splash radius (px) | Damage per bomb |
+|---|---|---|---|
+| 1 | - | 96 | 100 |
+| 2 | $800 | 107 | 130 |
+| 3 | $1,600 | 117 | 165 |
+| 4 | $3,000 | 128 | 200 |
+
+### Squadron
+
+| Level | Upgrade price | Planes | Formation width (px) | Formation length (px) |
+|---|---|---|---|---|
+| 1 | - | 1 | 0.0 | 0.0 |
+| 2 | $1,000 | 2 | 72.0 | 0.0 |
+| 3 | $2,000 | 3 | 96.0 | 64.0 |
+| 4 | $3,500 | 5 | 288.0 | 96.0 |
+| 5 | $5,500 | 6 | 96.0 | 240.0 |
+| 6 | $8,000 | 10 | 288.0 | 288.0 |
+
+### Cooldown
+
+| Level | Upgrade price | Seconds |
+|---|---|---|
+| 1 | - | 45 |
+| 2 | $600 | 39 |
+| 3 | $1,200 | 33 |
+| 4 | $2,400 | 27 |
 

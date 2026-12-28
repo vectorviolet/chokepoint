@@ -864,17 +864,18 @@ def test_hide_hud_follows_its_key(run):
     assert run.hud_slide.shown != shown
 
 
-def test_the_plane_upgrade_follows_its_key_and_keeps_its_plain_press_rules(run):
+def test_the_upgrade_panel_follows_its_key_and_keeps_its_plain_press_rules(run):
+    run.game_state.air_strike.unlocked = True
     run.key_bindings.rebind("upgrade_planes", pygame.K_i)
     key_event(run, pygame.K_u)
-    assert not run.game_state.planes_upgraded
+    assert not run.skill_bar.is_open
     key_event(run, pygame.K_i, repeat=True)
     key_event(run, pygame.K_i, mod=pygame.KMOD_LCTRL)
     key_event(run, pygame.K_i, mod=pygame.KMOD_LALT)
     key_event(run, pygame.K_i, mod=pygame.KMOD_LMETA)
-    assert not run.game_state.planes_upgraded
+    assert not run.skill_bar.is_open
     key_event(run, pygame.K_i)
-    assert run.game_state.planes_upgraded
+    assert run.skill_bar.is_open
 
 
 def test_keep_placing_follows_its_key_and_either_shift_works_after_a_rebind(run):
@@ -918,14 +919,18 @@ def test_the_tower_keys_follow_their_bindings_and_the_number_pad_still_works(run
 
 
 def test_the_same_key_never_does_two_things(run):
-    run.key_bindings.swap("upgrade_planes", "start_pause")  # Space upgrades, U starts
+    run.game_state.air_strike.unlocked = True
+    run.key_bindings.swap(
+        "upgrade_planes", "start_pause"
+    )  # Space opens the panel, U starts
     key_event(run, pygame.K_SPACE)
-    assert run.game_state.planes_upgraded and not run.game_state.is_started
+    assert run.skill_bar.is_open and not run.game_state.is_started
     key_event(run, pygame.K_u)
     assert run.game_state.is_started
 
 
 def test_the_new_keys_work_at_once_after_back_from_the_pause_menus_settings(run):
+    run.game_state.air_strike.unlocked = True
     run._open_pause_menu()
     run.settings_screen.open("game")
     run.settings_screen.show_tab("keys")
@@ -934,14 +939,15 @@ def test_the_new_keys_work_at_once_after_back_from_the_pause_menus_settings(run)
     assert run.panel_manager.current_panel == "game"
     run._close_pause_menu()
     key_event(run, pygame.K_i)
-    assert run.game_state.planes_upgraded
+    assert run.skill_bar.is_open
 
 
 def test_the_hotkeys_wait_while_the_pause_menu_has_the_input(run):
+    run.game_state.air_strike.unlocked = True
     run.key_bindings.rebind("upgrade_planes", pygame.K_i)
     run._open_pause_menu()
     key_event(run, pygame.K_i)
-    assert not run.game_state.planes_upgraded
+    assert not run.skill_bar.is_open
 
 
 class FakeKeys:
@@ -993,17 +999,17 @@ def test_the_badges_name_the_players_keys_and_follow_every_change(run, monkeypat
         overlay.draw_shortcuts(pygame.Surface((1920, 1080)))
         return list(drawn)
 
-    assert badges() == ["1", "2", "3", "4"]
+    assert badges() == ["1", "2", "3"]  # 4 is the air strike's, on its button
     run.key_bindings.rebind("tower_2", pygame.K_BACKSPACE)
-    assert badges() == ["1", "BACKSPACE", "3", "4"]
+    assert badges() == ["1", "BACKSPACE", "3"]
     run.key_bindings.swap("tower_1", "tower_3")
-    assert badges() == ["3", "BACKSPACE", "1", "4"]
+    assert badges() == ["3", "BACKSPACE", "1"]
     run.set_language("tr")
-    run.key_bindings.rebind("tower_4", pygame.K_SPACE)  # asks: not changed
-    run.key_bindings.swap("tower_4", "start_pause")
-    assert badges() == ["3", "BACKSPACE", "1", "BOŞLUK"]
+    run.key_bindings.rebind("tower_3", pygame.K_SPACE)  # asks: not changed
+    run.key_bindings.swap("tower_3", "start_pause")
+    assert badges() == ["3", "BACKSPACE", "BOŞLUK"]
     run.key_bindings.reset()
-    assert badges() == ["1", "2", "3", "4"]
+    assert badges() == ["1", "2", "3"]
     run.key_bindings.load({"tower_1": "q"})
     assert badges()[0] == "Q"
 

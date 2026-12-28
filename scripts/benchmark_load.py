@@ -167,6 +167,7 @@ class LoadScenario:
             game.assets,
             game.audio,
             game.tilemap.map_width,
+            map_height=game.tilemap.map_height,
         )
         if tower_type in GROUND_TYPES and tower.max_level > 1:
             tower.set_level(tower.max_level)

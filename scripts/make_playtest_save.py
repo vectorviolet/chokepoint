@@ -6,12 +6,12 @@ worktree's own saves/, so a PR can be play-tested at once from the first save sl
 The run: --money coins (100,000), wave --level (10) about half spawned and
 paused, its spawned enemies on the path (in long, high-level waves the first
 ones reach the end while it fills, so fewer); one tower of every type at
-every level on build tiles beside the path, the plane upgrade bought and one
-plane starting its flight at the map's left edge. --wrecks N (none by
+every level on build tiles beside the path, the air strike unlocked at its
+middle levels with one strike in flight toward the path by the entrance. --wrecks N (none by
 default) adds N more towers that are already wrecks, on the tiles nearest
 the entrance, to try repairing and selling. --shots lets the battle run on
 until shots are in the air (adding a tank if none is on the path) and pauses
-there, to see them land after Continue. The settings: master,
+there, to see them land after loading the slot. The settings: master,
 music and SFX volume 0, music on, auto-pause off, Skip intro on, windowed.
 
 It builds all of this with the real game: a Game() whose saving is
@@ -49,8 +49,9 @@ DEFAULT_LEVEL = 10
 # (Chebyshev).
 NEAR_PATH_TILES = (0.9, 1.6)
 TOWER_SPACING_TILES = 2
-# The plane is placed over the path this far along it from the entrance.
+# The air strike is aimed at the path this far along it from the entrance.
 PLANE_PATH_TILES = 4.0
+STRIKE_SHORT_PX = 500
 # Ticks are run at this speed while the wave fills up, then speed goes
 # back to 1 for the save.
 FILL_SPEED = 4
@@ -233,16 +234,6 @@ def tiles_beside_path(
     raise RuntimeError(f"only {len(chosen)} free build tiles beside the path")
 
 
-def plane_tile(game) -> tuple[int, int]:
-    """Where the plane starts its flight: the map's left edge (as the menu
-    demo's planes do, so it crosses the whole map), on the row of the path
-    PLANE_PATH_TILES along it from the entrance."""
-    from util.constants import TILE_SIZE
-
-    point, _ = path_point(game, PLANE_PATH_TILES)
-    return int(point.y // TILE_SIZE), 0
-
-
 def path_point(game, tiles: float) -> tuple:
     """(the point `tiles` along the path from the entrance, the index of the
     waypoint after it)."""
@@ -260,7 +251,7 @@ def path_point(game, tiles: float) -> tuple:
 
 def tower_specs(tower_config) -> list[tuple[int, int]]:
     """(type, level) for every level of every ground tower type, levels from
-    config/towers.yaml. The plane upgrades globally instead."""
+    config/towers.yaml. The plane belongs to the air strike (launch_strike)."""
     from gameplay.towers import GROUND_TOWER_TYPES
 
     return [
@@ -282,6 +273,7 @@ def add_tower(game, tower_type: int, level: int, row: int, col: int):
         game.audio,
         game.tilemap.map_width,
         level=level,
+        map_height=game.tilemap.map_height,
     )
     game.towers.append(tower)
     return tower
@@ -347,6 +339,29 @@ def add_tank(game) -> None:
     game.enemies.append(tank)
 
 
+def launch_strike(game) -> None:
+    """The air strike unlocked at the middle levels (a V of five planes), and
+    one strike just launched at the path near the entrance, its planes on the
+    map; the cooldown is running."""
+    state = game.game_state.air_strike
+    state.unlocked = True
+    state.levels.update(bombs=2, squadron=4, cooldown=2)
+    target, _ = path_point(game, PLANE_PATH_TILES)
+    game.strike.launch(target)
+    # Flown in until they are a little way short of the aimed point.
+    planes = [t for t in game.towers if t.is_flying]
+    gs = game.game_state
+    gs.is_started = True
+    # Only the planes move: nothing else is ticked.
+    while min(p.position.x for p in planes) < target.x - STRIKE_SHORT_PX:
+        gs.tick()
+        for plane in planes:
+            plane.update(gs, game.enemies)
+    for plane in planes:
+        plane.bullets.clear()
+    gs.is_started = False
+
+
 def fire_shots(game) -> list[str]:
     """Adds a tank if there is none, then runs the battle until a missile, a
     plane's bomb and a tank's shell are in the air at once, or MAX_SHOT_TICKS
@@ -371,8 +386,6 @@ def build_run(
 ) -> int:
     """The play-test run in `game`, with `wrecks` extra wrecked towers and,
     with `shots`, shots in the air; returns fill_wave()'s escape count."""
-    from gameplay.towers import PLANE_TYPE
-
     game._start_new_game()
     specs = tower_specs(game.tower_config)
     fallen = wreck_specs(game.tower_config, wrecks)
@@ -384,9 +397,8 @@ def build_run(
         if i < len(fallen):
             tower.hp = 0
     escaped = fill_wave(game, level)
-    # The plane last: placed before, it would fly off the map while filling.
-    game.game_state.plane_level = 2  # UPG PLANES bought
-    add_tower(game, PLANE_TYPE, 2, *plane_tile(game))
+    # The strike last: launched before, it would fly off the map while filling.
+    launch_strike(game)
     if shots:
         fire_shots(game)
     gs = game.game_state

@@ -78,15 +78,15 @@ settings:
   key_tower_1: "KULE 1"
   key_tower_2: "KULE 2"
   key_tower_3: "KULE 3"
-  key_tower_4: "KULE 4"
-  key_upgrade_planes: "UÇAKLARI GELİŞTİR"
+  key_tower_4: "HAVA SALDIRISI"
+  key_upgrade_planes: "SALDIRI GELİŞTİRME"
   key_repair_all: "HEPSİNİ ONAR"
   key_upgrade_tower: "GELİŞTİR / ONAR"
   key_sell_tower: "KULEYİ SAT"
   key_pause_menu: "DURAKLATMA MENÜSÜ"
   key_fullscreen: "TAM EKRAN"
   keys_move_camera: "KAMERAYI HAREKET ETTİR"
-  keys_buy_towers: "KULE SATIN AL"
+  keys_buy_towers: "KULE VE SALDIRI"
   keys_waiting: "BİR TUŞA BAS"
   keys_reserved: "AYRILMIŞ TUŞ"
   keys_swap_used: "{name} TUŞU {action} İÇİN KULLANILIYOR."
@@ -128,11 +128,16 @@ hud:
   round: "Tur {level}"
   start: "BAŞLAT"
   pause: "DURAKLAT"
-  planes_upgraded: "UÇAKLAR GELİŞTİRİLDİ"
   # The tower info panel buttons' tooltips.
   upgrade: "GELİŞTİR"
   repair: "ONAR"
   sell: "SAT"
+
+air_strike:
+  title: "Hava saldırısı"
+  bombs: "Bombalar"
+  squadron: "Filo"
+  cooldown: "Bekleme"
 
 tower_info:
   kills: "Öldürme"
@@ -173,11 +178,6 @@ tower_3:
   name: "Ağır top"
   strength: "Uzun menzil, ağır vuruşlar, sağlam"
   weakness: "Yavaş ateş eder, pahalı, yakındaki düşmanlara vuramaz"
-tower_4:
-  name: "Uçak"
-  strength: "Uçuş yolu boyunca alan bombaları atar; tanklar ona vuramaz"
-  weakness: "Haritanın sağ kenarına bir kez uçar, sonra gider"
-
 pause:
   title: "DURAKLATILDI"
   music_on: "MÜZİK: AÇIK"

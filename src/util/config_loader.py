@@ -1,7 +1,10 @@
+import functools
 from dataclasses import dataclass
+from pathlib import Path
 
 import yaml
 
+from domain.air_strike import TRACKS, AirStrikeConfig
 from domain.game_state import ObstacleKind, TowerConfig, WaveDef
 from util.paths import resource_path
 
@@ -83,20 +86,69 @@ def parse_hps(tower: dict) -> list[int] | None:
     return [parse_hp(hp, where) for hp in hps]
 
 
+def load_air_strike_config() -> AirStrikeConfig:
+    """config/skills.yaml's air strike, read once a process: every plane asks
+    for it, and reading it takes milliseconds. Shared, so don't change its
+    lists (take a copy with dataclasses.replace). Raises ValueError unless
+    every list has one entry per level of its track."""
+    return _read_air_strike_config(_CONFIG_DIR / "skills.yaml")
+
+
+@functools.cache
+def _read_air_strike_config(path: Path) -> AirStrikeConfig:
+    with open(path) as f:
+        data = yaml.safe_load(f)["air_strike"]
+    bombs, squadron, cooldown = (data[track] for track in TRACKS)
+    config = AirStrikeConfig(
+        price=data["price"],
+        plane_speed=data["plane_speed"],
+        prices={track: list(data[track]["prices"]) for track in TRACKS},
+        radius=bombs["radius"],
+        damage=bombs["damage"],
+        sprites=bombs["sprites"],
+        scales=bombs["scales"],
+        formations=[
+            [(side, back) for side, back in formation]
+            for formation in squadron["formations"]
+        ],
+        cooldown_s=cooldown["seconds"],
+    )
+    per_level = {
+        "bombs": (config.radius, config.damage, config.sprites, config.scales),
+        "squadron": (config.formations,),
+        "cooldown": (config.cooldown_s,),
+    }
+    for track, lists in per_level.items():
+        if any(len(values) != config.max_level(track) for values in lists):
+            raise ValueError(
+                f"config/skills.yaml: every list of {track} needs one entry per "
+                "level (one more than its prices)"
+            )
+    if not all(config.formations):
+        raise ValueError("config/skills.yaml: a squadron formation has no planes")
+    return config
+
+
 def load_tower_config() -> TowerConfig:
+    """The three ground towers of config/towers.yaml, and the air strike's
+    planes (PLANE_TYPE), their levels being its Bombs track."""
     with open(_CONFIG_DIR / "towers.yaml") as f:
         data = yaml.safe_load(f)
 
     towers = sorted(data["towers"], key=lambda t: t["type"])
+    strike = load_air_strike_config()
+    levels = strike.max_level("bombs")
     return TowerConfig(
-        prices=[t["prices"] for t in towers],
-        max_levels=[t["max_level"] for t in towers],
-        ranges=[t["ranges"] for t in towers],
-        damages=[t["damages"] for t in towers],
-        speeds=[t["speeds"] for t in towers],
-        hps=[parse_hps(t) for t in towers],
-        shoot_sounds=[t.get("shoot_sound") for t in towers],
-        min_ranges=[parse_min_ranges(t) for t in towers],
+        prices=[t["prices"] for t in towers]
+        + [[strike.price, *strike.prices["bombs"]]],
+        max_levels=[t["max_level"] for t in towers] + [levels],
+        # Copies: the air strike's config is shared.
+        ranges=[t["ranges"] for t in towers] + [list(strike.radius)],
+        damages=[t["damages"] for t in towers] + [list(strike.damage)],
+        speeds=[t["speeds"] for t in towers] + [[strike.plane_speed] * levels],
+        hps=[parse_hps(t) for t in towers] + [None],
+        shoot_sounds=[t.get("shoot_sound") for t in towers] + [None],
+        min_ranges=[parse_min_ranges(t) for t in towers] + [[0] * levels],
     )
 
 

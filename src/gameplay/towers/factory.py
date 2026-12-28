@@ -30,11 +30,14 @@ class TowerFactory:
         audio: "SfxPlayer",
         map_width: int,
         level: int = 1,
+        map_height: int | None = None,
     ) -> BaseTower:
         """A new tower at `level`: its sprite for that level and full HP."""
         tower: BaseTower
         if tower_type == PLANE_TYPE:
-            tower = PlaneTower(tower_type, row, col, config, assets, audio, map_width)
+            # Without a height the map has no bottom edge (tests of level flight).
+            size = (map_width, float("inf") if map_height is None else map_height)
+            tower = PlaneTower(tower_type, row, col, config, assets, audio, size)
         else:
             tower = GroundTower(tower_type, row, col, config, assets, audio)
         if level != 1:

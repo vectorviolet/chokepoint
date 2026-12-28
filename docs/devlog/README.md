@@ -74,6 +74,7 @@ PR. "Owner" is the project owner; "Claude" is the Claude Code session that imple
 | 2026-12-27 | [Session logs and a Logs button in Settings](2026-12-27-session-logs.md) | Tooling, settings | #263, PR #264 |
 | 2026-12-27 | [Shots in the air survive Save and Continue](2026-12-27-shots-in-the-save.md) | Saves | #71, PR #270 |
 | 2026-12-27 | [Destroyed towers become wrecks you can repair or sell](2026-12-27-tower-wrecks.md) | Gameplay | #164, PR #265 |
+| 2026-12-28 | [The plane becomes the air strike, a skill with upgrades](2026-12-28-air-strike.md) | Gameplay, UI | #16, #281, PR #283 |
 | 2026-12-28 | [Clear obstacles for money](2026-12-28-clear-obstacles.md) | Gameplay, UI | #20, PR #279 |
 | 2026-12-28 | [Every menu by keyboard alone](2026-12-28-keyboard-navigation.md) | UI, controls | #271, PR #278 |
 | 2026-12-28 | [Three save slots, as dark cards](2026-12-28-save-slots.md) | UI, saves | #22, PR #286 |

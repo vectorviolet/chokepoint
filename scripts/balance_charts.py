@@ -40,7 +40,7 @@ COLORS = {
     "gun_spam": "#2a78d6",
     "gun_cannon": "#eb6834",
     "missile": "#1baf7a",
-    "plane_spam": "#eda100",
+    "air_strike": "#eda100",
     "mixed": "#e87ba4",
     "minimal": "#008300",
 }

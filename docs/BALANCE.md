@@ -53,24 +53,24 @@ Like the smoke test, the script sends every save to a temporary folder and fails
   opener, then a cycle of steps, played strictly in order: a bot waits (saves up) when it can't
   afford the next step. Purchases go through the game's rules: placement through
   `TowerPlacementController` (only free build tiles, only with the money), upgrades through the
-  tower's own upgrade button, UPG PLANES through the HUD button's own rule
-  (`_buy_plane_upgrade()`). An upgrade goes to the lowest-level tower of its type that is still
+  tower's own upgrade button, the air strike's unlock and levels through the HUD's own rules
+  (`AirStrikeControl`). An upgrade goes to the lowest-level tower of its type that is still
   standing, the first bought on a tie. Auto-pause between waves is off.
 - **Where to build:** each tower goes on the free build tile that covers the most path within its
   range (outside the cannon's blind spot). "Front" tiles are those right beside the path (tile
   center 0.5 to 1.6 tiles from it), "back" the row behind (1.6 to 3 tiles); when a ring is full,
   any free tile. Destroyed towers free their tile, so the bot rebuilds there.
-- **Planes** are placed at the left end of the path's longest horizontal straight (y = 576, x 1408
-  to 2624, near the entrance) and fly right along it, against the walking enemies. A plane is
-  launched only while an enemy is on that straight ahead of it (between the plane's start and
-  the straight's right end), so the plane can reach it.
+- **Air strike:** once unlocked, the bot fires it whenever it is ready and the best line it finds
+  would hit at least 4 enemies (or all that are left). It tries lines every 15 degrees through the
+  tiles of 8 of the enemies, leading them along the path by the time the planes and bombs need
+  (`scripts/balance_strike.py`).
 - **Seed:** the game has no randomness, so results are deterministic; the seed only breaks ties
   between equally good build tiles. Same seed and options, same files byte for byte (tested).
 - **Damage** is enemy HP taken, overkill not counted, credited to the tower whose shot or bomb hit
   (`BaseTower.damage_dealt`, a statistics counter added for this). **Kill money** goes to the
   tower that dealt the killing blow (the existing `money_earned`, as shown in the info panel).
   **ROI** is a tower type's kill money divided by everything spent on that type (purchases,
-  rebuilds and upgrades; UPG PLANES counts for planes).
+  rebuilds and upgrades; the air strike's unlock and levels count for planes).
 
 ### The strategies
 
@@ -79,8 +79,8 @@ Like the smoke test, the script sends every save to a temporary folder and fails
 | gun_spam | Rapid guns only, on the best tiles on both sides of the path. |
 | gun_cannon | 6 guns, then repeat: gun, gun, heavy cannon in the back row, upgrade a cannon. |
 | missile | 6 guns, then repeat: missile, upgrade it to level 2, then to level 3. |
-| plane_spam | The gun_cannon build up to wave 19; from wave 20 only planes (UPG PLANES after the 5th). |
-| mixed | 6 guns, then repeat: gun, missile, cannon (back), upgrade missile, upgrade cannon, upgrade missile, gun; from wave 20 also a plane each cycle, if enemies are on the straight. |
+| air_strike | gun_spam's guns; the strike unlocked from wave 10, and from wave 18 a Squadron, Bombs or Cooldown level after every 6 guns. |
+| mixed | 6 guns, then repeat: gun, missile, cannon (back), upgrade missile, upgrade cannon, upgrade missile, gun; the strike unlocked from wave 10, and from wave 18 one of its levels after each cycle. |
 | minimal | Guns only, bought only from a lost life until a wave passes without one. |
 
 The 6-gun opener is there because the early waves pay very little (wave 1: 24 money) and guns are
@@ -170,6 +170,41 @@ ahead of the plane.
 A player who times planes on dense groups, or whose towers are weaker so bombs land the last hit
 more often, may see more money per plane. The info panel's money earned for a plane shows this
 in a playtest.
+
+## The air strike (2026-12-28)
+
+`docs/balance/report.md` holds the current runs. The results and observations above are older:
+they were made with the plane bought per flight, and before wrecks.
+
+Numbers: unlock 600; Bombs 800 / 1600 / 3000 (radius 96, 107, 117, 128 px; damage 100, 130, 165,
+200); Squadron 1000 / 2000 / 3500 / 5500 / 8000 (formations of 1, 2, 3, 5, 6 and 10 planes);
+Cooldown 600 / 1200 / 2400 (45, 39, 33, 27 s).
+
+One launch along the best line over a path full of standing enemies (one every 48 px, total damage):
+
+| Squadron level | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---:|---:|---:|---:|---:|---:|
+| planes | 1 | 2 | 3 | 5 | 6 | 10 |
+| Bombs level 1 | 4,100 | 7,400 | 11,100 | 18,500 | 23,000 | 36,500 |
+| Bombs level 4 | 13,400 | 25,800 | 40,200 | 64,000 | 79,800 | 126,600 |
+
+Whole runs of 40 waves (wave 25 is the win). "Level n" holds that formation from the unlock on,
+free, while the bot buys the other tracks as usual; "bought" is the bot as it is.
+
+| Squadron | guns: lost in wave | strike kills | share of damage | mixed: lost in wave | strike kills | share of damage |
+|---|---:|---:|---:|---:|---:|---:|
+| no strike | 23 | 0 | 0% | 37 | 0 | 0% |
+| level 1 | 23 | 10 | 8% | 38 | 33 | 7% |
+| level 2 | 24 | 63 | 15% | 38 | 68 | 11% |
+| level 3 | 24 | 51 | 22% | 38 | 81 | 13% |
+| level 4 | 24 | 62 | 23% | 38 | 110 | 19% |
+| level 5 | 24 | 92 | 33% | 39 | 225 | 25% |
+| level 6 | 25 | 137 | 46% | 40 | 304 | 36% |
+| bought | 24 | 83 | 35% | 40 | 293 | 37% |
+
+No level makes a run trivially winning: even two Vs from wave 10 on, a gun-only build falls in
+wave 25, the winning wave itself, and the top levels add at most three waves. A player who spends
+differently may get more or less from it.
 
 ## Reading the per-wave tables
 

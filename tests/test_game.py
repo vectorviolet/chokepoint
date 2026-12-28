@@ -115,6 +115,10 @@ def make_game(**overrides):
     game.towers = []
     game.enemies = []
     game.wave_manager = None
+    game.aiming = False  # the air strike has its own tests (test_air_strike.py)
+    game.skill_bar = SimpleNamespace(draw=Spy(), update=Spy())
+    game._update_skill = Spy()
+    game._draw_strike_aim = Spy()
     game._construction_complete = True
     game._last_frame_ticks = None
     game._tick_backlog_ms = 0.0
@@ -388,7 +392,8 @@ def make_updating_game():
         shown=True,
         is_sliding=False,
         groups={
-            name: SimpleNamespace(shown=True) for name in ("controls", "tower_info")
+            name: SimpleNamespace(shown=True)
+            for name in ("controls", "tower_info", "skill")
         },
     )
     game.hud = SimpleNamespace(update=Spy())

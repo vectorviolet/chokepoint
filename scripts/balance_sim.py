@@ -63,15 +63,14 @@ from balance_bots import (  # noqa: E402
     STRATEGIES,
     TOWER_NAMES,
     WAIT,
-    LaunchPlane,
     Place,
+    UnlockStrike,
     Upgrade,
-    UpgradePlanes,
-    longest_straight,
-    plane_tile,
+    UpgradeStrike,
     rank_tiles,
 )
 from balance_charts import Chart, write_charts  # noqa: E402
+from balance_strike import MIN_TARGETS, best_line  # noqa: E402
 from pygame.math import Vector2  # noqa: E402
 from gameplay.towers.wrecks import repair_all, wrecks  # noqa: E402
 from util.constants import HALF_TILE, TILE_SIZE  # noqa: E402
@@ -125,8 +124,6 @@ class Sim:
         self.keep_camera = keep_camera
         self.gs = game.game_state
         self.tiles = tiles
-        self.plane_tile = plane_tile(game.tilemap)
-        self.straight_right = longest_straight(game.tilemap)[2]
         self.bought: list = []  # every tower ever bought, alive or not
         self._bought_at: dict[int, int] = {}  # id(tower) -> purchase order
         self.spent_by_type = dict.fromkeys(TYPES, 0)
@@ -146,10 +143,10 @@ class Sim:
             return self._place(step)
         if isinstance(step, Upgrade):
             return self._upgrade(step)
-        if isinstance(step, LaunchPlane):
-            return self._launch_plane(step)
-        if isinstance(step, UpgradePlanes):
-            return self._upgrade_planes()
+        if isinstance(step, UnlockStrike):
+            return self._unlock_strike()
+        if isinstance(step, UpgradeStrike):
+            return self._upgrade_strike(step.track)
         raise TypeError(f"unknown step {step!r}")
 
     def _price(self, tower_type: int, level: int = 1) -> int:
@@ -175,8 +172,7 @@ class Sim:
             camera._offset.update(view)
         if len(towers) == before:
             return False
-        # The controller puts a ground tower first and a plane last.
-        tower = towers[-1] if tower_type == PLANE else towers[0]
+        tower = towers[0]  # the controller puts a ground tower first
         assert tower.tower_type == tower_type and (tower.row, tower.col) == (row, col)
         self._bought_at[id(tower)] = len(self.bought)
         self.bought.append(tower)
@@ -215,38 +211,45 @@ class Sim:
         self.spent_by_type[step.tower_type] += price
         return DONE
 
-    def _launch_plane(self, step: LaunchPlane) -> str:
-        if not self._enemy_ahead_on_straight():
-            return WAIT if step.wait else SKIP
-        if self.gs.money < self._price(PLANE):
-            return WAIT
-        return DONE if self._buy(PLANE, *self.plane_tile) else WAIT
-
-    def _enemy_ahead_on_straight(self) -> bool:
-        """Whether an enemy is on the plane's straight ahead of it: between
-        where the plane starts and the straight's right end, within the
-        bomb radius of its row, so the plane flying right can reach it."""
-        from util.constants import HALF_TILE, TILE_SIZE
-
-        row, col = self.plane_tile
-        y = row * TILE_SIZE + HALF_TILE
-        start_x = col * TILE_SIZE + HALF_TILE
-        radius = self.game.tower_config.ranges[PLANE - 1][self.gs.plane_level - 1]
-        return any(
-            abs(e.position.y - y) <= radius
-            and start_x <= e.position.x <= self.straight_right
-            for e in self.game.enemies
-        )
-
-    def _upgrade_planes(self) -> str:
-        if self.gs.plane_level != 1:
+    def _unlock_strike(self) -> str:
+        strike = self.game.strike
+        if strike.state.unlocked:
             return SKIP
-        price = self._price(PLANE, 2)
-        # The HUD button's own rule (GameEventsMixin._buy_plane_upgrade).
-        if not self.game._buy_plane_upgrade():
+        if not strike.unlock():  # the HUD button's own rule
+            return WAIT
+        self.spent_by_type[PLANE] += strike.config.price
+        return DONE
+
+    def _upgrade_strike(self, track: str) -> str:
+        strike = self.game.strike
+        price = strike.next_price(track)
+        if price is None or not strike.state.unlocked:
+            return SKIP
+        if not strike.upgrade(track):
             return WAIT
         self.spent_by_type[PLANE] += price
         return DONE
+
+    def use_strike(self) -> None:
+        """Fires the air strike along the best line, if it is ready and enough
+        enemies would be under it."""
+        strike = self.game.strike
+        if not strike.state.is_ready:
+            return
+        enemies = self.game.enemies
+        line = best_line(
+            strike,
+            enemies,
+            self.game.tilemap.waypoints,
+            (self.game.tilemap.map_width, self.game.tilemap.map_height),
+        )
+        if line is None or line[0] < min(MIN_TARGETS, len(enemies)):
+            return
+        _, target, angle = line
+        strike.state.angle = angle
+        for plane in strike.launch(target):
+            self._bought_at[id(plane)] = len(self.bought)
+            self.bought.append(plane)  # its damage and kills count as planes'
 
     # ── per-type totals ──────────────────────────────────────────────────────
 
@@ -336,7 +339,7 @@ class StrategyRun:
         return self.result.died_at is not None or self.gs.level > self.waves
 
     def spent(self) -> int:
-        """Everything spent so far: towers, upgrades, UPG PLANES."""
+        """Everything spent so far: towers, upgrades, the air strike."""
         return sum(self.sim.spent_by_type.values())
 
     def step(self) -> None:
@@ -355,6 +358,7 @@ class StrategyRun:
             self.sim.repair_all()
         if gs.time_ms >= self._next_decision:
             self.bot.act(self.sim)
+            self.sim.use_strike()
             self._next_decision = gs.time_ms + DECISION_MS
         if result.ticks - self._wave_start["tick"] > MAX_WAVE_TICKS:
             state = "running" if gs.is_started else "paused"
@@ -587,7 +591,7 @@ def write_report(
         "Generated by `scripts/balance_sim.py` (see docs/BALANCE.md); "
         f"--waves {waves}, --seed {seed}, --game-speed {game_speed}.",
         "ROI is a tower type's kill money so far divided by everything spent "
-        "on it so far (purchases and upgrades; UPG PLANES counts for planes).",
+        "on it so far (purchases and upgrades; the air strike's unlock and levels count for planes).",
         "Damage is enemy HP taken in that wave, overkill not counted.",
         "",
         *_chart_lines(charts),

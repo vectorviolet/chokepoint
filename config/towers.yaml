@@ -1,5 +1,5 @@
 # Tower stats — all lists are per-level (index 0 = level 1, etc.)
-# speeds = milliseconds between shots (LOWER = faster fire). Type 4 uses speeds as movement.
+# speeds = milliseconds between shots (LOWER = faster fire). The plane (type 4) is the air strike skill: config/skills.yaml.
 # min_ranges = optional blind spot per level: enemies this close or closer
 #   can't be targeted (targetable: min_range < distance <= range). Omit for
 #   none (0). Must be below the range.
@@ -44,13 +44,3 @@ towers:
     speeds:      [2200, 1800]        # DPS = 40.9 / 94.4
     hps:         [120, 200]
     shoot_sound: tower_3_shoot
-
-  - type: 4  # Plane — drops bombs along flight path; ranges = explosion radius
-    # prices[1] is the one-time global upgrade to level 2: every plane, including
-    # those already flying, is level 2 from then on.
-    prices:    [600, 5000]
-    max_level: 2
-    ranges:    [96, 128]
-    damages:   [100, 200]
-    speeds:    [2, 1]
-    # No hps: planes are not targetable by tanks and don't track HP.

@@ -34,9 +34,10 @@ BUTTONS = (
     "menu_button",
     "start_pause_button",
     "keep_placing_button",
-    "upgrade_plane_button",
     "repair_all_button",
 )
+# The air strike's round button (ui/skill_bar.py), which is no panel object.
+SKILL_BUTTON = "air_strike_button"
 # The tower info panel's buttons.
 TOWER_BUTTONS = (UPGRADE_BUTTON, SELL_BUTTON)
 FONT_SIZE = 30  # like the buy tooltip's name (panels.yaml, tower_info_title)
@@ -56,10 +57,8 @@ def content(button: str, game_state: GameState) -> tuple[str, str | None]:
         return name, "start_pause"
     if button == "keep_placing_button":
         return "settings.key_keep_placing", "keep_placing"
-    if button == "upgrade_plane_button":
-        if game_state.planes_upgraded:  # maxed: the key does nothing now
-            return "hud.planes_upgraded", None
-        return "settings.key_upgrade_planes", "upgrade_planes"
+    if button == SKILL_BUTTON:
+        return "air_strike.title", "tower_4"  # the skill's key, saved as this
     assert button == "repair_all_button", button
     return "settings.key_repair_all", "repair_all"
 
@@ -151,7 +150,9 @@ class HudTooltips:
         mouse: Mouse,
         font_path: str,
         selected_tower: Callable[[], BaseTower | None],
+        skill_bar: Any,
     ) -> None:
+        self._skill_bar = skill_bar
         self._selected_tower = selected_tower
         self._game_state = game_state
         self._key_bindings = key_bindings
@@ -195,6 +196,14 @@ class HudTooltips:
             )
             for name in BUTTONS
         }
+        self.tooltips[SKILL_BUTTON] = ButtonTooltip(
+            manager,
+            self._skill_bar.button,
+            bounds,
+            *content(SKILL_BUTTON, self._game_state),
+            beside=self._skill_bar.button,
+            keycaps=keycaps,
+        )
         for name in TOWER_BUTTONS:
             # Any content does until update() reads the selected tower's.
             start = tower_content(name, None)
@@ -224,7 +233,9 @@ class HudTooltips:
         for tooltip in self.tooltips.values():
             tooltip.handle_event(event, self._mouse.position)
 
-    def update(self, *, controls: bool = True, tower_info: bool = True) -> None:
+    def update(
+        self, *, controls: bool = True, tower_info: bool = True, skill: bool = True
+    ) -> None:
         """One frame. A panel that is slid away (its flag False) has none."""
         tower = self._selected_tower()
         new: tuple[str, str | None] | None
@@ -232,7 +243,8 @@ class HudTooltips:
             if name in TOWER_BUTTONS:
                 shown, new = tower_info, tower_content(name, tower)
             else:
-                shown, new = controls, content(name, self._game_state)
+                shown = skill if name == SKILL_BUTTON else controls
+                new = content(name, self._game_state)
             if not shown or new is None:
                 tooltip.on_hidden()
                 continue
