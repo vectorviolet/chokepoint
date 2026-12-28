@@ -202,15 +202,6 @@ def test_unrelated_hotkey_does_nothing(tower_config, assets):
 # ── placement ────────────────────────────────────────────────────────────────
 
 
-def test_is_placeable_plane_type_ignores_the_buildable_grid(tower_config, assets):
-    controller, _, _ = make_controller(
-        tower_config, assets, buildable_grid=[[False] * 47 for _ in range(34)]
-    )
-    controller.buying_tower_type = PLANE_TYPE
-
-    assert controller.is_placeable(0, 0) is True
-
-
 def test_is_placeable_ground_type_requires_a_buildable_cell(tower_config, assets):
     grid = [[True] * 47 for _ in range(34)]
     grid[5][5] = False
@@ -278,16 +269,6 @@ def test_a_click_before_any_frame_places_on_the_clicked_tile(tower_config, asset
 
     (placed,) = controller._towers
     assert (placed.row, placed.col) == (4, 7)
-
-
-def test_a_plane_bought_before_any_frame_is_placed(tower_config, assets):
-    controller, panel, gs = make_controller(tower_config, assets)
-    controller.buying_tower_type = PLANE_TYPE
-
-    controller.handle_event(buy_button_event(), mouse_pos=_tile_pos(3, 6))
-
-    (plane,) = controller._towers
-    assert plane.tower_type == PLANE_TYPE and plane.row == 6
 
 
 def test_a_click_after_the_camera_scrolled_places_on_the_tile_now_under_it(
@@ -608,18 +589,6 @@ def test_keep_placing_cannot_stack_two_towers_on_one_tile(tower_config, assets):
     assert len(controller._towers) == 1
 
 
-def test_keep_placing_keeps_planes_selected_too(tower_config, assets):
-    controller, panel, gs = make_controller(tower_config, assets)
-    controller.keep_placing = True
-    controller.buying_tower_type = PLANE_TYPE
-
-    _place_at(controller, 5, 5)
-    _place_at(controller, 5, 5)  # planes block no tile
-
-    assert len(controller._towers) == 2
-    assert controller.buying_tower_type == PLANE_TYPE
-
-
 # ── an unaffordable tower can't be picked (#69) ─────────────────────────────
 
 
@@ -659,29 +628,15 @@ def test_an_unaffordable_tower_cannot_be_picked_by_its_key(tower_config, assets)
     assert denied == [GROUND_TYPE, GROUND_TYPE]
 
 
-def test_the_plane_follows_the_same_rule(tower_config, assets):
-    price = tower_config.prices[PLANE_TYPE - 1][0]
-    controller, panel, denied = _denying_controller(tower_config, assets, price - 1)
-
-    _press(controller, pygame.K_4)
-    panel["buy_tower_4"].clicked = True
-    controller.handle_event(
-        buy_button_event(), mouse_pos=panel["buy_tower_4"].rect.center
-    )
-
-    assert controller.buying_tower_type == 0
-    assert denied == [PLANE_TYPE, PLANE_TYPE]
-
-
 def test_a_denied_pick_keeps_the_tower_being_placed(tower_config, assets):
     cheap = tower_config.prices[GROUND_TYPE - 1][0]
     controller, panel, denied = _denying_controller(tower_config, assets, cheap)
     controller.buying_tower_type = GROUND_TYPE
 
-    _press(controller, pygame.K_4)  # the plane costs more
+    _press(controller, pygame.K_3)  # the cannon costs more
 
     assert controller.buying_tower_type == GROUND_TYPE
-    assert denied == [PLANE_TYPE]
+    assert denied == [3]
 
 
 def test_an_affordable_pick_is_not_denied(tower_config, assets):
@@ -768,17 +723,6 @@ def test_the_preview_is_untinted_over_a_free_tile(tower_config, assets, monkeypa
     image = _previewed_image(controller, overlay, monkeypatch, 5, 5)
 
     assert image is overlay._tower_images[GROUND_TYPE - 1]
-
-
-def test_a_plane_preview_is_never_tinted(tower_config, assets, monkeypatch):
-    grid = [[False] * 47 for _ in range(34)]  # planes ignore the grid
-    controller, panel, gs = make_controller(tower_config, assets, buildable_grid=grid)
-    controller.buying_tower_type = PLANE_TYPE
-
-    overlay = make_overlay(controller, tower_config, assets)
-    image = _previewed_image(controller, overlay, monkeypatch, 5, 5)
-
-    assert image is overlay._tower_images[PLANE_TYPE - 1]
 
 
 def test_upgrading_without_the_money_is_refused_and_told(tower_config, assets):

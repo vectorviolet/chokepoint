@@ -1,6 +1,6 @@
 """GameEventsMixin's remaining handlers (test_game_events_start_pause.py
 already covers _handle_start_pause specifically). Since most handlers here
-call sibling mixin methods directly (self._handle_upgrade_plane_button,
+call sibling mixin methods directly (self._handle_tower_action_buttons,
 self.settings_screen._cycle_window_size, ...), FakeGame subclasses GameEventsMixin itself
 rather than rebinding each cross-call by hand on a bare SimpleNamespace --
 every intra-mixin call then just resolves normally through the MRO. Methods
@@ -174,12 +174,10 @@ def make_game_panel():
         "auto_pause_button": FakeButton(),
         "keep_placing_button": FakeButton(),
         "speed_toggle_button": FakeButton(),
-        "upgrade_plane_button": FakeButton(),
         "repair_all_button": FakeButton(),
         "tower_info_upgrade_button": FakeButton(),
         "tower_info_sell_button": FakeButton(),
         "obstacle_info_clear_button": FakeButton(),
-        "buy_tower_4": FakeButton(),
         "victory_continue": FakeButton(),
         "victory_play_again": FakeButton(),
         "victory_main_menu": FakeButton(),
@@ -193,13 +191,20 @@ def make_game_panel():
     }
 
 
-PLANE_UPGRADE_PRICE = load_tower_config().plane_upgrade_price
-
-
 class FakeGame(GameEventsMixin):
     _music_started = True  # the track plays: the switch only pauses and resumes
 
     def update_frame_rate(self):  # the refresh rate is read again on opening Settings
+        pass
+
+    # The air strike's events (SkillEventsMixin) are tested on a real Game.
+    def _handle_aim_wheel(self, event):
+        return False
+
+    def _handle_skill_event(self, event, ended_drag):
+        return False
+
+    def _end_aim_for_placement(self):
         pass
 
     def __init__(self, *, has_saved_game=False, money=10_000):
@@ -735,83 +740,6 @@ def test_pause_menu_main_menu_clears_the_focus_loss_pause_and_the_resume_flag():
     assert game._resume_on_unpause is False
     assert not game.pause_panel.is_open
     assert "_save_game" in game.calls
-
-
-# ── plane upgrade ────────────────────────────────────────────────────────────
-
-
-def test_upgrade_plane_succeeds_with_enough_money():
-    game = FakeGame(money=PLANE_UPGRADE_PRICE)
-    game.panel_manager["game"]["upgrade_plane_button"].clicked = True
-
-    game._handle_upgrade_plane_button(click_up())
-
-    assert game.game_state.money == 0
-    assert game.game_state.plane_level == 2
-    assert game.audio.played == ["assets/sfx/click.ogg"]
-    # (The plane's buy button takes its lvl2 look, and this button its maxed
-    # look, from GameHUD's money listener; tests/test_keep_placing.py checks
-    # that in a real Game.)
-
-
-def test_upgrade_plane_fails_with_insufficient_money():
-    game = FakeGame(money=PLANE_UPGRADE_PRICE - 1)
-    game.panel_manager["game"]["upgrade_plane_button"].clicked = True
-
-    game._handle_upgrade_plane_button(click_up())
-
-    assert game.game_state.money == PLANE_UPGRADE_PRICE - 1
-    assert game.game_state.plane_level == 1
-    # Refused like an unaffordable tower: the denied sound and a money flash.
-    assert game.audio.played == ["assets/sfx/denied.ogg"]  # no click on top
-    assert game.hud.flashes == 1
-    assert game.hud_slide.peeks == ["money"]
-
-
-def test_upgrade_plane_is_a_one_time_purchase():
-    game = FakeGame(money=50_000)
-    game.game_state.plane_level = 2
-    game.panel_manager["game"]["upgrade_plane_button"].clicked = True
-
-    game._handle_upgrade_plane_button(click_up())
-
-    assert game.game_state.money == 50_000  # unchanged -- already at level 2
-    assert game.audio.played == []  # maxed: no click, no denied sound
-    assert game.hud.flashes == 0
-
-
-def test_upgrade_plane_button_not_clicked_is_a_no_op():
-    game = FakeGame(money=50_000)
-
-    game._handle_upgrade_plane_button(click_up())
-
-    assert game.game_state.money == 50_000
-    assert game.game_state.plane_level == 1
-
-
-def test_buy_plane_upgrade_is_the_buttons_rule():
-    """The rule the button and the balance simulator share: bought once,
-    only when affordable, plane level first."""
-    game = FakeGame(money=PLANE_UPGRADE_PRICE - 1)
-    assert game._buy_plane_upgrade() is False
-    assert (game.game_state.money, game.game_state.plane_level) == (
-        PLANE_UPGRADE_PRICE - 1,
-        1,
-    )
-
-    game.game_state.money = PLANE_UPGRADE_PRICE + 10
-    levels_seen = []
-    game.game_state.add_money_listener(
-        lambda money: levels_seen.append(game.game_state.plane_level)
-    )
-    assert game._buy_plane_upgrade() is True
-    assert (game.game_state.money, game.game_state.plane_level) == (10, 2)
-    assert levels_seen == [2]  # the money listener already sees level 2
-    assert game.audio.played == []  # sounds are the button's business
-
-    game.game_state.money = 50_000
-    assert game._buy_plane_upgrade() is False  # one-time
-    assert game.game_state.money == 50_000
 
 
 # ── speed toggle ─────────────────────────────────────────────────────────────

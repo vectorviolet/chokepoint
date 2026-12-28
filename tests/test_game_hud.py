@@ -46,13 +46,10 @@ def make_panel():
         "coin_text": FakeText(),
         "level_text": FakeText(),
     }
-    for i in range(4):
+    for i in range(3):
         panel[f"fee_text_{i + 1}"] = FakeText()
     for i in range(3):
         panel[f"buy_tower_{i + 1}"] = FakeBuyButton()
-    panel["buy_tower_4"] = FakeBuyButton((None, "lvl2"))
-    panel["upgrade_plane_button"] = FakeBuyButton()
-    panel["upgrade_plane_button_icon"] = FakeBuyButton()
     panel["repair_all_button"] = FakeBuyButton()
     panel["repair_all_button_icon"] = FakeBuyButton()
     panel["repair_all_price_text"] = FakeText()
@@ -76,22 +73,22 @@ def test_construction_seeds_live_and_coin_text(tower_config):
 def test_construction_seeds_fee_prices_from_tower_config(tower_config):
     hud, panel, game_state = make_hud(tower_config)
 
-    for i in range(4):
+    for i in range(3):
         assert panel[f"fee_text_{i + 1}"].text == f"{tower_config.prices[i][0]} $"
 
 
 def test_construction_colors_fee_text_red_when_nothing_is_affordable(tower_config):
-    cheapest = min(tower_config.prices[i][0] for i in range(4))
+    cheapest = min(tower_config.prices[i][0] for i in range(3))
     hud, panel, game_state = make_hud(tower_config, money=cheapest - 1)
 
-    assert all(panel[f"fee_text_{i + 1}"].color == "red" for i in range(4))
+    assert all(panel[f"fee_text_{i + 1}"].color == "red" for i in range(3))
 
 
 def test_construction_colors_fee_text_green_when_affordable(tower_config):
-    priciest = max(tower_config.prices[i][0] for i in range(4))
+    priciest = max(tower_config.prices[i][0] for i in range(3))
     hud, panel, game_state = make_hud(tower_config, money=priciest)
 
-    assert all(panel[f"fee_text_{i + 1}"].color == "green" for i in range(4))
+    assert all(panel[f"fee_text_{i + 1}"].color == "green" for i in range(3))
 
 
 def test_coin_text_turns_red_at_exactly_zero_money(tower_config):
@@ -107,7 +104,7 @@ def test_on_money_changed_updates_coin_text_and_purchasing_colors(tower_config):
 
     assert panel["coin_text"].text == "0"
     assert panel["coin_text"].color == "red"
-    assert all(panel[f"fee_text_{i + 1}"].color == "red" for i in range(4))
+    assert all(panel[f"fee_text_{i + 1}"].color == "red" for i in range(3))
 
 
 def test_on_level_changed_updates_level_text(tower_config):
@@ -150,7 +147,7 @@ def test_rebind_panel_refetches_text_objects_and_reapplies_prices(tower_config):
     assert hud.coin_text is new_panel["coin_text"]
     assert new_panel["coin_text"].text == "99"
     assert new_panel["live_text"].text == "4"
-    for i in range(4):
+    for i in range(3):
         assert new_panel[f"fee_text_{i + 1}"].text == f"{tower_config.prices[i][0]} $"
     # The old panel's objects are untouched by a later state change.
     game_state.increase_money(1)
@@ -158,31 +155,13 @@ def test_rebind_panel_refetches_text_objects_and_reapplies_prices(tower_config):
     assert new_panel["coin_text"].text == "100"
 
 
-def test_plane_upgrade_button_and_icon_gray_out_together_once_bought(tower_config):
-    hud, panel, game_state = make_hud(
-        tower_config, money=tower_config.plane_upgrade_price
-    )
-    assert panel["upgrade_plane_button"].state == "ready"
-    assert panel["upgrade_plane_button_icon"].state is None
-
-    game_state.plane_level = 2
-    hud.refresh_plane_upgrade()
-
-    assert panel["upgrade_plane_button"].state == "maxed"
-    assert panel["upgrade_plane_button_icon"].state == "maxed"
-    game_state.plane_level = 1
-    hud.refresh_plane_upgrade()
-    assert panel["upgrade_plane_button"].state == "ready"
-    assert panel["upgrade_plane_button_icon"].state is None
-
-
 def test_buy_buttons_are_only_updated_when_their_look_changes(tower_config):
     hud, panel, game_state = make_hud(tower_config, money=10_000)
-    calls = [panel[f"buy_tower_{i + 1}"].set_state_calls for i in range(4)]
+    calls = [panel[f"buy_tower_{i + 1}"].set_state_calls for i in range(3)]
 
     game_state.increase_money(5)  # a kill reward: every tower still affordable
 
-    assert [panel[f"buy_tower_{i + 1}"].set_state_calls for i in range(4)] == calls
+    assert [panel[f"buy_tower_{i + 1}"].set_state_calls for i in range(3)] == calls
 
 
 def test_buy_buttons_gray_out_when_money_falls_short(tower_config):

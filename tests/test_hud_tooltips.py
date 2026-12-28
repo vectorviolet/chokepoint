@@ -19,7 +19,6 @@ ACTIONS = {
     "menu_button": "pause_menu",
     "start_pause_button": "start_pause",
     "keep_placing_button": "keep_placing",
-    "upgrade_plane_button": "upgrade_planes",
     "repair_all_button": "repair_all",
 }
 
@@ -142,17 +141,7 @@ def test_a_click_hides_it_until_the_pointer_leaves(game):
     assert shown(game) is None
 
 
-def test_the_maxed_plane_upgrade_says_so_without_a_key(game):
-    game.game_state.increase_money(100_000)
-    hover(game, "upgrade_plane_button")
-    assert tip(game).text == "UPGRADE PLANES"
-    press(game, pygame.K_u)
-    assert game.game_state.planes_upgraded
-    assert tip(game).text == "PLANES UPGRADED"
-    assert tip(game).key_icon is None and tip(game).key_label is None
-
-
-@pytest.mark.parametrize("name", ["upgrade_plane_button", "repair_all_button"])
+@pytest.mark.parametrize("name", ["repair_all_button"])
 def test_a_grayed_button_still_has_its_tooltip(game, name):
     game.game_state.money = 0
     game.hud.refresh()
@@ -247,16 +236,14 @@ def test_every_tooltip_stays_on_screen_and_off_its_button(game, size, language, 
     game.set_language(language)
     game._set_ui_scale(step)
     screen = pygame.Rect((0, 0), size)
-    for upgraded in (False, True):
-        game.game_state.plane_level = 2 if upgraded else 1
-        for name in BUTTONS:
-            game.test_mouse["pos"] = (0, 0)
-            frame(game)
-            hover(game, name)
-            rect = tip(game).rect
-            assert screen.contains(rect), name
-            assert not rect.colliderect(panel(game)[name].rect), name
-            assert rect.right <= panel(game)["control_panel_bg"].rect.left, name
+    for name in BUTTONS:
+        game.test_mouse["pos"] = (0, 0)
+        frame(game)
+        hover(game, name)
+        rect = tip(game).rect
+        assert screen.contains(rect), name
+        assert not rect.colliderect(panel(game)[name].rect), name
+        assert rect.right <= panel(game)["control_panel_bg"].rect.left, name
     for number, button in enumerate(BUY_BUTTONS, start=1):
         hover(game, button)
         assert game.buy_tooltip.tower_type == number
@@ -268,7 +255,7 @@ def test_every_tooltip_stays_on_screen_and_off_its_button(game, size, language, 
         assert not title.colliderect(game.buy_tooltip.key_rect), button
 
 
-@pytest.mark.parametrize("number", [1, 2, 3, 4])
+@pytest.mark.parametrize("number", [1, 2, 3])
 def test_the_tower_tooltip_shows_the_towers_key(game, number):
     hover(game, f"buy_tower_{number}", 0)  # at once, as before
     assert game.buy_tooltip.tower_type == number
@@ -289,3 +276,21 @@ def test_a_popup_hides_the_tower_tooltip(game, popup):
     getattr(game, popup).open()
     frame(game)
     assert not game.buy_tooltip.is_open
+
+
+@pytest.mark.parametrize("size", [(1920, 1080), (1280, 720)])
+@pytest.mark.parametrize("language", ["en", "tr"])
+def test_the_strikes_tooltip_sits_left_of_its_button(game, size, language):
+    resize(game, size)
+    game.set_language(language)
+    frame(game)
+    button = game.skill_bar.button_rect
+    game.test_mouse["pos"] = button.center
+    frame(game)
+    frame(game, DEFAULT_DELAY_MS)
+
+    tooltip = tip(game)
+    assert tooltip.text_key == "air_strike.title"
+    assert tooltip.action == "tower_4"
+    assert pygame.Rect((0, 0), size).contains(tooltip.rect)
+    assert tooltip.rect.right <= button.left

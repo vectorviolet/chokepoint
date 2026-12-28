@@ -227,11 +227,11 @@ def test_speeding_up_mid_fall_still_lands_the_last_bomb_on_the_map(
     ("level", "game_speed", "expected"),
     [
         (1, 1, 33.3),
-        (2, 1, 16.7),
+        (4, 1, 33.3),
         (1, 2, 34.4),
-        (2, 2, 17.2),
+        (4, 2, 34.4),
         (1, 4, 36.5),
-        (2, 4, 18.2),
+        (4, 4, 36.5),
     ],
 )
 def test_landing_offset_is_the_drift_a_falling_bomb_covers(

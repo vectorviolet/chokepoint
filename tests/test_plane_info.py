@@ -1,6 +1,6 @@
 """The plane info panel (issue #29): clicking a flying plane opens the tower
 info panel on it, with its kills, money earned, splash, flight speed, bomb
-rate and the global plane upgrade's previews. In a real Game() with saves
+rate and the strike's next Bombs level. In a real Game() with saves
 in a temporary directory."""
 
 from functools import partial
@@ -63,24 +63,26 @@ def test_flight_speed_is_tiles_per_second_at_x1():
     assert flight_speed(2) == pytest.approx(2 * 165 / 64)
 
 
-def test_a_level_1_plane_previews_the_plane_upgrade(tower_config, assets):
+def test_a_level_1_plane_previews_the_next_bombs_level(tower_config, assets):
     texts = stat_texts(make_plane(tower_config, assets))
 
-    assert texts["title"] == "Level 1 / 2"
-    assert texts["range"] == f"1.5 {ARROW} 2 tiles"  # splash radius 96 -> 128 px
-    assert texts["damage"] == f"100 {ARROW} 200"
-    assert texts["min_range"] == f"5.2 {ARROW} 2.6 tiles/s"  # flight speed
+    radius = tower_config.ranges[3]
+    assert texts["title"] == "Level 1 / 4"
+    assert texts["range"].startswith(f"1.5 {ARROW} ")  # splash radius 96 px now
+    assert radius[0] == 96 < radius[1]
+    assert texts["damage"] == f"100 {ARROW} 130"
+    assert texts["min_range"] == "5.2 tiles/s"  # flight speed: the same at every level
     assert texts["fire_rate"] == f"{1000 / BOMB_DROP_INTERVAL_MS:.2f}/s"
     assert texts["hp"] == "-"  # planes have no HP
 
 
 def test_a_max_level_plane_shows_no_previews(tower_config, assets):
-    texts = stat_texts(make_plane(tower_config, assets, level=2))
+    texts = stat_texts(make_plane(tower_config, assets, level=4))
 
-    assert texts["title"] == "Level 2 / 2  (max)"
+    assert texts["title"] == "Level 4 / 4  (max)"
     assert not any(ARROW in text for text in texts.values())
     assert (texts["range"], texts["damage"]) == ("2 tiles", "200")
-    assert texts["min_range"] == "2.6 tiles/s"
+    assert texts["min_range"] == "5.2 tiles/s"
 
 
 def test_a_plane_shows_its_own_record(tower_config, assets):
@@ -166,8 +168,8 @@ def test_clicking_a_plane_opens_its_panel(game, plane):
     assert game.tower_info.tower is plane
     assert value(game, "kills") == "3"
     assert value(game, "earned") == "90 $"
-    assert value(game, "damage") == f"100 {ARROW} 200"
-    assert value(game, "range") == f"1.5 {ARROW} 2 tiles"
+    assert value(game, "damage") == f"100 {ARROW} 130"
+    assert value(game, "range").startswith(f"1.5 {ARROW} ")
     assert value(game, "fire_rate") == "2.00/s"
     assert value(game, "hp") == "-"
     assert {key: label(game, key) for key in ROWS} == ENGLISH_PLANE_LABELS
@@ -274,18 +276,6 @@ def test_selecting_a_plane_switches_from_a_ground_tower(game, plane, ground):
     assert game.tower_info.tower is plane
 
 
-def test_in_placement_mode_a_click_on_a_plane_places_instead(game, plane):
-    game.game_state.money = 10_000
-    game.tower_controller.buying_tower_type = 4
-    count = len(game.towers)
-
-    click(game, screen_pos(game, plane))
-
-    assert len(game.towers) == count + 1
-    assert game.game_state.selected_tower is None
-    assert not game.tower_info.is_open
-
-
 def test_clicking_elsewhere_closes_the_plane_panel(game, plane):
     click(game, screen_pos(game, plane))
     x, y = screen_pos(game, plane)
@@ -326,14 +316,14 @@ def test_a_selected_plane_has_no_buttons_and_no_room_for_them(game, plane):
     assert game.game_state.money == 10_000
 
 
-def test_the_panel_follows_the_plane_upgrade(game, plane):
+def test_the_panel_follows_the_bombs_level(game, plane):
     click(game, screen_pos(game, plane))
-    game.game_state.plane_level = 2  # plane upgrade bought
+    game.game_state.plane_level = 4  # Bombs at the top
 
     game._tick()  # the plane picks up the new level on its update
     frame(game)
 
-    assert plane.level == 2
+    assert plane.level == 4
     assert game.tower_info.tower is plane
     assert value(game, "damage") == "200"
     assert game.panel_manager["game"]["tower_info_title_text"].text.endswith("(max)")

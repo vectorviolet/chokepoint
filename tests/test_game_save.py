@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from pygame.math import Vector2
 
 from app.game_save import GameSaveMixin
+from util.config_loader import load_air_strike_config
 from domain.game_state import GameState
 from gameplay.combat.enemy import Enemy
 from gameplay.combat.tank import Tank
@@ -75,8 +76,6 @@ def make_game_panel():
     return {
         "start_pause_button_icon": FakeButton(),
         "speed_toggle_button": FakeButton(),
-        "buy_tower_4": FakeButton(),
-        "upgrade_plane_button": FakeButton(),
     }
 
 
@@ -102,10 +101,12 @@ class FakeGame(GameSaveMixin):
         self.tower_config = tower_config
         self.assets = assets
         self.audio = None
+        self.strike_config = load_air_strike_config()
         if buildable_grid is None:
             buildable_grid = [[True] * 20 for _ in range(20)]
         self.tilemap = SimpleNamespace(
             map_width=MAP_WIDTH,
+            map_height=MAP_WIDTH,
             waypoints=WAYPOINTS,
             buildable_grid=buildable_grid,
             # no obstacles, so nothing is ever cleared
@@ -154,6 +155,9 @@ class FakeGame(GameSaveMixin):
 
     def _show_path_entrance(self) -> None:
         self.calls.append("_show_path_entrance")
+
+    def _reset_skill(self) -> None:
+        self.calls.append("_reset_skill")
 
     def _clear_orphan_shots(self) -> None:
         self.calls.append("_clear_orphan_shots")
@@ -308,7 +312,7 @@ def test_load_game_restores_full_state(tower_config, assets):
     gs = game.game_state
     assert (gs.money, gs.lives, gs.level, gs.speed) == (999, 3, 4, 2)
     assert gs.is_started is True
-    assert gs.plane_level == 2
+    assert gs.plane_level == 4  # the old upgrade: Bombs at the top
     assert gs.selected_tower is None
 
     assert len(game.towers) == 1
