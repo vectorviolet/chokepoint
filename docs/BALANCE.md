@@ -7,7 +7,7 @@ number changed for this document.** The full per-wave tables are in
 
 **Note:** the sections below (Method's speed comparison, Machine, Results and the four observations) describe the waves as
 they were before #10. Waves 4 to 6 and 10 to 25 were reworked afterwards (see the
-[devlog entry](devlog/2026-11-09-wave-balance.md)), and the starting money and waves 3 to 10 again for
+[devlog entry](devlog/2026-11-09-wave-balance.md)), and the starting money and waves 3 to 13 again for
 new players (#299, see "New players" below); `docs/balance/` and its charts show the
 current waves.
 
@@ -212,7 +212,7 @@ differently may get more or less from it.
 
 ## New players (2026-12-29)
 
-`new_late` and `new_spots` measure the first ten waves. **The goal, approved by the owner (#299): each
+`new_late` and `new_spots` measure the first waves. **The goal, approved by the owner (#299): each
 reaches wave 10 with at least 5 of 10 lives.** `new_both` is a harder case outside the goal. The bots
 are the yardstick: change the balance to meet the goal, never the bots. They model timing and
 placement only, not a wrong choice of tower.
@@ -226,7 +226,9 @@ For `new_spots` the seed picks the tiles, so one run says little; try several (`
 | 5+ after clearing wave 10 | 28 | 28 | 0 | 23 | 0 | 12 |
 | median after clearing wave 10 | 10 | 10 | lost | 6 | lost | 4 |
 
-A defense still in poor spots is lost in wave 11 or 12, which didn't change. The options compared, and the
+Waves 11 to 13 climb evenly from wave 10 to wave 14 (1.5 to 1.7 times the HP each), so a defense still in
+poor spots is no longer lost all at once in wave 11: `new_spots` is lost in wave 12 on 2 of the 28 seeds, in 13 on 10
+and in 14 on 16. The options compared, and the
 effect on the other bots, are in the [devlog entry](devlog/2026-12-29-gentler-first-waves.md).
 
 ## Reading the per-wave tables
