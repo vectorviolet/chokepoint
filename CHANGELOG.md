@@ -14,6 +14,10 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 
 ## [Unreleased]
 
+### Changed
+
+- Gentler first waves for new players: a run starts with $300 instead of $200, and waves 3 to 10 send more grunts and fewer fast runners and bruisers ([#PRNUM](https://github.com/vectorviolet/chokepoint/pull/PRNUM), [devlog](docs/devlog/2026-12-29-gentler-first-waves.md)).
+
 ### Fixed
 
 - A quick right click cancels the placement, the selection and the air strike's aim also while the mouse moves a little; a right-drag, fast or slow, never does ([#297](https://github.com/vectorviolet/chokepoint/pull/297), [devlog](docs/devlog/2026-12-08-camera-controls.md)).

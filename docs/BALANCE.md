@@ -7,7 +7,8 @@ number changed for this document.** The full per-wave tables are in
 
 **Note:** the sections below (Method's speed comparison, Machine, Results and the four observations) describe the waves as
 they were before #10. Waves 4 to 6 and 10 to 25 were reworked afterwards (see the
-[devlog entry](devlog/2026-11-09-wave-balance.md)); `docs/balance/` and its charts show the
+[devlog entry](devlog/2026-11-09-wave-balance.md)), and the starting money and waves 3 to 10 again for
+new players (#299, see "New players" below); `docs/balance/` and its charts show the
 current waves.
 
 ## How to run it
@@ -15,11 +16,11 @@ current waves.
 From the repo root:
 
 ```bash
-uv run python scripts/balance_sim.py                                   # all six strategies, 40 waves
+uv run python scripts/balance_sim.py                                   # all nine strategies, 40 waves
 uv run python scripts/balance_sim.py --strategy gun_cannon --waves 10  # one strategy, a short run
 ```
 
-Options: `--strategy` (one of the six below; default all), `--waves` (40), `--seed` (70),
+Options: `--strategy` (one of the nine below; default all), `--waves` (40), `--seed` (70),
 `--game-speed` (4, the game's x4; 1 or 2 also work) and `--out` (`docs/balance`, overwritten).
 
 To watch a bot play, `uv run python scripts/balance_sim.py --watch --strategy gun_cannon` opens a
@@ -47,7 +48,7 @@ Like the smoke test, the script sends every save to a temporary folder and fails
   player who fast-forwards would play; before #10, a plane_spam run at x1 gave the same result as
   at x4 (died in wave 29; plane ROI 0.09 at both speeds). With the reworked waves it dies in wave
   25 at x4; the x1 comparison was not repeated.
-- **Start:** 200 money, 10 lives (`config/settings.yaml`). The victory popup after wave 25 is
+- **Start:** 300 money (200 before #299), 10 lives (`config/settings.yaml`). The victory popup after wave 25 is
   answered with Continue. A run ends after `--waves` waves or when lives reach 0.
 - **Bots** (`scripts/balance_bots.py`) look at their money every 0.5 s of game time. Each is an
   opener, then a cycle of steps, played strictly in order: a bot waits (saves up) when it can't
@@ -82,6 +83,9 @@ Like the smoke test, the script sends every save to a temporary folder and fails
 | air_strike | gun_spam's guns; the strike unlocked from wave 10, and from wave 18 a Squadron, Bombs or Cooldown level after every 6 guns. |
 | mixed | 6 guns, then repeat: gun, missile, cannon (back), upgrade missile, upgrade cannon, upgrade missile, gun; the strike unlocked from wave 10, and from wave 18 one of its levels after each cycle. |
 | minimal | Guns only, bought only from a lost life until a wave passes without one. |
+| new_late | A new player who builds late: guns on the best tiles, bought once per wave, 15 s after it began; nothing stands when the first round starts. |
+| new_spots | A new player who builds in poor spots: guns as soon as the money allows, on random tiles whose range reaches the path at all. |
+| new_both | Both mistakes at once. |
 
 The 6-gun opener is there because the early waves pay very little (wave 1: 24 money) and guns are
 the cheapest damage: a first version that opened with missiles or saved for a cannon or plane at
@@ -205,6 +209,25 @@ free, while the bot buys the other tracks as usual; "bought" is the bot as it is
 No level makes a run trivially winning: even two Vs from wave 10 on, a gun-only build falls in
 wave 25, the winning wave itself, and the top levels add at most three waves. A player who spends
 differently may get more or less from it.
+
+## New players (2026-12-29)
+
+`new_late` and `new_spots` measure the first ten waves. **The goal, approved by the owner (#299): each
+reaches wave 10 with at least 5 of 10 lives.** `new_both` is a harder case outside the goal. The bots
+are the yardstick: change the balance to meet the goal, never the bots. They model timing and
+placement only, not a wrong choice of tower.
+
+For `new_spots` the seed picks the tiles, so one run says little; try several (`--seed`, with
+`--waves 10` a run takes a few seconds). Over 28 seeds (70, 1 to 11, 101 to 116):
+
+| lives | new_late before | new_late now | new_spots before | new_spots now | new_both before | new_both now |
+|---|---:|---:|---:|---:|---:|---:|
+| 5+ on reaching wave 10 | 28 | 28 | 0 | 28 | 0 | 24 |
+| 5+ after clearing wave 10 | 28 | 28 | 0 | 23 | 0 | 12 |
+| median after clearing wave 10 | 10 | 10 | lost | 6 | lost | 4 |
+
+A defense still in poor spots is lost in wave 11 or 12, which didn't change. The options compared, and the
+effect on the other bots, are in the [devlog entry](devlog/2026-12-29-gentler-first-waves.md).
 
 ## Reading the per-wave tables
 
