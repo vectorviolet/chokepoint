@@ -18,12 +18,14 @@ from pygame import Rect
 
 from ui.overlay_panel import (
     GAMEOVER_POPUP_OBJECTS,
+    SELL_ALL_OBJECTS,
     PAUSE_PANEL_OBJECTS,
     VICTORY_POPUP_OBJECTS,
     OverlayPanel,
 )
 from app.menu_actions import HeldKeys
 from app.key_bindings import KeyBindings
+from app.select_all_key import SelectAllKey
 from app.settings_screen import SettingsScreen
 from app.game import Game, WIN_WAVE
 from util.constants import TICK_MS, MAX_FRAME_MS
@@ -84,7 +86,7 @@ def make_game_panel():
         panel[name] = FakeGuiObject()
     for name in GAMEOVER_POPUP_OBJECTS:
         panel[name] = FakeGuiObject()
-    for name in PAUSE_PANEL_OBJECTS:
+    for name in (*PAUSE_PANEL_OBJECTS, *SELL_ALL_OBJECTS):
         panel[name] = FakeGuiObject()
     return panel
 
@@ -104,6 +106,10 @@ def make_game(**overrides):
     game.pause_panel = OverlayPanel(game.panel_manager, PAUSE_PANEL_OBJECTS)
     game.victory_panel = OverlayPanel(game.panel_manager, VICTORY_POPUP_OBJECTS)
     game.game_over_panel = OverlayPanel(game.panel_manager, GAMEOVER_POPUP_OBJECTS)
+    game.sell_question = OverlayPanel(game.panel_manager, SELL_ALL_OBJECTS)
+    game.select_all_key = SelectAllKey()
+    game._update_area = Spy()  # the area selection: tests/test_area_select.py
+    game._draw_area = Spy()
     game._resume_on_unpause = False
     game.ui_scale_step = game._applied_ui_step = 100
     game._ui_scale_wait_ms = None
