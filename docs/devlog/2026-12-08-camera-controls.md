@@ -47,10 +47,19 @@ All by the owner, in the issue (2026-11-28 and 2026-12-08):
   or the selection; a plain right click still does, also when a popup interrupted the drag and the
   button is released later. The camera is given each event's own position (converted like the
   engine's mouse does for a scaled or letterboxed window), not the position read at the start of the
-  frame, so a quick press, move and release in one frame pans and is not a click. A press on the HUD
+  frame, so a quick press, move and release in one frame is followed too. A press on the HUD
   starts no drag, while a drag that began on the map may pass over it. A press or drag cut short by a
   popup, another page or focus loss is dropped at once, so edge scroll and the keyboard work again
   afterwards and the map doesn't jump.
+- **A quick right press is a click (2026-12-29, [#293](https://github.com/vectorviolet/chokepoint/issues/293)):**
+  the owner found that a right click didn't cancel a placement while the mouse was moving: 6 px of
+  movement already made it a drag. Now a right press released within 200 ms of real time
+  (`RIGHT_CLICK_MAX_MS`) is a click however far it moved, for the placement, the selection and the
+  air strike's aim. A longer drag pans and cancels nothing, as before, and so does one that a popup,
+  another page or a lost focus cut off. The pan the click made is undone: the map goes back to
+  where it was when the drag began, so what the keyboard or the edge scrolled before that stays.
+  With nothing to cancel, the pan stays, so a quick flick still moves the map. Rejected: holding
+  the pan back for the first 200 ms, which makes every real drag start late and then jump.
 - **Sliders:** the slider's 0..1 maps to the percent in one place (`app/camera_settings.py`); the
   head snaps onto the stored step.
 

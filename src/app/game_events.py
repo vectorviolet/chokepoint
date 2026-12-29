@@ -5,6 +5,7 @@ import pygame
 from pygamine.util.localization import tr
 
 from pygamine import web
+from app import keyboard_camera
 from app.menu_actions import CONFIRM, action_of
 from gameplay.towers.wrecks import repair_all, wrecks
 from ui.obstacle_info import CLEAR_BUTTON
@@ -21,6 +22,10 @@ WEB_REPAUSE_INTERVAL_MS = 250
 
 # A position outside the map, for a press the camera must not take.
 OUTSIDE_MAP = (-1, -1)
+
+# A right press released within this long (ms of real time) is a click however far the
+# mouse moved: it cancels, where a longer drag only pans the map.
+RIGHT_CLICK_MAX_MS = 200
 
 # The speed button's state at each game speed (None: its x1 look).
 SPEED_BUTTON_STATES: dict[int, str | None] = {1: None, 2: "x2_active", 4: "x4_active"}
@@ -146,24 +151,7 @@ class GameEventsMixin:
             return  # the wheel turns the route: it doesn't zoom too
         if self.key_bindings.is_action(event, "hide_hud"):
             self.hud_slide.toggle()
-        position = self._canvas_position(event)
-        starts_on_hud = (
-            event.type == pygame.MOUSEBUTTONDOWN
-            and event.button == 3
-            and self.tower_controller.is_over_ui(position)
-        )
-        # A right press on the HUD starts no drag: the camera is told it was
-        # outside the map, which also drops any press or drag it still held.
-        self.camera.handle_event(event, OUTSIDE_MAP if starts_on_hud else position)
-        if self.camera.is_dragging:
-            self._right_dragged = True
-        # A right-button release that ended a drag pan is not a right-click:
-        # it must not cancel the placement or the selection.
-        ended_drag = (
-            event.type == pygame.MOUSEBUTTONUP
-            and event.button == 3
-            and self._right_dragged
-        )
+        ended_drag = self._pass_to_camera(event)
         if not self._handle_skill_event(event, ended_drag):
             self.tower_controller.handle_event(
                 event, self.mouse.position, ended_drag=ended_drag
@@ -177,6 +165,45 @@ class GameEventsMixin:
         self._handle_auto_pause_toggle(event)
         self._handle_keep_placing_toggle(event)
         self._handle_speed_toggle(event)
+
+    def _pass_to_camera(self, event) -> bool:
+        """Zooms and drag-pans the map. True when `event` is the release that ended
+        a right-drag, which is no right-click: it must not cancel the placement,
+        the selection or the air strike's aim."""
+        position = self._canvas_position(event)
+        starts_on_hud = (
+            event.type == pygame.MOUSEBUTTONDOWN
+            and event.button == 3
+            and self.tower_controller.is_over_ui(position)
+        )
+        # A right press on the HUD starts no drag: the camera is told it was
+        # outside the map, which also drops any press or drag it still held.
+        if event.type == pygame.MOUSEMOTION and not self._right_dragged:
+            # Where the map is if this motion turns the press into a drag.
+            self._drag_start_center = keyboard_camera.center_of(self.camera)
+        self.camera.handle_event(event, OUTSIDE_MAP if starts_on_hud else position)
+        if self.camera.is_dragging:
+            self._right_dragged = True
+        if event.type != pygame.MOUSEBUTTONUP or event.button != 3:
+            return False
+        if not self._right_dragged:
+            return False
+        if not self._is_quick_right_press():
+            return True
+        if self.aiming or self.tower_controller.has_something_to_cancel():
+            # The click cancels something: undo the little pan it made. (With
+            # nothing to cancel, a quick flick of the map stays.)
+            self.camera.center_on(self._drag_start_center)
+        return False
+
+    def _is_quick_right_press(self) -> bool:
+        """Whether the right press being released was short enough to be a click
+        (never one that a popup, another page or a lost focus cut off)."""
+        pressed_at = self._right_press_ms
+        return (
+            pressed_at is not None
+            and pygame.time.get_ticks() - pressed_at <= RIGHT_CLICK_MAX_MS
+        )
 
     # ── pause menu ───────────────────────────────────────────────────────────
 

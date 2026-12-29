@@ -28,6 +28,7 @@ from app.camera_settings import (
 )
 from app.key_bindings import KeyBindings
 from app.game import Game
+from app.game_events import RIGHT_CLICK_MAX_MS
 from app.settings_tabs import CHECKED, SETTINGS_TABS, TOGGLE_SETTINGS
 from gameplay.towers import TowerFactory
 from pygamine import Camera, SaveStore
@@ -159,6 +160,11 @@ def right_move(game, pos) -> None:
 def right_drag(game, start, end) -> None:
     right_press(game, start)
     right_move(game, end)
+
+
+def hold(fake_ticks, ms=RIGHT_CLICK_MAX_MS + 1) -> None:
+    """The button stays down `ms` more; by default too long for a click."""
+    fake_ticks["t"] += ms
 
 
 def a_tower(game):
@@ -492,9 +498,10 @@ def test_a_right_drag_pans_only_with_the_checkbox_on(game):
 # ── right-click versus right-drag ────────────────────────────────────────────
 
 
-def test_a_right_drag_while_placing_keeps_the_placement(game):
+def test_a_right_drag_while_placing_keeps_the_placement(game, fake_ticks):
     game.tower_controller.buying_tower_type = 2
     right_drag(game, (900, 500), (800, 450))
+    hold(fake_ticks)
     right_release(game, (800, 450))
     assert game.tower_controller.buying_tower_type == 2
     assert game.camera.last_right_release_was_drag
@@ -507,10 +514,11 @@ def test_a_plain_right_click_while_placing_still_cancels(game):
     assert game.tower_controller.buying_tower_type == 0
 
 
-def test_a_right_drag_with_a_tower_selected_keeps_the_selection(game):
+def test_a_right_drag_with_a_tower_selected_keeps_the_selection(game, fake_ticks):
     tower = a_tower(game)
     game.game_state.selected_tower = tower
     right_drag(game, (900, 500), (800, 450))
+    hold(fake_ticks)
     right_release(game, (800, 450))
     assert game.game_state.selected_tower is tower
     right_press(game, (900, 500))
@@ -527,9 +535,10 @@ def test_a_right_click_cancels_with_drag_pan_off_too(game):
     assert game.game_state.selected_tower is None
 
 
-def test_a_right_click_after_a_drag_is_a_click_again(game):
+def test_a_right_click_after_a_drag_is_a_click_again(game, fake_ticks):
     game.tower_controller.buying_tower_type = 2
     right_drag(game, (900, 500), (800, 450))
+    hold(fake_ticks)
     right_release(game, (800, 450))
     assert game.tower_controller.buying_tower_type == 2
     right_press(game, (800, 450))
@@ -586,6 +595,124 @@ def test_edge_scroll_works_again_after_a_drag_was_cut_short(
     move_mouse(game, mouse, right_edge(game))
     frame(game, fake_ticks)
     assert scrolled(game, fake_ticks).x < 0
+
+
+# ── a quick right press is a click, however far it moved (#293) ──────────────
+
+
+def start_placing(game) -> None:
+    game.tower_controller.buying_tower_type = 2
+
+
+def select_a_tower(game) -> None:
+    game.game_state.selected_tower = a_tower(game)
+
+
+def aim_the_strike(game) -> None:
+    game.game_state.air_strike.unlocked = True
+    game._use_strike()
+
+
+# What a right click cancels: how it starts, and whether it is still on.
+CANCELABLE = {
+    "placement": (start_placing, lambda g: g.tower_controller.is_construct_mode()),
+    "selection": (select_a_tower, lambda g: g.game_state.selected_tower is not None),
+    "aim": (aim_the_strike, lambda g: g.aiming),
+}
+
+
+@pytest.fixture(params=CANCELABLE)
+def is_on(request, game):
+    start, check = CANCELABLE[request.param]
+    start(game)
+    assert check(game)
+    return lambda: check(game)
+
+
+@pytest.mark.parametrize("held_ms", [0, RIGHT_CLICK_MAX_MS])
+def test_a_quick_right_click_cancels_while_the_mouse_moves(
+    game, fake_ticks, is_on, held_ms
+):
+    before = offset(game)
+    right_drag(game, (900, 500), (800, 450))
+    assert game.camera.is_dragging
+    hold(fake_ticks, held_ms)
+    right_move(game, (700, 420))
+    right_release(game, (700, 420))
+    assert not is_on()
+    assert close(offset(game), before)  # the map is back where it was
+
+
+def test_a_long_right_drag_pans_and_cancels_nothing(game, fake_ticks, is_on):
+    before = offset(game)
+    right_drag(game, (900, 500), (800, 450))
+    hold(fake_ticks)
+    right_release(game, (800, 450))
+    assert is_on()
+    assert close(offset(game) - before, (-100, -50))
+
+
+@pytest.mark.parametrize("held_ms", [0, RIGHT_CLICK_MAX_MS + 1])
+def test_any_right_press_cancels_with_drag_pan_off(game, fake_ticks, is_on, held_ms):
+    game.set_toggle("drag_pan", False)
+    before = offset(game)
+    right_drag(game, (900, 500), (800, 450))
+    hold(fake_ticks, held_ms)
+    right_release(game, (800, 450))
+    assert not is_on()
+    assert close(offset(game), before)
+
+
+@pytest.mark.parametrize("how", ["popup", "page", "focus"])
+def test_a_quick_drag_cut_off_is_no_click(game, fake_ticks, focus, is_on, how):
+    """The whole press is shorter than a click, but something came between."""
+    right_drag(game, (900, 500), (800, 450))
+    if how == "popup":
+        game._open_pause_menu()
+    elif how == "page":
+        game.panel_manager.current_panel = "main_menu"
+    else:
+        focus["focused"] = False
+    frame(game, fake_ticks, 10)
+    game.panel_manager.current_panel = "game"
+    game._close_pause_menu()
+    focus["focused"] = True
+    frame(game, fake_ticks, 10)
+    before, was_on = offset(game), is_on()
+    right_release(game, (800, 450))
+    assert is_on() == was_on
+    assert close(offset(game), before)
+
+
+def test_the_click_time_is_real_time_not_game_time(game, fake_ticks):
+    start_placing(game)
+    right_drag(game, (900, 500), (800, 450))
+    game.game_state.time_ms += 10 * RIGHT_CLICK_MAX_MS  # x4 speed, say
+    right_release(game, (800, 450))
+    assert not game.tower_controller.is_construct_mode()
+
+
+def test_a_quick_click_keeps_what_the_keyboard_scrolled_before_it_moved(
+    game, keys, fake_ticks
+):
+    """Only the drag's own pan is undone."""
+    start_placing(game)
+    before = offset(game)
+    right_press(game, (900, 500))
+    keys.held = {D}
+    frame(game, fake_ticks)
+    keys.held = set()
+    right_move(game, (800, 450))
+    right_release(game, (800, 450))
+    assert not game.tower_controller.is_construct_mode()
+    assert close(offset(game) - before, (-STEP_PX, 0))
+
+
+def test_a_quick_flick_with_nothing_to_cancel_still_pans(game):
+    before = offset(game)
+    right_drag(game, (900, 500), (800, 450))
+    right_release(game, (800, 450))
+    assert close(offset(game) - before, (-100, -50))
 
 
 # ── the keyboard camera ──────────────────────────────────────────────────────
@@ -916,17 +1043,15 @@ def test_direction_reads_the_key_state(keys):
 # ── review round: events carry their own position ────────────────────────────
 
 
-def test_a_press_motion_and_release_in_one_frame_pan_and_keep_the_placement(game):
+def test_a_press_motion_and_release_in_one_frame_pan_with_nothing_to_cancel(game):
     """`mouse.position` is the frame's first reading (MIDDLE), the events
     after it are not: the camera must use their own positions."""
-    game.tower_controller.buying_tower_type = 2
     before = offset(game)
     right_press(game, (900, 500))
     right_move(game, (860, 500))
     right_release(game, (860, 500))
     assert game.mouse.position == MIDDLE
     assert close(offset(game) - before, (-40, 0))
-    assert game.tower_controller.buying_tower_type == 2
 
 
 def test_the_last_motion_of_a_drag_is_applied_when_the_mouse_stops(game):
@@ -944,7 +1069,7 @@ def test_a_plain_right_click_in_one_frame_still_cancels(game):
     assert game.tower_controller.buying_tower_type == 0
 
 
-def test_a_scaled_and_offset_window_pans_by_the_canvas_distance(game):
+def test_a_scaled_and_offset_window_pans_by_the_canvas_distance(game, fake_ticks):
     """The window is smaller than the canvas and letterboxed: event positions
     are window pixels; the engine's mouse converts them (offset, then scale)."""
     game.mouse.scale = (2.0, 2.0)
@@ -953,6 +1078,7 @@ def test_a_scaled_and_offset_window_pans_by_the_canvas_distance(game):
     before = offset(game)
     right_press(game, (60, 70))  # canvas (100, 100)
     right_move(game, (30, 60))  # canvas (40, 80)
+    hold(fake_ticks)
     right_release(game, (30, 60))
     assert close(offset(game) - before, (-60, -20))
     assert game.tower_controller.buying_tower_type == 2
@@ -1117,7 +1243,7 @@ def test_a_press_on_the_hud_drops_a_drag_the_camera_still_held(game):
     assert close(offset(game) - before, (0, 0))
 
 
-def test_a_drag_that_starts_on_the_map_may_pass_over_the_hud(game):
+def test_a_drag_that_starts_on_the_map_may_pass_over_the_hud(game, fake_ticks):
     game.tower_controller.buying_tower_type = 2
     end = hud_point(game)
     start = (end[0] - 300, end[1])
@@ -1125,6 +1251,7 @@ def test_a_drag_that_starts_on_the_map_may_pass_over_the_hud(game):
     before = offset(game)
     right_press(game, start)
     right_move(game, end)
+    hold(fake_ticks)
     right_release(game, end)
     assert close(offset(game) - before, (300, 0))
     assert game.tower_controller.buying_tower_type == 2
