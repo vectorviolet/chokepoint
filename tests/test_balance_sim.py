@@ -237,6 +237,13 @@ def test_a_new_player_clears_wave_10_with_half_the_lives(sim, name):
     assert result.rows[-1]["wave"] == 10 and result.rows[-1]["lives"] >= 5
 
 
+def test_no_sudden_jump_in_threat_between_waves_10_and_14():
+    """Waves 11 to 13 lead evenly from the learning waves to wave 14 (#299)."""
+    hp = _load("balance_charts").threat_per_wave(14)
+    for wave in range(11, 15):
+        assert 1 < hp[wave - 1] / hp[wave - 2] <= 1.75, f"wave {wave}"
+
+
 def test_every_strategy_has_its_own_chart_color(sim):
     colors = _load("balance_charts").COLORS
     assert set(colors) == set(sim.STRATEGIES)

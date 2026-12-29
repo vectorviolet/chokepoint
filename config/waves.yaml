@@ -7,9 +7,11 @@
 #
 # Design: enemy HP & kill_money scale +25% per wave. Waves 1-10 are for learning: a
 # new player with badly placed guns should clear them with about half the lives, so
-# they are mostly grunts, which guns in poor spots can still kill. Tune them against
-# the simulator's new_late and new_spots bots, never the bots against them (see
-# docs/devlog/2026-12-29-gentler-first-waves.md). From wave 11 the heavies, the first
+# they are mostly grunts, which guns in poor spots can still kill. Waves 11-13 climb
+# to wave 14 in even steps (1.5 to 1.7 times the HP each), with few bruisers and the
+# first heavy in wave 13. Tune waves 1-13 against the simulator's new_late and
+# new_spots bots, never the bots against them (see
+# docs/devlog/2026-12-29-gentler-first-waves.md). From wave 14 the heavies, the first
 # tank (wave 15), the first heavy tank (wave 22) and tighter spawn spacing make each
 # wave ask for more defense than the last (see docs/devlog/2026-11-09-wave-balance.md).
 
@@ -23,10 +25,10 @@ waves:
   7:  [{type: 1, count: 17}, {type: 2, count: 1}]
   8:  [{type: 1, count: 18}, {type: 2, count: 2}]
   9:  [{type: 1, count: 20}, {type: 2, count: 2}]
-  10: [{type: 1, count: 16}, {type: 2, count: 3}, {type: 3, count: 1}]            # first bruiser, alone, before wave 11 sends four
-  11: [{type: 1, count: 8}, {type: 2, count: 6}, {type: 3, count: 4}, {type: 4, count: 1}]
-  12: [{type: 1, count: 8}, {type: 2, count: 7}, {type: 3, count: 5}, {type: 4, count: 2}]
-  13: [{type: 1, count: 8}, {type: 2, count: 8}, {type: 3, count: 6}, {type: 4, count: 2}]
+  10: [{type: 1, count: 16}, {type: 2, count: 3}, {type: 3, count: 1}]            # first bruiser
+  11: [{type: 1, count: 20}, {type: 2, count: 6}, {type: 3, count: 1}]
+  12: [{type: 1, count: 26}, {type: 2, count: 11}, {type: 3, count: 1}]
+  13: [{type: 1, count: 26}, {type: 2, count: 14}, {type: 3, count: 2}, {type: 4, count: 1}]  # first heavy
   14: [{type: 1, count: 8}, {type: 2, count: 9}, {type: 3, count: 7}, {type: 4, count: 3}]
   15: {spawn_interval: 600, groups: [{type: 1, count: 12}, {type: 2, count: 10}, {type: 3, count: 8}, {type: 4, count: 4}, {type: 5, count: 1}]}  # first tank
   16: [{type: 1, count: 6}, {type: 2, count: 10}, {type: 3, count: 8}, {type: 4, count: 4}, {type: 5, count: 1}]
