@@ -17,7 +17,7 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 import pygame
-from pygamine import MenuController, clamp01, logs, web
+from pygamine import MenuController, Slider, clamp01, logs, web
 from pygamine.util.localization import localization, tr
 
 from app import settings_navigation, ui_steps
@@ -50,7 +50,9 @@ from app.settings_tabs import (
     hidden_rows,
 )
 from app.volume_settings import VOLUME_SETTINGS, VolumeSetting
+from ui.dark_widgets import block
 from ui.keycaps import CapSpec, KeyCaps
+from ui.overlay_panel import OverlayPanel
 from util.constants import FULLSCREEN_POLL_FRAMES
 
 if TYPE_CHECKING:
@@ -66,6 +68,21 @@ KEYS_DIALOG_OBJECTS = (
     "keys_dialog_yes_text",
     "keys_dialog_no",
     "keys_dialog_no_text",
+)
+
+
+# The Reset to default question, likewise; Cancel is focused.
+RESET_BUTTONS = ("reset_cancel", "reset_confirm")
+RESET_OBJECTS = (
+    "reset_overlay",
+    "reset_popup_bg",
+    "reset_title_text",
+    "reset_info_text",
+    "reset_warning_text",
+    "reset_cancel",
+    "reset_cancel_text",
+    "reset_confirm",
+    "reset_confirm_text",
 )
 
 
@@ -117,6 +134,7 @@ class SettingsScreen:
         # keyboard navigation (Yes, No) while it is open.
         self.rebinder = KeyRebinder(game.key_bindings)
         self._question_controller: ActionMenu | None = None
+        self.reset_question: OverlayPanel | None = None  # built by bind()
 
     # ── binding to the panel ──────────────────────────────────────────────────
 
@@ -154,6 +172,7 @@ class SettingsScreen:
         game.refresh_music_toggles()
         self.refresh_toggle_boxes()
         self._question_controller = None  # its buttons are new objects
+        self._bind_reset_question()
         self._refresh_question()
         if self.controller is not None:
             self.build_controller(focus)
@@ -200,6 +219,7 @@ class SettingsScreen:
         """Opens Settings on its first tab; Back leads to `return_panel`."""
         self.return_panel = return_panel
         self.cancel_binding(everything=True)
+        self.close_reset_question()
         self.game.note_saved_settings()  # only a change made here is saved
         self.game.panel_manager.current_panel = "settings"
         self.game.update_frame_rate()  # the window may have moved to another monitor
@@ -211,14 +231,15 @@ class SettingsScreen:
         opened from -- the main menu, or the pause menu."""
         self.game.apply_ui_scale()  # a rebuild still waiting happens now
         self.cancel_binding(everything=True)
+        self.close_reset_question()
         self.game.save_settings()
         self.game.panel_manager.current_panel = self.return_panel
         self.return_panel = "main_menu"
 
     def place(self) -> tuple:
-        """Where a key press on this page is: the tab, and whether the swap
-        question is open (see `HeldKeys`)."""
-        return (self.tab, self.rebinder.question is not None)
+        """Where a key press on this page is: the tab, and which question is
+        open (see `HeldKeys`)."""
+        return (self.tab, self.rebinder.question is not None, self.is_asking_reset)
 
     def key_released(self, event) -> None:
         """A release that no longer counts as a menu action still ends what
@@ -360,6 +381,9 @@ class SettingsScreen:
         waits for one, the menu actions that move the focus or change a value,
         the focus following a moving mouse, then the buttons."""
         assert self.controller is not None
+        if self.is_asking_reset:
+            self._handle_reset_event(event)
+            return
         if self.rebinder.question is not None:
             self._handle_question_event(event)
             return
@@ -561,6 +585,7 @@ class SettingsScreen:
         question = self.rebinder.question
         for name in KEYS_DIALOG_OBJECTS:
             settings[name].active = question is not None
+        self._block_page()
         if question is None:
             self._question_controller = None
             for name in ("keys_dialog_yes", "keys_dialog_no"):
@@ -576,6 +601,100 @@ class SettingsScreen:
             )
             self._question_controller.linear = True  # up and down answer too
 
+    # ── the Reset to default question ─────────────────────────────────────────
+
+    def _bind_reset_question(self) -> None:
+        """The question over freshly (re)built objects, open or not and with
+        its focus as before."""
+        previous = self.reset_question
+        popup = OverlayPanel(
+            self.game.panel_manager,
+            RESET_OBJECTS,
+            RESET_BUTTONS,
+            self.game.menu_controller,
+            panel="settings",
+        )
+        if previous is not None and previous.menu is not None:
+            assert popup.menu is not None
+            popup.menu.focus(previous.menu.focused_index() or 0)
+            popup.is_open = previous.is_open
+        popup.rebind(self.game.panel_manager)
+        self.reset_question = popup
+
+    @property
+    def is_asking_reset(self) -> bool:
+        return self.reset_question is not None and self.reset_question.is_open
+
+    def _ask_reset(self) -> None:
+        assert self.reset_question is not None
+        self._repeat = None
+        release = pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=(-1, -1))
+        settings = self.game.panel_manager["settings"]
+        for name in RESET_BUTTONS:  # a press left over from last time is over
+            settings[name].is_clicked(release, None)
+            settings[name].clear_hover()
+        self.reset_question.open()
+        self._block_page()
+
+    def close_reset_question(self) -> bool:
+        """Ends the question with no change. True if it was open."""
+        if not self.is_asking_reset:
+            return False
+        assert self.reset_question is not None
+        self.reset_question.close()
+        self._block_page()
+        return True
+
+    def _handle_reset_event(self, event) -> None:
+        assert self.reset_question is not None
+        self.reset_question.handle_event(event, self.game.mouse.position)
+        settings = self.game.panel_manager["settings"]
+        cancel, confirm = (settings[name] for name in RESET_BUTTONS)
+        if self.game.activate(cancel, event):
+            self.close_reset_question()
+        elif self.game.activate(confirm, event):
+            self.close_reset_question()
+            self.game.reset_settings()
+
+    # ── popups over the page ──────────────────────────────────────────────────
+
+    def _popup_names(self) -> tuple[str, ...]:
+        if self.is_asking_reset:
+            return RESET_OBJECTS
+        return KEYS_DIALOG_OBJECTS if self.rebinder.question is not None else ()
+
+    def popup_objects(self) -> list | None:
+        """The open question's objects, which alone take the mouse; None
+        without a question."""
+        names = self._popup_names()
+        if not names:
+            return None
+        settings = self.game.panel_manager["settings"]
+        return [settings[name] for name in names]
+
+    def _block_page(self) -> None:
+        """Nothing behind an open question is lit or under the mouse."""
+        names = self._popup_names()
+        settings = self.game.panel_manager["settings"]
+        behind = [obj for name, obj in settings.items() if name not in names]
+        block(behind, bool(names))
+        if names:
+            self._end_presses(behind)
+        self.tabs.modal = bool(names)
+        self.tabs.refresh()
+
+    def _end_presses(self, objects: list) -> None:
+        """Ends a mouse press held on the page as a question opens over it (by
+        keyboard): its release reaches only the question, so a slider would go
+        on following the mouse, and a button would act on a later release."""
+        release = pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=(-1, -1))
+        for obj in objects:
+            if isinstance(obj, Slider):
+                obj.handle_event(release, release.pos)
+            elif clicked := getattr(obj, "is_clicked", None):
+                clicked(release, None)
+        self.tabs.note_press(release, release.pos)
+
     def key_caps(self, name: str, part: str = "row") -> list[CapSpec]:
         """The keycaps a KEYS `key_caps` object shows now (`key_caps.specs_for`)."""
         return specs_for(self.game.key_bindings, self.rebinder, name, part)
@@ -589,19 +708,13 @@ class SettingsScreen:
             for rect in obj.fixed_rects()
         )
 
-    def question_object_ids(self) -> set[int]:
-        """The swap question's objects: while it is open they alone take the
-        mouse (the hand cursor), nothing behind them."""
-        settings = self.game.panel_manager["settings"]
-        return {id(settings[name]) for name in KEYS_DIALOG_OBJECTS}
-
     def _handle_buttons(self, event) -> None:
         panel = self.game.panel_manager["settings"]
         self.tabs.note_press(event, self.game.mouse.position)
         if self.game.activate(panel["back"], event):
             self.leave()
         elif self.game.activate(panel["reset"], event):
-            self.game.reset_settings()
+            self._ask_reset()
         else:
             self._handle_tab_event(panel, event)
 

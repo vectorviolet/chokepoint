@@ -171,7 +171,7 @@ def test_after_hovering_and_clicking_a_checkbox_rows_name_space_and_enter_switch
 ):
     open_tab(game, "display")
     resets = []
-    monkeypatch.setattr(game, "reset_settings", lambda: resets.append(1))
+    monkeypatch.setattr(game.settings_screen, "_ask_reset", lambda: resets.append(1))
     monkeypatch.setattr(game.settings_screen, "leave", lambda: resets.append("back"))
     game.set_toggle("reduce_flashing", False)
     game.set_toggle("show_fps", True)
@@ -205,7 +205,9 @@ def test_enter_and_space_never_reset_or_leave_while_a_value_or_slider_row_is_lit
     `< value >` or slider row while the focus is on Reset, Back or a tab."""
     open_tab(game, "audio" if target == "master_volume" else "display")
     resets = []
-    monkeypatch.setattr(game, "reset_settings", lambda: resets.append("reset"))
+    monkeypatch.setattr(
+        game.settings_screen, "_ask_reset", lambda: resets.append("reset")
+    )
     monkeypatch.setattr(game.settings_screen, "leave", lambda: resets.append("back"))
     p = panel(game)
     move(game, p[start].rect.center)
@@ -286,6 +288,7 @@ def test_reset_puts_every_box_back_to_its_default(game):
         game.set_toggle(key, not game._default_toggles[key])
     open_tab(game, "display")
     click(game, panel(game)["reset"].rect.center)
+    click(game, panel(game)["reset_confirm"].rect.center)
     assert game.toggles == game._default_toggles
     for tab in ("display", "game"):
         game.settings_screen.show_tab(tab)

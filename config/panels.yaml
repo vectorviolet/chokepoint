@@ -11,23 +11,46 @@ groups:
       asset: logo
 
 object_templates:
+  # The battle's control panel buttons: a picture with a yellow outline under
+  # the mouse (ui/dark_widgets.py; none while grayed).
   btn-sm:
-    size: [64, 64]
-    asset: btn
-    hover: btn_hover
-    nine_slice: 10
-  # A button the game grays out (ui/game_hud.py). It has no `hover:` of its own,
-  # which the engine would also show on a grayed button; the usable look is the
-  # `ready` state, with its hover picture.
-  btn-sm-grayable:
+    type: outlined_button
     size: [64, 64]
     asset: btn
     nine_slice: 10
-  btn-lg:
-    size: [1000, 100]
-    asset: btn
-    hover: btn_hover
-    nine_slice: 10
+  music_button:
+    type: dark_button
+    size: [64, 64]
+  # The main menu's buttons and its one main action, Play.
+  menu_button_main:
+    type: main_button
+    size: [800, 120]
+  menu_button_other:
+    type: dark_button
+    size: [800, 96]
+  menu_text:
+    extends: button_text
+    font_size: 44
+  # Popups (pause, victory, game over, thanks): one button size and text size.
+  popup_main:
+    type: main_button
+    size: [660, 96]
+  popup_button:
+    type: dark_button
+    size: [660, 96]
+  popup_text:
+    extends: button_text
+    font_size: 44
+  popup_title:
+    type: text
+    font: anton
+    font_size: 56
+    color: white
+  popup_subtitle:
+    type: text
+    font: fira_sans
+    font_size: 28
+    color: [190, 195, 200]
   # The Play page's save slots (ui/dark_widgets.py): the card is the button,
   # its texts are placed from its center and turn yellow or white when it is lit.
   slot_card:
@@ -109,10 +132,8 @@ object_templates:
     anchor: left
     position: [32, 0]
   settings_arrow:
+    type: row_button
     size: [56, 56]
-    asset: btn
-    hover: btn_hover
-    nine_slice: 9  # not 10: the button must stay 2 corners wide at 1/3 scale (640x360)
   settings_back_button:
     extends: settings_arrow
     anchor: left
@@ -290,33 +311,31 @@ panels:
       ui_corner:
         position: [0, 0]
         size: WINDOW
-      main_menu_buttons:
-        layout: { direction: vertical, start: [CENTER, 300], spacing: 120 }
-        objects:
-          play:     { extends: btn-lg }
-          credits:  { extends: btn-lg }
-          settings: { extends: btn-lg }
-          exit:     { extends: btn-lg }
+      play: { extends: menu_button_main, position: [CENTER, 300] }
+      settings: { extends: menu_button_other, position: [CENTER, 444] }
+      credits: { extends: menu_button_other, position: [CENTER, 564] }
+      exit: { extends: menu_button_other, position: [CENTER, 684] }
 
       play_text:
         extends: button_text
         parent: play
+        font_size: 56
         text_key: "menu.play"
-      credits_text:
-        extends: button_text
-        parent: credits
-        text_key: "menu.credits"
       settings_text:
-        extends: button_text
+        extends: menu_text
         parent: settings
         text_key: "menu.settings"
+      credits_text:
+        extends: menu_text
+        parent: credits
+        text_key: "menu.credits"
       exit_text:
-        extends: button_text
+        extends: menu_text
         parent: exit
         text_key: "menu.exit"
 
       music_toggle_button:
-        extends: btn-sm
+        extends: music_button
         parent: ui_corner
         position: [25, 25]
       music_toggle_icon:
@@ -402,7 +421,7 @@ panels:
         position: [CENTER, 860]
         text_key: "play.full"
       back:  # where Settings' is, under the first card's left edge
-        extends: btn-sm
+        type: dark_button
         size: [300, 72]
         position: [190, 914]
       back_text:
@@ -412,7 +431,7 @@ panels:
         text_key: "common.back"
 
       music_toggle_button:
-        extends: btn-sm
+        extends: music_button
         parent: ui_corner
         position: [25, 25]
       music_toggle_icon:
@@ -454,7 +473,7 @@ panels:
         parent: delete_popup_bg
         anchor: center
         position: [0, 0]
-        text_key: "play.delete_warning"
+        text_key: "common.cant_undo"
       delete_cancel:
         type: dark_button
         parent: delete_popup_bg
@@ -464,20 +483,18 @@ panels:
       delete_cancel_text:
         extends: button_text
         parent: delete_cancel
-        font_size: 40
-        text_key: "play.cancel"
+        font_size: 44
+        text_key: "common.cancel"
       delete_confirm:
-        type: outlined_button
+        type: danger_button
         parent: delete_popup_bg
         anchor: center
         position: [157, 120]
         size: [285, 80]
-        asset: btn_active_2
-        nine_slice: 10
       delete_confirm_text:
         extends: button_text
         parent: delete_confirm
-        font_size: 40
+        font_size: 44
         text_key: "play.delete"
 
   # The web build's Exit screen: the browser tab can't be closed by the game,
@@ -487,40 +504,32 @@ panels:
     extends: [menu_chrome]
     objects:
       thanks_panel_bg:
+        type: dark_popup
         position: [CENTER, CENTER]
-        size: [700, 480]
-        asset: btn
-        nine_slice: 10
+        size: [800, 510]
       thanks_title_text:
-        type: text
-        font: anton
-        font_size: 56
-        color: white
+        extends: popup_title
         parent: thanks_panel_bg
-        position: [CENTER, 70]
+        position: [CENTER, 50]
         text_key: "thanks.title"
       thanks_subtitle_text:
-        type: text
-        font: fira_sans
-        font_size: 25
-        color: white
+        extends: popup_subtitle
         parent: thanks_panel_bg
-        position: [CENTER, 140]
+        position: [CENTER, 160]
         text_key: "thanks.subtitle"
 
       thanks_buttons:
         parent: thanks_panel_bg
-        layout: { direction: vertical, start: [CENTER, 220], spacing: 130 }
+        layout: { direction: vertical, start: [CENTER, 240], spacing: 120 }
         objects:
-          thanks_rate: { extends: btn-lg, size: [520, 90] }
-          thanks_back: { extends: btn-lg, size: [520, 90] }
+          thanks_rate: { extends: popup_main }
+          thanks_back: { extends: popup_button }
       thanks_rate_text:
-        extends: button_text
+        extends: popup_text
         parent: thanks_rate
-        font_size: 30
         text_key: "thanks.rate"
       thanks_back_text:
-        extends: button_text
+        extends: popup_text
         parent: thanks_back
         text_key: "common.main_menu"
 
@@ -674,16 +683,16 @@ panels:
         text: "umutcanekinci"
 
       back:  # the size and text of Settings' Back
-        extends: btn-sm
+        type: dark_button
         size: [300, 72]
-        position: [93, 840]
+        position: [190, 914]  # where Settings' and Play's are
       back_text:
         extends: button_text
         parent: back
         font_size: 34
         text_key: "common.back"
       music_toggle_button:
-        extends: btn-sm
+        extends: music_button
         parent: ui_corner
         position: [25, 25]
       music_toggle_icon:
@@ -917,7 +926,7 @@ panels:
       # Back lines up with the tab strip (same left edge and width as the panel's
       # strip), Reset with the panel's right edge, 24 px below the panel.
       back:
-        extends: btn-sm
+        type: dark_button
         size: [300, 72]
         position: [190, 914]
       back_text:
@@ -926,7 +935,7 @@ panels:
         font_size: 34
         text_key: "common.back"
       reset:
-        extends: btn-sm
+        type: dark_button
         size: [340, 72]
         position: [1390, 914]
       reset_text:
@@ -935,7 +944,7 @@ panels:
         font_size: 34
         text_key: "settings.reset"
       music_toggle_button:
-        extends: btn-sm
+        extends: music_button
         parent: ui_corner
         position: [25, 25]
       music_toggle_icon:
@@ -948,10 +957,9 @@ panels:
         size: WINDOW
         color: [0, 0, 0, 170]
       keys_dialog_box:
+        type: dark_popup
         position: [CENTER, CENTER]
         size: [1000, 440]
-        asset: btn
-        nine_slice: 10
       keys_dialog_used_text:
         type: text
         font: fira_sans
@@ -969,10 +977,63 @@ panels:
         parent: keys_dialog_box
         position: [CENTER, 122]
         text_key: "settings.keys_swap_ask"
-      keys_dialog_yes: { extends: btn-lg, size: [420, 84], parent: keys_dialog_box, position: [CENTER, 200] }
-      keys_dialog_yes_text: { extends: button_text, parent: keys_dialog_yes, font_size: 36, text_key: "settings.keys_swap_yes" }
-      keys_dialog_no: { extends: btn-lg, size: [420, 84], parent: keys_dialog_box, position: [CENTER, 308] }
-      keys_dialog_no_text: { extends: button_text, parent: keys_dialog_no, font_size: 36, text_key: "settings.keys_swap_no" }
+      keys_dialog_yes: { type: main_button, size: [420, 84], parent: keys_dialog_box, position: [CENTER, 200] }
+      keys_dialog_yes_text: { extends: popup_text, parent: keys_dialog_yes, text_key: "settings.keys_swap_yes" }
+      keys_dialog_no: { type: dark_button, size: [420, 84], parent: keys_dialog_box, position: [CENTER, 308] }
+      keys_dialog_no_text: { extends: popup_text, parent: keys_dialog_no, text_key: "settings.keys_swap_no" }
+
+      # Reset to default asks first (SettingsScreen), in the look of the Play
+      # page's delete question.
+      reset_overlay:
+        position: [0, 0]
+        size: WINDOW
+        color: [0, 0, 0, 165]
+      reset_popup_bg:
+        type: dark_popup
+        position: [CENTER, CENTER]
+        size: [760, 440]
+      reset_title_text:
+        extends: popup_title
+        parent: reset_popup_bg
+        anchor: center
+        position: [0, -135]
+        text_key: "settings.reset_title"
+      reset_info_text:
+        type: text
+        font: fira_sans
+        font_size: 30
+        color: white
+        parent: reset_popup_bg
+        anchor: center
+        position: [0, -45]
+        text_key: "settings.reset_info"
+      reset_warning_text:
+        extends: popup_subtitle
+        font_size: 28
+        parent: reset_popup_bg
+        anchor: center
+        position: [0, 5]
+        text_key: "common.cant_undo"
+      reset_cancel:
+        type: dark_button
+        parent: reset_popup_bg
+        anchor: center
+        position: [-158, 120]
+        size: [285, 80]
+      reset_cancel_text:
+        extends: popup_text
+        parent: reset_cancel
+        text_key: "common.cancel"
+      reset_confirm:
+        type: danger_button
+        parent: reset_popup_bg
+        anchor: center
+        position: [157, 120]
+        size: [285, 80]
+      reset_confirm_text:
+        extends: popup_text
+        parent: reset_confirm
+        text_key: "settings.reset_confirm"
 
   game:
     objects:
@@ -1043,12 +1104,11 @@ panels:
                 x4_active:
                     asset: btn_active_2
           repair_all_button:  # grayed while no wreck can be repaired (ui/game_hud.py)
-            extends: btn-sm-grayable
+            extends: btn-sm
             size: [60, 60]
             states:
               ready:
                 asset: btn
-                hover: btn_hover
 
       menu_button_icon:
         parent: menu_button
@@ -1283,41 +1343,37 @@ panels:
         size: WINDOW
         color: [0, 0, 0, 170]
       pause_panel_bg:
+        type: dark_popup
         position: [CENTER, CENTER]
-        size: [700, 680]
-        asset: btn
-        nine_slice: 10
+        size: [800, 680]
       pause_title_text:
-        type: text
-        font: anton
-        font_size: 56
-        color: white
+        extends: popup_title
         parent: pause_panel_bg
-        position: [CENTER, 50]
+        position: [CENTER, 45]
         text_key: "pause.title"
 
       pause_buttons:
         parent: pause_panel_bg
-        layout: { direction: vertical, start: [CENTER, 160], spacing: 125 }
+        layout: { direction: vertical, start: [CENTER, 170], spacing: 120 }
         objects:
-          pause_back:      { extends: btn-lg, size: [520, 90] }
-          pause_settings:  { extends: btn-lg, size: [520, 90] }
-          pause_music:     { extends: btn-lg, size: [520, 90] }
-          pause_main_menu: { extends: btn-lg, size: [520, 90] }
+          pause_back:      { extends: popup_main }
+          pause_settings:  { extends: popup_button }
+          pause_music:     { extends: popup_button }
+          pause_main_menu: { extends: popup_button }
       pause_back_text:
-        extends: button_text
+        extends: popup_text
         parent: pause_back
-        text_key: "common.back"
+        text_key: "pause.resume"
       pause_settings_text:
-        extends: button_text
+        extends: popup_text
         parent: pause_settings
         text_key: "menu.settings"
       pause_music_text:
-        extends: button_text
+        extends: popup_text
         parent: pause_music
         text: "MUSIC: ON"   # Game sets "MUSIC: OFF" while the music is off
       pause_main_menu_text:
-        extends: button_text
+        extends: popup_text
         parent: pause_main_menu
         text_key: "common.main_menu"
 
@@ -1328,46 +1384,39 @@ panels:
         size: WINDOW
         color: [0, 0, 0, 170]
       victory_panel_bg:
+        type: dark_popup
         position: [CENTER, CENTER]
-        size: [700, 620]
-        asset: btn
-        nine_slice: 10
+        size: [800, 630]
       victory_title_text:
-        type: text
-        font: anton
-        font_size: 56
+        extends: popup_title
         color: [255, 215, 0]
         parent: victory_panel_bg
-        position: [CENTER, 70]
+        position: [CENTER, 50]
         text_key: "victory.title"
       victory_subtitle_text:
-        type: text
-        font: fira_sans
-        font_size: 25
-        color: white
+        extends: popup_subtitle
         parent: victory_panel_bg
-        position: [CENTER, 140]
+        position: [CENTER, 160]
         text_key: "victory.subtitle"
         text_params: { wave: 0 }  # Game sets WIN_WAVE (util/constants.py)
 
       victory_buttons:
         parent: victory_panel_bg
-        layout: { direction: vertical, start: [CENTER, 220], spacing: 130 }
+        layout: { direction: vertical, start: [CENTER, 240], spacing: 120 }
         objects:
-          victory_continue:   { extends: btn-lg, size: [520, 90] }
-          victory_play_again: { extends: btn-lg, size: [520, 90] }
-          victory_main_menu:  { extends: btn-lg, size: [520, 90] }
+          victory_continue:   { extends: popup_main }
+          victory_play_again: { extends: popup_button }
+          victory_main_menu:  { extends: popup_button }
       victory_continue_text:
-        extends: button_text
+        extends: popup_text
         parent: victory_continue
-        font_size: 30
         text_key: "victory.continue_endless"
       victory_play_again_text:
-        extends: button_text
+        extends: popup_text
         parent: victory_play_again
         text_key: "common.play_again"
       victory_main_menu_text:
-        extends: button_text
+        extends: popup_text
         parent: victory_main_menu
         text_key: "common.main_menu"
 
@@ -1378,38 +1427,32 @@ panels:
         size: WINDOW
         color: [0, 0, 0, 170]
       gameover_panel_bg:
+        type: dark_popup
         position: [CENTER, CENTER]
-        size: [700, 480]
-        asset: btn
-        nine_slice: 10
+        size: [800, 510]
       gameover_title_text:
-        type: text
-        font: anton
-        font_size: 56
-        color: [220, 60, 60]
+        extends: popup_title
+        color: [255, 105, 105]
         parent: gameover_panel_bg
-        position: [CENTER, 70]
+        position: [CENTER, 50]
         text_key: "gameover.title"
       gameover_subtitle_text:
-        type: text
-        font: fira_sans
-        font_size: 25
-        color: white
+        extends: popup_subtitle
         parent: gameover_panel_bg
-        position: [CENTER, 140]
+        position: [CENTER, 160]
         text_key: "gameover.subtitle"
 
       gameover_buttons:
         parent: gameover_panel_bg
-        layout: { direction: vertical, start: [CENTER, 220], spacing: 130 }
+        layout: { direction: vertical, start: [CENTER, 240], spacing: 120 }
         objects:
-          gameover_play_again: { extends: btn-lg, size: [520, 90] }
-          gameover_main_menu:  { extends: btn-lg, size: [520, 90] }
+          gameover_play_again: { extends: popup_main }
+          gameover_main_menu:  { extends: popup_button }
       gameover_play_again_text:
-        extends: button_text
+        extends: popup_text
         parent: gameover_play_again
         text_key: "common.play_again"
       gameover_main_menu_text:
-        extends: button_text
+        extends: popup_text
         parent: gameover_main_menu
         text_key: "common.main_menu"

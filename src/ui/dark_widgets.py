@@ -1,14 +1,18 @@
-"""The dark look (#22): translucent black cards and popups as on the Settings
-page, lit by a lighter fill and a yellow outline, and the widgets drawn that
-way. All of it is drawn here in code, so a page or popup that takes the look
-(#284) reuses it.
+"""The dark look (#22, #284): translucent black cards, opaque dark popups and
+their buttons, and the one "selected" look of the game, a yellow outline for the
+mouse and the keyboard alike. All of it is drawn here in code.
 
-The widgets are panel objects (`dark_card`, `dark_bin`, `dark_popup` and
-`outlined_button` in config/panels.yaml, `dark_factories()`), hoverable ones:
-the mouse, the keyboard focus and the hand cursor work as for any button. Their
-lit face is drawn over them, never the light gray hover picture of the green
-buttons. `scale` is the UI scale: the loader scales sizes and positions, the
-line widths and radii here are the 1920x1080 layout's.
+The widgets are panel objects (the types of `dark_factories()` in
+config/panels.yaml), hoverable ones: the mouse, the keyboard focus and the hand
+cursor work as for any button. Their lit look is drawn over them. `scale` is the
+UI scale: the loader scales sizes and positions, the line widths and radii here
+are the 1920x1080 layout's.
+
+The buttons: `main_button` (green, the one main action of a page or popup),
+`dark_button` (every other action), `danger_button` (red, destroys something),
+`row_button` (a control on a Settings row, whose outline is the row's),
+`dark_card` and `dark_bin` (the Play page), `outlined_button` (a button picture:
+the battle's control panel).
 """
 
 from __future__ import annotations
@@ -26,13 +30,17 @@ OUTLINE: Final = (255, 204, 0, 255)  # the Settings page's yellow
 OUTLINE_WIDTH: Final = 5
 CARD_RADIUS: Final = 14
 BUTTON_RADIUS: Final = 10
-BUTTON_FILL: Final = (255, 255, 255, 20)  # a button on a dark popup, not lit
+# The buttons' fills, opaque so their contrast doesn't depend on what is behind.
+MAIN_FILL: Final = (14, 127, 80, 255)  # green, dark enough for white text
+SECONDARY_FILL: Final = (52, 55, 60, 255)
+DANGER_FILL: Final = (196, 32, 58, 255)
 POPUP_FILL: Final = (12, 14, 16, 255)
 POPUP_BORDER: Final = (255, 255, 255, 56)
 LIGHT: Final = (190, 195, 200)
 WHITE: Final = (255, 255, 255)
 BIN_IDLE: Final = (150, 156, 162)
-BIN_LIT_FILL: Final = (238, 40, 70, 255)
+BIN_LIT_FILL: Final = DANGER_FILL
+RING_WIDTH: Final = 4  # the outline around a button picture
 
 
 def _scaled(value: float, scale: float) -> int:
@@ -62,6 +70,16 @@ class Boxes:
         surface.blit(box, rect, special_flags=ALPHA_BLIT)
 
 
+def block(objects, blocked: bool) -> None:
+    """Puts a popup over `objects` (or takes it away): behind one, none of the
+    widgets here is under the mouse or lit, and any other hover is dropped."""
+    for obj in objects:
+        if isinstance(obj, _Interactive):
+            obj.blocked = blocked
+        if blocked and isinstance(obj, HoverableStateObject):
+            obj.clear_hover()
+
+
 class _Interactive(HoverableStateObject):
     """A hoverable object that only takes part while it is shown: an inactive one
     is never under the mouse, so it can't be focused or clicked. `blocked`: a
@@ -71,6 +89,10 @@ class _Interactive(HoverableStateObject):
 
     def is_mouse_over(self, mouse_pos) -> bool:
         return self.active and not self.blocked and super().is_mouse_over(mouse_pos)
+
+    @property
+    def highlighted(self) -> bool:
+        return not self.blocked and super().highlighted
 
 
 class DarkButton(_Interactive):
@@ -87,20 +109,24 @@ class DarkButton(_Interactive):
         scale: float,
         fill: tuple[int, ...] = CARD_FILL,
         radius: int = CARD_RADIUS,
+        outline: bool = True,
     ) -> None:
         super().__init__(parent=parent, pos=pos, size=size, anchor=anchor)
         self.add_surface(None, pygame.Surface((1, 1), pygame.SRCALPHA))
         self._scale = scale
         self._fill = tuple(fill)
         self._radius = _scaled(radius, scale)
+        self._outline = outline
         self._boxes = Boxes()
 
     def draw(self, surface: pygame.Surface) -> None:
         if not self.active:
             return
         self._boxes.draw(surface, self.rect, self._fill, self._radius)
-        if self.highlighted:
-            self._boxes.draw(surface, self.rect, LIT_FILL, self._radius)
+        if not self.highlighted:
+            return
+        self._boxes.draw(surface, self.rect, LIT_FILL, self._radius)
+        if self._outline:
             width = _scaled(OUTLINE_WIDTH, self._scale)
             self._boxes.draw(surface, self.rect, OUTLINE, self._radius, width)
 
@@ -175,6 +201,8 @@ class BinButton(_Interactive):
         if self.highlighted:
             radius = _scaled(BUTTON_RADIUS, self._scale)
             self._boxes.draw(surface, self.rect, BIN_LIT_FILL, radius)
+            width = _scaled(OUTLINE_WIDTH, self._scale)
+            self._boxes.draw(surface, self.rect, OUTLINE, radius, width)
             color = WHITE
         ratio = self.rect.w / 64
         width = max(2, round(4 * ratio))
@@ -186,7 +214,8 @@ class BinButton(_Interactive):
 
 
 class OutlinedButton(_Interactive):
-    """A button picture lit by the yellow outline instead of a hover picture."""
+    """A button picture, lit by a yellow outline around it (inside it wouldn't
+    show on the yellow one). Grayed (a `...disabled` state) it is never lit."""
 
     def __init__(
         self,
@@ -213,11 +242,13 @@ class OutlinedButton(_Interactive):
     def draw(self, surface: pygame.Surface) -> None:
         if not self.active:
             return
-        surface.blit(self.images[None], self.rect, special_flags=ALPHA_BLIT)
-        if self.highlighted:
+        state = self.state if self.state in self.images else None
+        surface.blit(self.images[state], self.rect, special_flags=ALPHA_BLIT)
+        if self.highlighted and not str(state).endswith("disabled"):
+            width = _scaled(RING_WIDTH, self._scale)
+            ring = self.rect.inflate(2 * width, 2 * width)
             radius = _scaled(BUTTON_RADIUS, self._scale)
-            width = _scaled(OUTLINE_WIDTH, self._scale)
-            self._boxes.draw(surface, self.rect, OUTLINE, radius, width)
+            self._boxes.draw(surface, ring, OUTLINE, radius, width)
 
 
 class DarkPopup(GameObject):
@@ -242,9 +273,12 @@ class DarkPopup(GameObject):
         self._boxes.draw(surface, self.rect, POPUP_BORDER, radius, width)
 
 
-def dark_factories(scale: float) -> dict[str, Callable[[dict, Transform], Any]]:
+def dark_factories(
+    scale: float, image_path: Callable[[str], Any]
+) -> dict[str, Callable[[dict, Transform], Any]]:
     """The panel loader's factories for the types above. `scale` is the loader's
-    UI scale (it scales `size` and `position` itself, not the rest)."""
+    UI scale (it scales `size` and `position` itself, not the rest);
+    `image_path` resolves the asset keys of a picture's states."""
 
     def common(cfg: dict, parent: Transform) -> tuple:
         anchor = cfg.get("anchor", "top-left")
@@ -253,28 +287,43 @@ def dark_factories(scale: float) -> dict[str, Callable[[dict, Transform], Any]]:
     def card(cfg: dict, parent: Transform) -> DarkCard:
         return DarkCard(*common(cfg, parent), scale=scale)
 
-    def button(cfg: dict, parent: Transform) -> DarkButton:
-        return DarkButton(
-            *common(cfg, parent), scale=scale, fill=BUTTON_FILL, radius=BUTTON_RADIUS
-        )
+    def button(
+        fill: tuple[int, ...], outline: bool = True
+    ) -> Callable[[dict, Transform], DarkButton]:
+        def make(cfg: dict, parent: Transform) -> DarkButton:
+            return DarkButton(
+                *common(cfg, parent),
+                scale=scale,
+                fill=fill,
+                radius=BUTTON_RADIUS,
+                outline=outline,
+            )
+
+        return make
 
     def bin_button(cfg: dict, parent: Transform) -> BinButton:
         return BinButton(*common(cfg, parent), scale=scale)
 
     def outlined(cfg: dict, parent: Transform) -> OutlinedButton:
-        return OutlinedButton(
+        obj = OutlinedButton(
             *common(cfg, parent),
             scale=scale,
             image_path=cfg["asset"],
             nine_slice=cfg.get("nine_slice", 0),
         )
+        for state, look in cfg.get("states", {}).items():
+            obj.add_state(state, image_path(look["asset"]))
+        return obj
 
     def popup(cfg: dict, parent: Transform) -> DarkPopup:
         return DarkPopup(parent, cfg["position"], tuple(cfg["size"]), scale=scale)
 
     return {
         "dark_card": card,
-        "dark_button": button,
+        "main_button": button(MAIN_FILL),
+        "dark_button": button(SECONDARY_FILL),
+        "danger_button": button(DANGER_FILL),
+        "row_button": button(SECONDARY_FILL, outline=False),
         "dark_bin": bin_button,
         "outlined_button": outlined,
         "dark_popup": popup,

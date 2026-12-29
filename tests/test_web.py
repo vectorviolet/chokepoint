@@ -15,6 +15,7 @@ import app.game
 from app.game import Game
 from pygamine import SaveStore
 from pygamine import web
+from ui.dark_widgets import DarkPopup
 from util.constants import FULLSCREEN_POLL_FRAMES
 from app.settings_tabs import CHECKED, checkbox_row_objects, row_objects
 from pygamine import Application
@@ -134,13 +135,10 @@ def test_the_thanks_screen_has_its_own_keyboard_focus(web_game):
     assert controller.buttons == [panel["thanks_rate"], panel["thanks_back"]]
 
 
-def test_the_thanks_screen_uses_the_pause_menus_green_panel(web_game):
+def test_the_thanks_screen_uses_the_popups_dark_panel(web_game):
     thanks = web_game.panel_manager["thanks"]["thanks_panel_bg"]
     pause = web_game.panel_manager["game"]["pause_panel_bg"]
-    corner = pygame.Rect(0, 0, 10, 10)  # the nine-slice's pixel-exact corner
-    assert pygame.image.tobytes(
-        thanks.require_image().subsurface(corner), "RGBA"
-    ) == pygame.image.tobytes(pause.require_image().subsurface(corner), "RGBA")
+    assert isinstance(thanks, DarkPopup) and isinstance(pause, DarkPopup)
     assert abs(thanks.rect.centerx - pause.rect.centerx) <= 1  # centered like it
     assert abs(thanks.rect.centery - pause.rect.centery) <= 1
 

@@ -452,13 +452,15 @@ def test_settings_back_saves_and_returns_to_main_menu():
     assert game.panel_manager.current_panel == "main_menu"
 
 
-def test_settings_reset():
+def test_settings_reset_asks_first(monkeypatch):
     game = FakeGame()
+    asked = []
+    monkeypatch.setattr(game.settings_screen, "_ask_reset", lambda: asked.append(1))
     game.panel_manager["settings"]["reset"].clicked = True
 
     game.settings_screen._handle_buttons(click_up())
 
-    assert "reset_settings" in game.calls
+    assert asked and "reset_settings" not in game.calls
 
 
 def test_settings_window_size_back_and_next():

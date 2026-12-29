@@ -149,6 +149,7 @@ def test_reset_to_default_resets_every_tab(game):
     p = panel(game)
     game.audio.set_master_volume(0.2)
     click(game, p["reset"])
+    click(game, p["reset_confirm"])
     defaults = game._default_audio_settings
     assert game.audio.master_volume() == defaults["master_volume"]
     assert game.audio.sfx_volume() == defaults["sfx_volume"]

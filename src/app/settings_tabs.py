@@ -362,6 +362,7 @@ class SettingsTabs:
         # Whether the mouse or the keyboard moved last: the one that did lights
         # the row and tab (never both, so one row is lit at a time).
         self.mouse_mode = False
+        self.modal = False  # a popup is over the page: nothing on it is lit
         self._mouse_position: tuple[float, float] | None = None
         # The row whose slider a held mouse press began on: it stays the lit
         # row until the button is released, wherever the pointer goes.
@@ -473,14 +474,7 @@ class SettingsTabs:
         row_names = tab.visible_row_names
         rows = [self.panel[f"{name}_row"].rect for name in row_names]
         shown = [t for t in SETTINGS_TABS if t.shown]
-        hot_tab, hot_row = self._hot_under_mouse(tab, row_names, rows, shown)
-        hot_key = self._key_under_mouse(tab)
-        self._light_arrows()
-        if hot_tab is None and hot_row is None and hot_key is None:
-            hot_tab, hot_row = self._hot_at_focus(tab, row_names, shown)
-            hot_key = next(
-                (name for name in tab.lit_keys if self.panel[name].focused), None
-            )
+        hot_tab, hot_row, hot_key = self._hot(tab, row_names, rows, shown)
         looks = []
         for t in shown:
             look = OPEN if t.key == self.active else HOT if t.key == hot_tab else IDLE
@@ -492,7 +486,31 @@ class SettingsTabs:
             hot_row,
             rules=[self.panel[name].rect for name in tab.ruled],
             hot_key=None if hot_key is None else self.panel[hot_key].rect,
+            hot_tab=next(
+                (self.panel[t.button].rect for t in shown if t.key == hot_tab), None
+            ),
         )
+
+    def _hot(
+        self,
+        tab: SettingsTab,
+        row_names: tuple[str, ...],
+        rows: list[pygame.Rect],
+        shown,
+    ) -> tuple[str | None, int | None, str | None]:
+        """The lit tab key, row index and group key (None for each that isn't):
+        the mouse's when it moved last and is over one, else the focus's."""
+        self._light_arrows()
+        if self.modal:
+            return None, None, None
+        hot_tab, hot_row = self._hot_under_mouse(tab, row_names, rows, shown)
+        hot_key = self._key_under_mouse(tab)
+        if hot_tab is None and hot_row is None and hot_key is None:
+            hot_tab, hot_row = self._hot_at_focus(tab, row_names, shown)
+            hot_key = next(
+                (name for name in tab.lit_keys if self.panel[name].focused), None
+            )
+        return hot_tab, hot_row, hot_key
 
     def _key_under_mouse(self, tab: SettingsTab) -> str | None:
         """The group key the mouse is over, when the mouse moved last."""
