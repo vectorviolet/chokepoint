@@ -398,6 +398,7 @@ def test_the_key_and_the_button_repair_all(game, by_key):
 
 @pytest.mark.parametrize("any_wreck", [True, False])
 def test_a_refused_repair_all_is_denied(game, any_wreck):
+    """The money counter flashes only when money is the reason."""
     if any_wreck:
         three_wrecks(game)
     set_money(game, 10)
@@ -405,8 +406,22 @@ def test_a_refused_repair_all_is_denied(game, any_wreck):
     press(game, pygame.K_r)
 
     assert game.played == [str(game.assets.sound_path("denied"))]
-    assert game.hud.is_flashing
+    assert game.hud.is_flashing == any_wreck
     assert game.game_state.money == 10
+
+
+@pytest.mark.parametrize("money", [0, 1000])
+def test_a_click_on_repair_all_with_no_wreck_flashes_nothing(game, money):
+    set_money(game, money)
+    button = panel(game)["repair_all_button"]
+    button.is_clicked = lambda *a: True
+
+    game._handle_repair_all_button(
+        pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=button.rect.center)
+    )
+
+    assert game.played == [str(game.assets.sound_path("denied"))]
+    assert not game.hud.is_flashing
 
 
 def test_the_key_works_paused_but_not_behind_a_popup(game):

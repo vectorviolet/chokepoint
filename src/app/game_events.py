@@ -6,7 +6,7 @@ from pygamine.util.localization import tr
 
 from pygamine import web
 from app.menu_actions import CONFIRM, action_of
-from gameplay.towers.wrecks import repair_all
+from gameplay.towers.wrecks import repair_all, wrecks
 from ui.obstacle_info import CLEAR_BUTTON
 from ui.tower_info import SELL_BUTTON, UPGRADE_BUTTON
 from util.constants import GAME_SPEEDS
@@ -368,10 +368,13 @@ class GameEventsMixin:
 
     def _repair_all(self, button) -> None:
         """Repairs the wrecks, the cheapest first, as many as the money covers,
-        with the button's click sound. With no wreck, or not the money for even
-        one, the denied sound and the money flash."""
+        with the button's click sound. Refused, the denied sound; the money
+        flashes only when there is a wreck and the money is what's missing."""
         if not repair_all(self.towers, self.game_state):
-            self._deny_purchase()
+            if wrecks(self.towers):
+                self._deny_purchase()
+            else:
+                self.audio.play_sfx(str(self.assets.sound_path("denied")))
             return
         self.play_click(button)
 
@@ -391,10 +394,15 @@ class GameEventsMixin:
         self._set_started(not self.game_state.is_started)
 
     def _handle_auto_pause_toggle(self, event) -> None:
-        """The HUD's hourglass: auto-pause between waves on/off, a global
-        setting saved at once (like the music toggle)."""
-        if not self.activate(self.panel_manager["game"]["auto_pause_button"], event):
+        """The HUD's hourglass (or a plain press of its key, P): auto-pause
+        between waves on/off, a global setting saved at once (like the music
+        toggle)."""
+        button = self.panel_manager["game"]["auto_pause_button"]
+        is_hotkey = self._is_plain_press(event, "pause_after_round")
+        if not (self.activate(button, event) or is_hotkey):
             return
+        if is_hotkey:
+            self.play_click(button)
         self.auto_pause = not self.auto_pause
         self._refresh_auto_pause_button()
         self.save_settings()
@@ -434,10 +442,14 @@ class GameEventsMixin:
         self.hud_slide.peek("money")
 
     def _handle_speed_toggle(self, event) -> None:
+        """The HUD's speed button, or a plain press of its key (F)."""
         panel = self.panel_manager["game"]
         button = panel["speed_toggle_button"]
-        if not self.activate(button, event):
+        is_hotkey = self._is_plain_press(event, "game_speed")
+        if not (self.activate(button, event) or is_hotkey):
             return
+        if is_hotkey:
+            self.play_click(button)
         # x1 -> x2 -> x4 -> x1; an unknown speed goes back to x1.
         speed = self.game_state.speed
         index = GAME_SPEEDS.index(speed) if speed in GAME_SPEEDS else -1

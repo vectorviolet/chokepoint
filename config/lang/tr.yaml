@@ -83,6 +83,8 @@ settings:
   key_repair_all: "HEPSİNİ ONAR"
   key_upgrade_tower: "GELİŞTİR / ONAR"
   key_sell_tower: "KULEYİ SAT"
+  key_game_speed: "OYUN HIZI"
+  key_pause_after_round: "TUR SONUNDA DURAKLAT"
   key_pause_menu: "DURAKLATMA MENÜSÜ"
   key_fullscreen: "TAM EKRAN"
   keys_move_camera: "KAMERAYI HAREKET ETTİR"

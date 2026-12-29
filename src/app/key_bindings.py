@@ -64,24 +64,27 @@ ACTIONS = (
     KeyAction("upgrade_planes", pygame.K_u),
     KeyAction("upgrade_tower", pygame.K_e),  # a wreck: repair it
     KeyAction("sell_tower", pygame.K_x),
+    KeyAction("game_speed", pygame.K_f),  # the HUD's x1 / x2 / x4 button
+    KeyAction("pause_after_round", pygame.K_p),  # the HUD's hourglass
     KeyAction("pause_menu", None, (pygame.K_ESCAPE,)),
     KeyAction("fullscreen", None, (pygame.K_F11,)),
 )
 
 # The KEYS tab: on the left the camera keys and the tower keys, each as a group
 # of keycaps (MOVE_ACTIONS, TOWER_ACTIONS), and under them a row per action on
-# the selected tower (SELECTED_TOWER_ROWS); on the right one row per other
-# action, top to bottom. `ACTIONS` keeps its own order (the saved bindings').
+# towers (TOWER_ROWS: the selected one's and Repair all); on the right one row
+# per other action, top to bottom. `ACTIONS` keeps its own order (the saved bindings').
 KEY_ROWS = (
     "start_pause",
+    "game_speed",
+    "pause_after_round",
     "keep_placing",
     "hide_hud",
-    "repair_all",
     "upgrade_planes",
     "pause_menu",
     "fullscreen",
 )
-SELECTED_TOWER_ROWS = ("upgrade_tower", "sell_tower")
+TOWER_ROWS = ("upgrade_tower", "sell_tower", "repair_all")
 
 # Reserved with no row: the engine's debug keys, and the modifiers (the hotkeys
 # ignore a press with Ctrl, Alt or Meta held, so a key bound to one could never
@@ -109,7 +112,13 @@ SAVE_KEY = "key_bindings"  # the entry in the settings file
 # Actions added after bindings were first saved. A saved entry lacks them and the
 # player may already use their default key, which must not cost them their
 # bindings: the action then takes the first of _SPARE_KEYS that is free.
-_LATER_ACTIONS = ("repair_all", "upgrade_tower", "sell_tower")
+_LATER_ACTIONS = (
+    "repair_all",
+    "upgrade_tower",
+    "sell_tower",
+    "game_speed",
+    "pause_after_round",
+)
 _SPARE_KEYS = "tyfghvbnqezxcjklmiop"
 
 

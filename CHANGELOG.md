@@ -23,6 +23,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 - E upgrades the selected tower (repairs a wreck) and X sells it, both rebindable in Settings > KEYS; the info panel's two buttons show a tooltip with their key ([#280](https://github.com/vectorviolet/chokepoint/pull/280), [devlog](docs/devlog/2026-12-28-tower-keys.md)).
 - Three save slots on the Play page, each with its round and date: continue, start or delete a run per slot; your saved run is in the first one ([#286](https://github.com/vectorviolet/chokepoint/pull/286), [devlog](docs/devlog/2026-12-28-save-slots.md)).
 - Air strike upgrades: Bombs, Squadron (up to ten planes, in formation) and Cooldown, from the arrow on its button or U ([#283](https://github.com/vectorviolet/chokepoint/pull/283), [devlog](docs/devlog/2026-12-28-air-strike.md))
+- F changes the game speed and P turns pause-after-round on or off, both rebindable in Settings > KEYS; every control panel button now has a tooltip with its key ([#289](https://github.com/vectorviolet/chokepoint/pull/289), [devlog](docs/devlog/2026-12-28-hud-keys.md)).
 
 ### Changed
 

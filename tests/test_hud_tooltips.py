@@ -2,9 +2,11 @@
 and the keycap on the towers' (ui/buy_tooltip.py)."""
 
 from functools import partial
+from pathlib import Path
 
 import pygame
 import pytest
+import yaml
 from pygamine import SaveStore
 from pygamine.ui_widgets.tooltip import DEFAULT_DELAY_MS, TooltipManager
 
@@ -18,7 +20,9 @@ from ui.hud_tooltips import BUTTONS
 ACTIONS = {
     "menu_button": "pause_menu",
     "start_pause_button": "start_pause",
+    "auto_pause_button": "pause_after_round",
     "keep_placing_button": "keep_placing",
+    "speed_toggle_button": "game_speed",
     "repair_all_button": "repair_all",
 }
 
@@ -87,8 +91,11 @@ def keycap(game, name):
     return game.hud_tooltips.tooltips[name].key_icon
 
 
-def test_every_shortcut_button_on_the_control_panel_has_a_tooltip():
-    assert set(BUTTONS) == set(ACTIONS)
+def test_every_button_on_the_control_panel_has_a_tooltip_with_a_key():
+    path = Path(__file__).resolve().parent.parent / "config" / "panels.yaml"
+    panels = yaml.safe_load(path.read_text(encoding="utf-8"))
+    buttons = panels["panels"]["game"]["objects"]["button_panel"]["objects"]
+    assert list(BUTTONS) == list(buttons) == list(ACTIONS)
 
 
 @pytest.mark.parametrize("name", BUTTONS)
@@ -117,10 +124,23 @@ def test_moving_off_hides_it_and_the_delay_starts_again(game):
     assert shown(game) is None
 
 
-@pytest.mark.parametrize("name", ["auto_pause_button", "speed_toggle_button"])
-def test_a_button_without_a_key_has_no_tooltip(game, name):
-    hover(game, name)
-    assert shown(game) is None
+@pytest.mark.parametrize(
+    "language, speed, hourglass",
+    [
+        ("en", "GAME SPEED", "PAUSE AFTER ROUND"),
+        ("tr", "OYUN HIZI", "TUR SONUNDA DURAKLAT"),
+    ],
+)
+def test_the_speed_and_hourglass_tooltips_name_their_buttons(
+    game, language, speed, hourglass
+):
+    game.set_language(language)
+    for name, text in (
+        ("speed_toggle_button", speed),
+        ("auto_pause_button", hourglass),
+    ):
+        hover(game, name)
+        assert tip(game).text == text
 
 
 def test_start_and_pause_follow_the_run(game):
