@@ -14,6 +14,10 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 
 ## [Unreleased]
 
+### Fixed
+
+- A quick right click cancels the placement, the selection and the air strike's aim also while the mouse moves ([#297](https://github.com/vectorviolet/chokepoint/pull/297), [devlog](docs/devlog/2026-12-08-camera-controls.md)).
+
 ## [1.3.0] – 2026-12-29
 
 ### Added
