@@ -4,6 +4,7 @@ languages at every UI scale, its place in the HUD, and the marks on the map."""
 import pygame
 import pytest
 from area_game import FIRST, LAST, make_player
+from pygamine import AssetManager
 from test_contrast import LARGE, NORMAL, contrast
 
 from app import ui_steps
@@ -195,6 +196,18 @@ def test_a_steady_selection_renders_no_text(player, game, monkeypatch):
     for _ in range(3):
         player.frame(10)
         game.draw()
+
+
+def test_the_menus_objects_dont_keep_the_games_images_alive(player, game):
+    """The panel objects can outlive their Game; all its images must not."""
+    seen, todo = set(), [game.panel_manager["game"][n] for n in AREA_MENU_OBJECTS]
+    while todo:
+        held = todo.pop()
+        assert not isinstance(held, AssetManager)
+        if id(held) not in seen and type(held).__module__.startswith("ui."):
+            seen.add(id(held))
+            todo += vars(held).values() if hasattr(held, "__dict__") else ()
+    assert len(seen) > len(AREA_MENU_OBJECTS)
 
 
 def test_f2_borders_and_a_box_draw_together(player, game):

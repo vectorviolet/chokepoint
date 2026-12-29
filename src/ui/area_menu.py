@@ -70,10 +70,15 @@ BUTTON_TEXT_SIZE: Final = 25
 
 
 class Writer:
-    """Text at a UI scale, in Fira Sans; keeps its fonts."""
+    """Text at a UI scale, in Fira Sans; keeps its fonts. It must not keep the
+    asset manager: panel objects can outlive their Game (the tooltips' language
+    listeners hold them), and would keep every image loaded."""
 
     def __init__(self, assets: AssetManager, scale: float) -> None:
-        self._assets = assets
+        self._paths = {
+            bold: assets.font_path("fira_sans_bold" if bold else "fira_sans")
+            for bold in (False, True)
+        }
         self._scale = scale
         self._fonts: dict[tuple[bool, int], pygame.font.Font] = {}
 
@@ -83,8 +88,8 @@ class Writer:
     def _font(self, bold: bool, size: int) -> pygame.font.Font:
         font = self._fonts.get((bold, size))
         if font is None:
-            path = self._assets.font_path("fira_sans_bold" if bold else "fira_sans")
-            font = self._fonts[(bold, size)] = pygame.font.Font(path, size)
+            font = pygame.font.Font(self._paths[bold], size)
+            self._fonts[(bold, size)] = font
         return font
 
     def render(
