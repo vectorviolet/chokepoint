@@ -60,6 +60,10 @@ TANK_LEVEL = 25
 TANK_LEAD = 120
 MAX_STAGE_FRAMES = 600
 TANK_BLAST_FRAMES = 8  # frames after the blast starts: it is over, the wreck shows
+# The air strike of the plane pictures: a V of five planes with the largest bombs,
+# its leading plane starting this many tiles before the battle's middle.
+STRIKE_LEVELS = {"bombs": 4, "squadron": 4, "cooldown": 2}
+STRIKE_LEAD_TILES = 9
 # Where the cursor rests when it should touch nothing (over bare map).
 IDLE_MOUSE = (5, 5)
 # itch.io's cover size, the logo's width as a share of it, its bottom margin,
@@ -304,20 +308,33 @@ def add_plane(game, row: int, col: int):
     return add_tower(game, PLANE_TYPE, game.game_state.plane_level, row, col)
 
 
+def launch_squadron(game, target):
+    """The air strike unlocked with STRIKE_LEVELS, launched to the right through
+    `target` and moved up to just outside the view. Returns the leading plane."""
+    from util.constants import TILE_SIZE
+
+    state = game.game_state.air_strike
+    state.unlocked = True
+    state.levels.update(STRIKE_LEVELS)
+    planes = game.strike.launch(target)
+    lead = planes[0]
+    ahead = target.x - STRIKE_LEAD_TILES * TILE_SIZE - lead.position.x
+    for plane in planes:
+        plane.place(plane.position + (ahead, 0))
+    return lead
+
+
 def stage_plane_run(
     game, frame_ms: float, level: int, clip: list[Image.Image] | None = None
 ):
-    """The staged wave on the path's first straight with a plane crossing it
-    and dropping bombs. Returns the plane; runs until its bombs have burst,
-    adding each frame to `clip` if given."""
-    from util.constants import TILE_SIZE
-
+    """The staged wave on the path's first straight with an air strike crossing
+    it and dropping bombs. Returns the leading plane; runs until bombs have
+    burst, adding each frame to `clip` if given."""
     game._start_new_game()
     game.auto_pause = False
     center = battle_center(game)
     fill_wave(game, level)
-    row = int(center.y // TILE_SIZE)
-    plane = add_plane(game, row, int(center.x // TILE_SIZE) - 9)
+    plane = launch_squadron(game, center)
     game.game_state.money = MONEY
     game.camera.update_with_mouse = lambda *_: None
     game.camera.center_on(center)
@@ -520,7 +537,7 @@ def capture(
         game.panel_manager.current_panel = "settings"
         save_image(game, out, "05_settings_display.png")
         for i, key in enumerate(("audio", "game")):
-            game.settings_screen.show_tab(key)
+            game.settings_screen.show_tab(key, focus_tab=True)
             save_image(game, out, f"0{6 + i}_settings_{key}.png")
         game.settings_screen.show_tab("display")
         game.panel_manager.current_panel = "game"

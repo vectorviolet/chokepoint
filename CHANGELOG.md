@@ -14,6 +14,8 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 
 ## [Unreleased]
 
+## [1.3.0] – 2026-12-29
+
 ### Added
 
 - Session logs with a crash report: a crash shows a message box and leaves the traceback in a log file, and Settings > GAME > Logs opens the logs folder ([#264](https://github.com/vectorviolet/chokepoint/pull/264), [devlog](docs/devlog/2026-12-27-session-logs.md)).
