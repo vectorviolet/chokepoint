@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 import pygame
 from pygamine import PanelManager
@@ -214,9 +214,14 @@ class TowerPlacementController:
     def cancel(self) -> None:
         """Right click: drop the tower being placed and any selection."""
         self.buying_tower_type = 0
+        self.deselect()
+
+    def deselect(self) -> None:
+        """Nothing is selected any more."""
         self._game_state.selected_tower = None
         self._game_state.selected_enemy = None
         self._game_state.selected_obstacle = None
+        self._game_state.selected_area = None
 
     def has_something_to_cancel(self) -> bool:
         """Whether `cancel()` would change anything."""
@@ -226,6 +231,7 @@ class TowerPlacementController:
             or state.selected_tower
             or state.selected_enemy
             or state.selected_obstacle
+            or state.selected_area
         )
 
     def is_over_ui(self, mouse_pos: tuple) -> bool:
@@ -264,6 +270,7 @@ class TowerPlacementController:
             self.buying_tower_type = tower_type
             self._game_state.selected_tower = None
             self._game_state.selected_obstacle = None
+            self._game_state.selected_area = None
 
     def upgrade_or_repair_selected(self) -> bool:
         """Upgrades the selected tower, or repairs it if it is a wreck. True when
@@ -327,6 +334,7 @@ class TowerPlacementController:
             return  # the click places a tower instead
         previous = self._game_state.selected_obstacle
         self._game_state.selected_obstacle = None
+        self._game_state.selected_area = None
         plane = self.get_clicked_plane(mouse_pos)
         if plane is not None:
             self._game_state.selected_enemy = None
@@ -365,21 +373,45 @@ class TowerPlacementController:
             return
         if not self.can_afford(self.buying_tower_type):
             return
-        tower = self._make_tower(self.buying_tower_type, row, col)
-        blocking = tower.get_blocking_position()
-        if blocking is None:
-            self._towers.append(tower)
-        else:
+        self.build_towers(self.buying_tower_type, [(row, col)])
+        self.end_placement()
+
+    def end_placement(self) -> None:
+        """After a placement: placement mode ends, unless the keep-placing toggle
+        is on and another tower of the same type is still affordable."""
+        if not (self.keep_placing and self.can_afford(self.buying_tower_type)):
+            self.buying_tower_type = 0
+
+    def build_towers(self, tower_type: int, tiles: Sequence[tuple[int, int]]) -> None:
+        """Builds a tower on each (row, col) of `tiles`, which must be placeable
+        and paid for by the balance: one payment, one sound."""
+        built = [self._make_tower(tower_type, row, col) for row, col in tiles]
+        for tower in built:
+            blocking = tower.get_blocking_position()
+            if blocking is None:
+                self._towers.append(tower)
+                continue
             self._towers.insert(0, tower)
-        self._game_state.decrease_money(tower.buy_price)
-        if blocking is not None:
             # Taken at once, so a quick second click before the next tick
             # can't build on the same tile.
             self.tower_positions.add(blocking)
-        if not (self.keep_placing and self.can_afford(self.buying_tower_type)):
-            self.buying_tower_type = 0
+        self._game_state.decrease_money(sum(tower.buy_price for tower in built))
         if self._feedback is not None:
-            self._feedback.tower_placed(tower.position)
+            self._feedback.tower_placed(*(tower.position for tower in built))
+
+    def sell_towers(self, towers: Sequence[BaseTower]) -> None:
+        """Sells all of `towers` (ground towers and wrecks): one refund, one
+        sound. Their shots in flight carry on."""
+        refund = sum(tower.sell_price for tower in towers)
+        for tower in towers:
+            index = self._towers.index(tower)
+            del self._towers[index]
+            self.tower_positions.discard((tower.row, tower.col))
+            if self._on_tower_sold is not None:
+                self._on_tower_sold(tower, index)
+        self._game_state.increase_money(refund)
+        if self._feedback is not None:
+            self._feedback.tower_sold(*(tower.position for tower in towers))
 
     def can_afford(self, tower_type: int) -> bool:
         return self._game_state.money >= self._tower_config.buy_price(tower_type)

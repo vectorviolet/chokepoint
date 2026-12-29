@@ -8,7 +8,7 @@ from pygamine.util.localization import tr
 from pygamine import web
 from app import keyboard_camera
 from app.menu_actions import CONFIRM, action_of
-from gameplay.towers.wrecks import repair_all, wrecks
+from gameplay.towers.wrecks import repair_all
 from ui.obstacle_info import CLEAR_BUTTON
 from ui.tower_info import SELL_BUTTON, UPGRADE_BUTTON
 from util.constants import GAME_SPEEDS
@@ -151,6 +151,11 @@ class GameEventsMixin:
         if self.pause_panel.is_open:
             self._handle_pause_menu_event(event)
             return
+        if self.sell_question.is_open:
+            self._handle_sell_question_event(event)
+            return
+        if self._handle_select_all(event) or self._handle_area_key(event):
+            return
         panel = self.panel_manager["game"]
         if self.activate(panel["menu_button"], event):
             self._open_pause_menu()
@@ -160,7 +165,10 @@ class GameEventsMixin:
         if self.key_bindings.is_action(event, "hide_hud"):
             self.hud_slide.toggle()
         ended_drag = self._pass_to_camera(event)
-        if not self._handle_skill_event(event, ended_drag):
+        if not (
+            self._handle_area_drag(event, ended_drag)
+            or self._handle_skill_event(event, ended_drag)
+        ):
             self.tower_controller.handle_event(
                 event, self.mouse.position, ended_drag=ended_drag
             )
@@ -168,6 +176,7 @@ class GameEventsMixin:
         self._handle_tower_action_buttons(event)
         self._handle_tower_action_keys(event)
         self._handle_clear_button(event)
+        self._handle_area_menu(event)
         self._handle_repair_all_button(event)
         self._handle_start_pause(event)
         self._handle_auto_pause_toggle(event)
@@ -199,7 +208,11 @@ class GameEventsMixin:
             return False
         if not self._is_quick_right_press():
             return True
-        if self.aiming or self.tower_controller.has_something_to_cancel():
+        if (
+            self.aiming
+            or self._live_box is not None
+            or self.tower_controller.has_something_to_cancel()
+        ):
             # The click cancels something: undo the little pan it made. (With
             # nothing to cancel, the pan stays.)
             self.camera.center_on(self._drag_start_center)
@@ -376,28 +389,30 @@ class GameEventsMixin:
             self.obstacle_info.show(None)
 
     def _drop_cut_off_press(self) -> None:
-        """Forgets the press on a tower or obstacle panel button once something has come
+        """Forgets the press on a tower, obstacle or area menu button once something has come
         between it and its release: a popup or another page, the panel hidden
         (Tab, placing) or rebuilt, or another selection. A left press or release
         anywhere and a lost focus end it too (Game.handle_event and update()).
 
         The same for a press on the map that is to launch the air strike: a
-        popup, another page or the end of the aiming forgets it."""
-        if (
-            self.panel_manager.current_panel != "game"
-            or self._any_popup_open()
-            or not self.aiming
-        ):
+        popup, another page or the end of the aiming forgets it. And for a drag
+        on the map: a popup, another page or the aiming cancels its box."""
+        elsewhere = self.panel_manager.current_panel != "game" or self._any_popup_open()
+        if elsewhere or not self.aiming:
             self._aim_press = False
+        if elsewhere or self.aiming:
+            self._cut_off_area_drag()
         if self._action_press is None:
             return
         button, subject = self._action_press
+        state = self.game_state
         if (
-            self.panel_manager.current_panel != "game"
-            or self._any_popup_open()
+            elsewhere
             or button not in self.panel_manager["game"].values()
             or not (button.active and button.visible)
-            or (self._selected_tower() or self.game_state.selected_obstacle)
+            or (
+                self._selected_tower() or state.selected_obstacle or state.selected_area
+            )
             is not subject
         ):
             self._action_press = None
@@ -413,11 +428,13 @@ class GameEventsMixin:
             self._repair_all(button)
 
     def _repair_all(self, button) -> None:
-        """Repairs the wrecks, the cheapest first, as many as the money covers,
+        """Repairs the wrecks (of the selected area, if there is one: the area
+        menu's Repair all is the same action), the cheapest first, as many as the money covers,
         with the button's click sound. Refused, the denied sound; the money
         flashes only when there is a wreck and the money is what's missing."""
-        if not repair_all(self.towers, self.game_state):
-            if wrecks(self.towers):
+        wrecks = self._repair_scope()
+        if not repair_all(wrecks, self.game_state):
+            if wrecks:
                 self._deny_purchase()
             else:
                 self.audio.play_sfx(str(self.assets.sound_path("denied")))

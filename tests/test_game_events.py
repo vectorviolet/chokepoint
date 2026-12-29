@@ -273,11 +273,30 @@ class FakeGame(GameEventsMixin):
         self.pause_panel = FakeOverlayPanel()
         self.victory_panel = FakeOverlayPanel()
         self.game_over_panel = FakeOverlayPanel()
+        self.sell_question = FakeOverlayPanel()
         self._resume_on_unpause = False
         self._has_saved_game_value = has_saved_game
         self.play_page = SimpleNamespace(open=lambda: self.calls.append("play_page"))
         self.life_lost_feedback = FakeLifeLostFeedback()
         self.calls: list = []
+
+    # The area selection has its own tests (test_area_select.py).
+    _live_box = None
+
+    def _handle_select_all(self, event) -> bool:
+        return False
+
+    def _handle_area_key(self, event) -> bool:
+        return False
+
+    def _handle_area_drag(self, event, ended_drag) -> bool:
+        return False
+
+    def _handle_area_menu(self, event) -> None:
+        pass
+
+    def _repair_scope(self) -> list:
+        return []
 
     # -- stand-ins for GameSaveMixin / Game / Application ---------------------
     def _has_saved_game(self) -> bool:

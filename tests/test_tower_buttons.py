@@ -262,7 +262,9 @@ def test_a_press_for_one_tower_does_not_act_on_another(game, tower, button):
 def test_a_release_without_a_press_on_the_button_does_nothing(game, tower):
     pos = at(game, SELL_BUTTON)
 
-    event(game, pygame.MOUSEBUTTONDOWN, (900, 100))
+    # On the panel's edge: a press on the map would start a box there.
+    left, top = obj(game, "tower_info_bg").rect.topleft
+    event(game, pygame.MOUSEBUTTONDOWN, (left + 2, top + 2))
     event(game, pygame.MOUSEBUTTONUP, pos)
 
     assert tower in game.towers

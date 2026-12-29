@@ -121,13 +121,23 @@ class PlaceSellFeedback:
 
     # ── events ────────────────────────────────────────────────────────────────
 
-    def tower_placed(self, world_pos) -> None:
-        """A tower was built with its center at `world_pos`."""
+    def tower_placed(self, *world_positions) -> None:
+        """Towers were built with their centers at `world_positions`, in one go:
+        one thud, and dust on each tile (fewer puffs a tile when there are many)."""
         self._play_sfx(self._place_sound)
-        origin = Vector2(world_pos)
+        puffs = self._share(len(world_positions), DUST_PUFFS)
+        for world_pos in world_positions:
+            self._add_dust(Vector2(world_pos), puffs)
+
+    def _share(self, count: int, each: int) -> int:
+        """How many effects each of `count` places gets: `each`, or less so that
+        they all show something (at least one, while there is room)."""
+        return max(1, min(each, self._room() // max(1, count)))
+
+    def _add_dust(self, origin: Vector2, puffs: int) -> None:
         offset = self._rng.uniform(0, 2 * math.pi)
-        for i in range(min(self._room(), DUST_PUFFS)):
-            angle = offset + 2 * math.pi * i / DUST_PUFFS
+        for i in range(min(self._room(), puffs)):
+            angle = offset + 2 * math.pi * i / puffs
             self.dust.append(
                 _Dust(
                     origin,
@@ -138,16 +148,21 @@ class PlaceSellFeedback:
                 )
             )
 
-    def obstacle_cleared(self, world_pos) -> None:
-        """An obstacle centered on `world_pos` was cleared: the thud and the dust
-        of a placement."""
-        self.tower_placed(world_pos)
+    def obstacle_cleared(self, *world_positions) -> None:
+        """Obstacles centered on `world_positions` were cleared: the thud and the
+        dust of a placement."""
+        self.tower_placed(*world_positions)
 
-    def tower_sold(self, world_pos) -> None:
-        """A tower with its center at `world_pos` was sold."""
+    def tower_sold(self, *world_positions) -> None:
+        """Towers with their centers at `world_positions` were sold in one go: one
+        clink, and coins from each tile (fewer a tile when there are many)."""
         self._play_sfx(self._sell_sound)
-        origin = Vector2(world_pos)
-        for _ in range(min(self._room(), COINS_PER_SALE)):
+        coins = self._share(len(world_positions), COINS_PER_SALE)
+        for world_pos in world_positions:
+            self._add_coins(Vector2(world_pos), coins)
+
+    def _add_coins(self, origin: Vector2, coins: int) -> None:
+        for _ in range(min(self._room(), coins)):
             angle = -math.pi / 2 + self._rng.uniform(-COIN_CONE / 2, COIN_CONE / 2)
             speed = self._rng.uniform(*COIN_SPEED)
             self.coins.append(

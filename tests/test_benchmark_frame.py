@@ -48,7 +48,13 @@ def test_benchmark_times_every_scene_and_leaves_real_saves_unchanged(
     results = bench.main([*TINY, "--real-saves", str(real_saves), "--profile", "buy"])
 
     assert bench.snapshot(real_saves) == before
-    assert [r["scene"] for r in results] == ["menu", "game", "buy", "heavy"]
+    assert [r["scene"] for r in results] == [
+        "menu",
+        "game",
+        "buy",
+        "heavy",
+        "select",
+    ]
     assert all(r["mean"] > 0 and r["worst1"] >= r["mean"] for r in results)
     out = capsys.readouterr().out
     assert "| heavy | 1920x1080 |" in out

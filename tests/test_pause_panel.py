@@ -16,6 +16,7 @@ from pygamine.app.application import COMMON_RESOLUTIONS
 from ui.hud_slide import GROUPS
 from ui.overlay_panel import (
     GAMEOVER_POPUP_OBJECTS,
+    SELL_ALL_OBJECTS,
     PAUSE_PANEL_OBJECTS,
     VICTORY_POPUP_OBJECTS,
 )
@@ -454,7 +455,9 @@ def test_hud_extras_are_not_drawn_over_the_open_menu(game, monkeypatch):
 # ── a rebuild of the panels with a popup open ─────────────────────
 
 
-@pytest.mark.parametrize("popup", ["victory_panel", "game_over_panel", "pause_panel"])
+@pytest.mark.parametrize(
+    "popup", ["victory_panel", "game_over_panel", "pause_panel", "sell_question"]
+)
 def test_a_popup_stays_open_through_a_rebuild_of_the_panels(game, popup):
     """Resizing the window rebuilds every panel: each popup comes back as it was
     (open ones shown, closed ones hidden)."""
@@ -462,6 +465,7 @@ def test_a_popup_stays_open_through_a_rebuild_of_the_panels(game, popup):
         "victory_panel": VICTORY_POPUP_OBJECTS,
         "game_over_panel": GAMEOVER_POPUP_OBJECTS,
         "pause_panel": PAUSE_PANEL_OBJECTS,
+        "sell_question": SELL_ALL_OBJECTS,
     }
     getattr(game, popup).open()
 

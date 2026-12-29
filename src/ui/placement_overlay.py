@@ -102,12 +102,16 @@ class PlacementOverlay:
 
     # ── placement mode ────────────────────────────────────────────────────────
 
-    def draw(self, surface: pygame.Surface, mouse_pos: tuple) -> None:
-        """The grid and the preview, while a tower is being placed."""
+    def draw(
+        self, surface: pygame.Surface, mouse_pos: tuple, *, preview: bool = True
+    ) -> None:
+        """The grid and the preview, while a tower is being placed. No `preview`
+        while a box is dragged: it shows every tower it will build."""
         if not self._controller.buying_tower_type:
             return
         self._draw_grid_overlay(surface)
-        self._draw_cursor_preview(surface, mouse_pos)
+        if preview:
+            self._draw_cursor_preview(surface, mouse_pos)
 
     def _draw_grid_overlay(self, surface: pygame.Surface) -> None:
         # Only the tiles inside the viewport: blitting the whole 47x34 grid
