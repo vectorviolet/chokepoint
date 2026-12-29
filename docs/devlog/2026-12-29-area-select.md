@@ -111,7 +111,8 @@ Decided by the owner on 2026-12-29:
 - **E, R and X act on the whole selection** (X asks first), as shown in the menu. 1 to 3 keep picking
   a tower for placement as now and don't buy for the area: one key press could spend all the money.
 
-The details above were recommended by Claude and approved by the owner.
+The last five points, and leaving obstacles out of Ctrl+A, were recommended by Claude and approved by
+the owner.
 
 **To confirm at the play-test (a proposal by Claude, not put to the owner yet):** towers of one type
 all cost the same, so with too little money for every free tile they are bought row by row from the
