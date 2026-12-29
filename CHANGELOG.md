@@ -14,6 +14,10 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 
 ## [Unreleased]
 
+### Fixed
+
+- A quick right click cancels the placement, the selection and the air strike's aim also while the mouse moves a little; a right-drag, fast or slow, never does ([#297](https://github.com/vectorviolet/chokepoint/pull/297), [devlog](docs/devlog/2026-12-08-camera-controls.md)).
+
 ### Development
 
 - Mockups for selecting an area of the map and upgrading, repairing, buying, clearing or selling everything in it ([#298](https://github.com/vectorviolet/chokepoint/pull/298), [devlog](docs/devlog/2026-12-29-area-select.md)).

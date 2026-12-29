@@ -366,10 +366,13 @@ class Game(
         # first opens (`note_saved_settings`).
         self._saved_settings: dict | None = None
         # The right button press being held has panned the map (a drag): its
-        # release is then no right-click. Set when a camera event leaves the
+        # release is then no right-click, unless the press was a quick one
+        # (GameEventsMixin._pass_to_camera). Set when a camera event leaves the
         # camera dragging, cleared by the next right press and by every right
         # release (handle_event), wherever that release went.
         self._right_dragged = False
+        # The world point at the viewport's center when the drag began.
+        self._drag_start_center = pygame.Vector2()
         if ui_steps.is_valid(saved_step):
             self.ui_scale_step = saved_step
 
@@ -1265,6 +1268,7 @@ class Game(
             or self._any_popup_open()
             or not self._window_focused
         ):
+            self._right_press_ms = None  # its release is no quick click any more
             self.camera.drag_pan_enabled = False
             self.camera.drag_pan_enabled = self.toggles["drag_pan"]
 
@@ -1518,6 +1522,7 @@ class Game(
             self._held_buttons.add(event.button)
             if event.button == 3:
                 self._right_dragged = False  # a new press, not yet a drag
+                self._right_press_ms = pygame.time.get_ticks()
         elif event.type == pygame.MOUSEBUTTONUP:
             self._held_buttons.discard(event.button)
 
