@@ -27,6 +27,12 @@ def _quiet(*args):
     pass
 
 
+def _starting_money():
+    from util.config_loader import gameplay_settings
+
+    return gameplay_settings()["starting_money"]
+
+
 @pytest.mark.slow
 def test_tiny_run_is_deterministic_and_writes_its_tables(sim, tmp_path):
     outputs = []
@@ -50,8 +56,8 @@ def test_tiny_run_is_deterministic_and_writes_its_tables(sim, tmp_path):
     assert [row["wave"] for row in result.rows] == [1, 2, 3]
     assert result.died_at is None
     first = result.rows[0]
-    # The opener's two guns came out of the starting 200 money.
-    assert first["spent"] == 200
+    # The opener's guns came out of the starting money.
+    assert first["spent"] == _starting_money()
     assert first["killed"] + first["escaped"] == 6  # wave 1: six grunts
     assert first["dmg_gun"] > 0 and first["dmg_cannon"] == 0
     assert "| gun_cannon | cleared 3 of 3 |" in outputs[0]["report.md"].decode()
@@ -108,7 +114,7 @@ def test_threat_is_the_total_scaled_hp_of_a_wave():
 
 def test_money_spent_and_earned_add_up(sim):
     (result,) = sim.run(["missile"], waves=2, seed=1, report=_quiet)
-    money = 200  # config/settings.yaml starting_money
+    money = _starting_money()
     for row in result.rows:
         money += row["earned"] - row["spent"]
         assert row["money"] == money
@@ -173,6 +179,68 @@ def test_bot_plays_its_opener_then_switches_cycle_at_the_phase_wave(sim):
     bot.act(late)
     # The strike phase starts from its own first step.
     assert late.played == [bots.UnlockStrike()] + [bots.Place(bots.GUN)] * 2
+
+
+# ── the new-player bots (#299) ────────────────────────────────────────────────
+
+
+def test_the_late_builder_spends_once_per_wave_some_time_after_it_began(sim):
+    bots = sys.modules["balance_bots"]
+    bot = bots.NewLate()
+    fake = _FakeSim(level=1, money=2)
+
+    def look(at_ms, money=None):
+        fake.gs.time_ms = at_ms
+        if money is not None:
+            fake.money = money
+        before = len(fake.played)
+        bot.act(fake)
+        return len(fake.played) - before
+
+    assert look(0) == 0  # presses start with nothing built
+    assert look(bots.LATE_BUILD_MS - 1) == 0
+    assert look(bots.LATE_BUILD_MS) == 2  # everything the money buys
+    assert look(bots.LATE_BUILD_MS + 60_000, money=1) == 0  # not this wave
+    fake.gs.level, start = 2, bots.LATE_BUILD_MS + 70_000
+    assert look(start) == 0
+    assert look(start + bots.LATE_BUILD_MS) == 1
+
+
+def test_random_spots_reach_the_path_and_come_from_the_seed(sim):
+    import random
+
+    bots = sys.modules["balance_bots"]
+    game, s = _new_sim(sim)
+
+    def tiles(seed):
+        rng = random.Random(seed)
+        return bots.rank_tiles(game.tilemap, game.tower_config, rng)
+
+    key = (bots.GUN, "random")
+    assert tiles(1)[key] == tiles(1)[key] != tiles(2)[key]
+    # The same tiles as "any" (they all reach the path), in another order.
+    best = tiles(1)[(bots.GUN, "any")]
+    assert sorted(tiles(1)[key]) == sorted(best) and tiles(1)[key] != best
+    assert s.apply(bots.Place(bots.GUN, "random")) == bots.DONE
+    (tower,) = game.towers
+    assert (tower.row, tower.col) == s.tiles[key][0]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("name", ["new_late", "new_spots"])
+def test_a_new_player_clears_wave_10_with_half_the_lives(sim, name):
+    """The owner's goal for the first waves (#299), on the report's seed.
+    Leaks are fine; if a balance change breaks this, change the balance, not
+    the bot."""
+    (result,) = sim.run([name], waves=10, report=_quiet)
+    assert result.died_at is None
+    assert result.rows[-1]["wave"] == 10 and result.rows[-1]["lives"] >= 5
+
+
+def test_every_strategy_has_its_own_chart_color(sim):
+    colors = _load("balance_charts").COLORS
+    assert set(colors) == set(sim.STRATEGIES)
+    assert len(set(colors.values())) == len(colors)
 
 
 def test_upgrade_picks_the_first_bought_standing_tower(sim):

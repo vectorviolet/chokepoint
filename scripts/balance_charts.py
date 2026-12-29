@@ -43,7 +43,11 @@ COLORS = {
     "air_strike": "#eda100",
     "mixed": "#e87ba4",
     "minimal": "#008300",
+    "new_late": "#7b54c9",
+    "new_spots": "#c22f2f",
+    "new_both": "#7a5230",
 }
+LEGEND_COLUMNS = 6  # names per row of a chart's legend
 
 
 @dataclass(frozen=True)
@@ -213,7 +217,7 @@ def _line_chart(
     legend = ax.legend(
         loc="lower left",
         bbox_to_anchor=(0, 1.02),
-        ncol=len(ends),
+        ncol=min(len(ends), LEGEND_COLUMNS),
         frameon=False,
         fontsize=11,
         handlelength=1.6,
