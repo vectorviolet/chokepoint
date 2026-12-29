@@ -216,6 +216,7 @@ class GameSaveMixin:
         self.hit_feedback.clear()
         self.death_feedback.clear()
         self.life_lost_feedback.clear()
+        self.path_arrows.reset()
         self._sync_game_ui()
         self._show_path_entrance()
         self.panel_manager.current_panel = "game"

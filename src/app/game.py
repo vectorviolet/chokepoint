@@ -77,6 +77,7 @@ from ui.game_hud import GameHUD
 from ui.hud_slide import PLACEMENT_HIDDEN, HudSlide
 from ui.skill_bar import SkillBar
 from ui.strike_aim import StrikeAim
+from ui.path_arrows import PathArrows
 from ui.bomb_impact_feedback import BombImpactFeedback, ExplosionFrames
 from ui.death_feedback import DeathFeedback
 from ui.hit_feedback import HitFeedback
@@ -407,6 +408,17 @@ class Game(
             zoom_max=camera["zoom_max"],
         )
         self._apply_camera_settings()
+        self.path_arrows = PathArrows(
+            self.tilemap.routes,
+            (self.tilemap.map_width, self.tilemap.map_height),
+            self._before_first_round,
+        )
+
+    def _before_first_round(self) -> bool:
+        waves = self.wave_manager  # None until a run is entered
+        if waves is None or self.game_state.is_started:
+            return False
+        return not waves.has_begun
 
     def _build_panels(self) -> None:
         window_transform = Transform((0, 0), self.size)
@@ -1047,6 +1059,7 @@ class Game(
         super().set_reduce_flashing(on)
         self.kill_feedback.reduce_flashing = on
         self.hud.reduce_flashing = on
+        self.path_arrows.reduce_flashing = on
         if on:  # no animation: the number is the real balance from now on
             self._snap_money()
 
@@ -1344,6 +1357,7 @@ class Game(
         self.hit_feedback.update(frame_ms)
         self.death_feedback.update(frame_ms)
         self.life_lost_feedback.update(frame_ms)
+        self.path_arrows.update(frame_ms)
         self.mouse.update()
         self.tower_controller.update_cursor(self.mouse.position)
         self._tick_backlog_ms += frame_ms
@@ -1660,6 +1674,10 @@ class Game(
             or self.victory_panel.is_open
             or self.game_over_panel.is_open
         )
+
+    @override
+    def _draw_ground_marks(self, surface: pygame.Surface, camera) -> None:
+        self.path_arrows.draw(surface, camera)
 
     def _draw_game(self) -> None:
         canvas = self.window

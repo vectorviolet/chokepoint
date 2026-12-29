@@ -44,6 +44,11 @@ class WaveManager:
         return self._queue_index
 
     @property
+    def has_begun(self) -> bool:
+        """Whether the run's first round has started (a saved run keeps it)."""
+        return self._current_level != -1
+
+    @property
     def wave_size(self) -> int:
         """Enemies in the current wave (0 before its first update)."""
         return len(self._spawn_queue)

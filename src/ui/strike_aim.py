@@ -11,11 +11,11 @@ from gameplay.air_strike import AirStrikeControl
 from gameplay.rotatable_object import cached_rotation
 from gameplay.strike_route import crossing, direction, side_of, tile_center
 from gameplay.tilemap import Tilemap
+from ui.arrows import arrow_image, map_rect
 from util.constants import HALF_TILE
 
 FILL = (255, 255, 255, 62)
 EDGE_COLOR = (255, 255, 255, 215)
-ARROW_COLOR = (255, 255, 255, 190)
 ARROW_SPACING = 120  # world px between the arrows along the middle
 ARROW_SPEED = 160  # world px per second they move, in real time
 ARROW_SIZE = 18
@@ -81,11 +81,7 @@ class StrikeAim:
 
     def map_rect(self, camera: Camera) -> pygame.Rect:
         """The map on screen: what the band is clipped to."""
-        left, top = camera.world_to_screen((0, 0))
-        right, bottom = camera.world_to_screen(self._map_size)
-        return pygame.Rect(
-            round(left), round(top), round(right - left), round(bottom - top)
-        )
+        return map_rect(camera, self._map_size)
 
     def corners(self, camera: Camera, target: Vector2) -> list[Vector2]:
         """The band's corners on screen, reaching past the map both ways."""
@@ -176,15 +172,8 @@ class StrikeAim:
         wheel and the zoom)."""
         key = (self._strike.state.angle, camera.scale)
         if key != self._arrow_key or self._arrow_image is None:
-            size = camera.scaled(ARROW_SIZE)
-            heading = direction(self._strike.state.angle) * size
-            side = side_of(heading) * 0.7
-            side_px = 2 * int(size) + 4
-            image = pygame.Surface((side_px, side_px), pygame.SRCALPHA)
-            tip = Vector2(side_px / 2, side_px / 2) + heading / 2
-            tail = tip - heading
-            corners = [tip, tail - side, tail + heading * 0.35, tail + side]
-            pygame.draw.polygon(image, ARROW_COLOR, corners)
+            heading = direction(self._strike.state.angle)
+            image = arrow_image(heading, camera.scaled(ARROW_SIZE))
             self._arrow_key, self._arrow_image = key, image
         return self._arrow_image
 

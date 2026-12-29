@@ -291,5 +291,10 @@ class Tilemap(TiledMap):
 
     # ── public API ────────────────────────────────────────────────────────
 
+    @property
+    def routes(self) -> list[list[Vector2]]:
+        """The polylines the enemies walk (one until the map has several, #17)."""
+        return [self.waypoints]
+
     def get_spawn_tile(self) -> list[int | None]:
         return [self._spawn_col, self._spawn_row]
