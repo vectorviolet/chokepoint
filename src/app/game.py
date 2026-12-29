@@ -371,9 +371,6 @@ class Game(
         # camera dragging, cleared by the next right press and by every right
         # release (handle_event), wherever that release went.
         self._right_dragged = False
-        # When the right button went down (real time); None once that press was cut
-        # off (_end_drag_without_release).
-        self._right_press_ms: int | None = None
         # The world point at the viewport's center when the drag began.
         self._drag_start_center = pygame.Vector2()
         if ui_steps.is_valid(saved_step):

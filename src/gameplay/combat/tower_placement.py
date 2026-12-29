@@ -198,8 +198,8 @@ class TowerPlacementController:
         self, event, mouse_pos: tuple, *, ended_drag: bool = False
     ) -> None:
         """`ended_drag`: `event` is the release that ended a right-drag pan,
-        which is no right-click (it cancels nothing). A quick right press is a
-        click even if it moved; the caller decides that."""
+        which is no right-click (it cancels nothing). A quick, short
+        press is a click even if it moved; the caller decides that."""
         self._handle_buy_tower_buttons(event, mouse_pos)
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             if self.is_over_ui(mouse_pos):

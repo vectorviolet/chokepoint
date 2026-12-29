@@ -53,13 +53,16 @@ All by the owner, in the issue (2026-11-28 and 2026-12-08):
   afterwards and the map doesn't jump.
 - **A quick right press is a click (2026-12-29, [#293](https://github.com/vectorviolet/chokepoint/issues/293)):**
   the owner found that a right click didn't cancel a placement while the mouse was moving: 6 px of
-  movement already made it a drag. Now a right press released within 200 ms of real time
-  (`RIGHT_CLICK_MAX_MS`) is a click however far it moved, for the placement, the selection and the
-  air strike's aim. A longer drag pans and cancels nothing, as before, and so does one that a popup,
-  another page or a lost focus cut off. The pan the click made is undone: the map goes back to
-  where it was when the drag began, so what the keyboard or the edge scrolled before that stays.
-  With nothing to cancel, the pan stays, so a quick flick still moves the map. Rejected: holding
-  the pan back for the first 200 ms, which makes every real drag start late and then jump.
+  movement already made it a drag. Now a right press that moved is still a click if it was released
+  within 200 ms of real time (`RIGHT_CLICK_MAX_MS`) and the cursor never got farther than 80 px on
+  the canvas (`RIGHT_CLICK_MAX_PX`) from where the button went down. The farthest point counts, not
+  the release, so a quick drag out and back is a drag. The rule is the same for the placement, the
+  selection and the air strike's aim. Any longer or farther press is a drag, which pans and cancels
+  nothing, and so is one that a popup, another page or a lost focus cut off. The pan a click made is
+  undone: the map goes back to where it was when the drag began, so what the keyboard or the edge
+  scrolled before that stays. With nothing to cancel, the pan stays. Rejected: time alone (the first
+  version; in the owner's play-test a fast drag canceled the tower being bought), and holding the pan
+  back for the first 200 ms, which makes every real drag start late and then jump.
 - **Sliders:** the slider's 0..1 maps to the percent in one place (`app/camera_settings.py`); the
   head snaps onto the stored step.
 

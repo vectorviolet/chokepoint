@@ -28,7 +28,7 @@ from app.camera_settings import (
 )
 from app.key_bindings import KeyBindings
 from app.game import Game
-from app.game_events import RIGHT_CLICK_MAX_MS
+from app.game_events import RIGHT_CLICK_MAX_MS, RIGHT_CLICK_MAX_PX
 from app.settings_tabs import CHECKED, SETTINGS_TABS, TOGGLE_SETTINGS
 from gameplay.towers import TowerFactory
 from pygamine import Camera, SaveStore
@@ -597,7 +597,7 @@ def test_edge_scroll_works_again_after_a_drag_was_cut_short(
     assert scrolled(game, fake_ticks).x < 0
 
 
-# ── a quick right press is a click, however far it moved (#293) ──────────────
+# ── a quick right press that stays near its start is a click (#293) ──────────
 
 
 def start_placing(game) -> None:
@@ -634,13 +634,69 @@ def test_a_quick_right_click_cancels_while_the_mouse_moves(
     game, fake_ticks, is_on, held_ms
 ):
     before = offset(game)
-    right_drag(game, (900, 500), (800, 450))
+    right_drag(game, (900, 500), (880, 490))
     assert game.camera.is_dragging
     hold(fake_ticks, held_ms)
-    right_move(game, (700, 420))
-    right_release(game, (700, 420))
+    right_move(game, (850, 470))
+    right_release(game, (850, 470))
     assert not is_on()
     assert close(offset(game), before)  # the map is back where it was
+
+
+def test_a_fast_far_drag_pans_and_cancels_nothing(game, is_on):
+    before = offset(game)
+    right_drag(game, (900, 500), (800, 450))
+    right_release(game, (800, 450))  # no time has passed
+    assert is_on()
+    assert close(offset(game) - before, (-100, -50))
+
+
+@pytest.mark.parametrize("past_px, cancels", [(0, True), (1, False)])
+def test_the_distance_limit_of_a_quick_click(game, is_on, past_px, cancels):
+    distance = RIGHT_CLICK_MAX_PX + past_px
+    before = offset(game)
+    right_drag(game, (900, 500), (900 - distance, 500))
+    right_release(game, (900 - distance, 500))
+    assert is_on() != cancels
+    assert close(offset(game) - before, (0 if cancels else -distance, 0))
+
+
+def test_a_quick_drag_out_and_back_is_still_a_drag(game, is_on):
+    """The farthest point counts, not where the button is released."""
+    before = offset(game)
+    right_drag(game, (900, 500), (900 - RIGHT_CLICK_MAX_PX - 1, 500))
+    right_move(game, (890, 500))
+    right_release(game, (890, 500))
+    assert is_on()
+    assert close(offset(game) - before, (-10, 0))
+
+
+def test_a_far_drag_does_not_spoil_the_next_quick_click(game, is_on):
+    right_drag(game, (900, 500), (700, 500))
+    right_release(game, (700, 500))
+    assert is_on()
+    right_drag(game, (700, 500), (680, 500))
+    right_release(game, (680, 500))
+    assert not is_on()
+
+
+def test_the_distance_is_measured_on_the_canvas(game):
+    """In a window half the canvas size, half as many window pixels reach it."""
+    game.mouse.scale = (2.0, 2.0)
+    start_placing(game)
+    past = RIGHT_CLICK_MAX_PX // 2 + 1
+    right_drag(game, (450, 250), (450 - past, 250))
+    right_release(game, (450 - past, 250))
+    assert game.tower_controller.is_construct_mode()
+
+
+def test_a_slow_short_drag_cancels_nothing(game, fake_ticks, is_on):
+    before = offset(game)
+    right_drag(game, (900, 500), (880, 490))
+    hold(fake_ticks)
+    right_release(game, (880, 490))
+    assert is_on()
+    assert close(offset(game) - before, (-20, -10))
 
 
 def test_a_long_right_drag_pans_and_cancels_nothing(game, fake_ticks, is_on):
@@ -666,7 +722,7 @@ def test_any_right_press_cancels_with_drag_pan_off(game, fake_ticks, is_on, held
 @pytest.mark.parametrize("how", ["popup", "page", "focus"])
 def test_a_quick_drag_cut_off_is_no_click(game, fake_ticks, focus, is_on, how):
     """The whole press is shorter than a click, but something came between."""
-    right_drag(game, (900, 500), (800, 450))
+    right_drag(game, (900, 500), (880, 490))
     if how == "popup":
         game._open_pause_menu()
     elif how == "page":
@@ -679,16 +735,16 @@ def test_a_quick_drag_cut_off_is_no_click(game, fake_ticks, focus, is_on, how):
     focus["focused"] = True
     frame(game, fake_ticks, 10)
     before, was_on = offset(game), is_on()
-    right_release(game, (800, 450))
+    right_release(game, (880, 490))
     assert is_on() == was_on
     assert close(offset(game), before)
 
 
 def test_the_click_time_is_real_time_not_game_time(game, fake_ticks):
     start_placing(game)
-    right_drag(game, (900, 500), (800, 450))
+    right_drag(game, (900, 500), (880, 490))
     game.game_state.time_ms += 10 * RIGHT_CLICK_MAX_MS  # x4 speed, say
-    right_release(game, (800, 450))
+    right_release(game, (880, 490))
     assert not game.tower_controller.is_construct_mode()
 
 
@@ -702,17 +758,17 @@ def test_a_quick_click_keeps_what_the_keyboard_scrolled_before_it_moved(
     keys.held = {D}
     frame(game, fake_ticks)
     keys.held = set()
-    right_move(game, (800, 450))
-    right_release(game, (800, 450))
+    right_move(game, (880, 490))
+    right_release(game, (880, 490))
     assert not game.tower_controller.is_construct_mode()
     assert close(offset(game) - before, (-STEP_PX, 0))
 
 
-def test_a_quick_flick_with_nothing_to_cancel_still_pans(game):
+def test_a_quick_short_pan_with_nothing_to_cancel_stays(game):
     before = offset(game)
-    right_drag(game, (900, 500), (800, 450))
-    right_release(game, (800, 450))
-    assert close(offset(game) - before, (-100, -50))
+    right_drag(game, (900, 500), (880, 490))
+    right_release(game, (880, 490))
+    assert close(offset(game) - before, (-20, -10))
 
 
 # ── the keyboard camera ──────────────────────────────────────────────────────

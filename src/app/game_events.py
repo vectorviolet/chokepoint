@@ -1,4 +1,5 @@
 import logging
+import math
 
 import pygame
 
@@ -23,9 +24,11 @@ WEB_REPAUSE_INTERVAL_MS = 250
 # A position outside the map, for a press the camera must not take.
 OUTSIDE_MAP = (-1, -1)
 
-# A right press released within this long (ms of real time) is a click however far the
-# mouse moved: it cancels, where a longer drag only pans the map.
+# A right press that moved is still a click (it cancels) when it was released within
+# this long (ms of real time) and the cursor never got farther than this (canvas px)
+# from where the button went down. Anything longer or farther is a drag: it only pans.
 RIGHT_CLICK_MAX_MS = 200
+RIGHT_CLICK_MAX_PX = 80
 
 # The speed button's state at each game speed (None: its x1 look).
 SPEED_BUTTON_STATES: dict[int, str | None] = {1: None, 2: "x2_active", 4: "x4_active"}
@@ -49,6 +52,11 @@ class GameEventsMixin:
     # the panel showed: (button, tower or obstacle). None once that press is over or
     # cut off.
     _action_press: tuple | None = None
+    # When the right button went down (real time) and where (canvas px). The time is
+    # None once that press can't be a quick click any more: it was cut off
+    # (Game._end_drag_without_release) or got too far (_note_right_press_distance).
+    _right_press_ms: int | None = None
+    _right_press_pos: tuple[float, float] = (0.0, 0.0)
 
     def activate(self, button, event, *, sound: bool = True) -> bool:
         """True when the button was activated (click, or the confirm action on
@@ -184,6 +192,7 @@ class GameEventsMixin:
         self.camera.handle_event(event, OUTSIDE_MAP if starts_on_hud else position)
         if self.camera.is_dragging:
             self._right_dragged = True
+        self._note_right_press_distance(event, position)
         if event.type != pygame.MOUSEBUTTONUP or event.button != 3:
             return False
         if not self._right_dragged:
@@ -192,13 +201,23 @@ class GameEventsMixin:
             return True
         if self.aiming or self.tower_controller.has_something_to_cancel():
             # The click cancels something: undo the little pan it made. (With
-            # nothing to cancel, a quick flick of the map stays.)
+            # nothing to cancel, the pan stays.)
             self.camera.center_on(self._drag_start_center)
         return False
 
+    def _note_right_press_distance(self, event, position: tuple) -> None:
+        """A right press that once got too far from its start is no click any more,
+        even if the cursor comes back before the release."""
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
+            self._right_press_pos = position
+        elif event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONUP):
+            if math.dist(position, self._right_press_pos) > RIGHT_CLICK_MAX_PX:
+                self._right_press_ms = None
+
     def _is_quick_right_press(self) -> bool:
         """Whether the right press being released was short enough to be a click
-        (never one that a popup, another page or a lost focus cut off)."""
+        (never one that got too far, or that a popup, another page or a lost focus
+        cut off)."""
         pressed_at = self._right_press_ms
         return (
             pressed_at is not None
