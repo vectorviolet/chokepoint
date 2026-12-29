@@ -54,7 +54,7 @@ The game keeps a log of each session (the last 10), with the traceback if it cra
 - 25 rounds, a victory screen, then endless mode; runs are saved in three slots and can be continued.
 - Game speed x1, x2 and x4, auto-pause between rounds and continuous placement.
 - A live battle plays itself behind the main menu.
-- Kill rewards, hit flashes, explosions and rubble, with a "reduce flashing" setting.
+- Kill rewards, hit flashes and explosions, with a "reduce flashing" setting.
 - English and Turkish, with window, audio and gameplay settings.
 - Edge-scrolling, zooming camera over a large map.
 
@@ -68,9 +68,9 @@ The game keeps a log of each session (the last 10), with the traceback if it cra
 |---|---|
 | ![Placing a homing missile tower with its range ring over the build grid](docs/screenshots/08_placing_tower.png) | ![A tank shooting towers, with their HP bars and the wreck of a destroyed one](docs/screenshots/11_tank_fight.png) |
 
-| Plane bombing run with its info panel | Tower stats and upgrade previews |
+| Air strike with a plane's info panel | Tower stats and upgrade previews |
 |---|---|
-| ![A plane's bombs bursting on a wave, with the plane's info panel](docs/screenshots/12_plane_bombing.png) | ![Selected missile tower showing range, HP and next-level stat previews](docs/screenshots/03_upgrades.png) |
+| ![A squadron of five planes bombing a wave in formation, with a plane's info panel](docs/screenshots/12_plane_bombing.png) | ![Selected missile tower showing range, HP and next-level stat previews](docs/screenshots/03_upgrades.png) |
 
 ## Towers and enemies
 
@@ -97,7 +97,7 @@ The keys below are the defaults; change them in Settings > KEYS (Esc, F11, the a
 
 | Action | Input |
 |---|---|
-| Pick a tower to buy | Click it in the bottom bar, or press 1–4 |
+| Pick a tower to buy | Click it in the bottom bar, or press 1–3 |
 | Place it / cancel | Left click a green tile / right click |
 | Inspect a tower, plane or enemy | Left click it |
 | Upgrade or sell a tower | Click the tower, then the arrow or the money bag in its info panel, or press E / X |
