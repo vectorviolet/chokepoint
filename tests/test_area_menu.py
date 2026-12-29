@@ -229,3 +229,25 @@ def test_the_texts_read_on_their_buttons():
     ]:
         assert contrast(color, fill) >= NORMAL, (color, fill)
     assert contrast(SHORT_PRICE, REFUSED_FILL) >= LARGE  # bold and large
+
+
+def test_panels_can_be_rebuilt_with_no_tower_in_the_area(player, game):
+    """The Sell all question has nothing to say then: a new UI scale or
+    window size must not ask for its text."""
+    player.select()
+    assert player.menu() and SELL not in player.menu()
+    game._set_ui_scale(ui_steps.STEPS[0])
+    game._reflow_panels((1280, 720))
+    player.frame()
+    assert player.area is not None and not game.sell_question.is_open
+
+
+def test_an_open_sell_question_keeps_its_text_when_panels_are_rebuilt(player, game):
+    player.add_tower()
+    player.select()
+    player.tap(pygame.K_x)
+    assert game.sell_question.is_open
+    before = game.panel_manager["game"]["sell_all_info_text"].text
+    game._reflow_panels((1280, 720))
+    assert game.sell_question.is_open
+    assert game.panel_manager["game"]["sell_all_info_text"].text == before

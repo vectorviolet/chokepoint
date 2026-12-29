@@ -1240,7 +1240,8 @@ class Game(
         self.victory_panel.rebind(self.panel_manager)
         self.game_over_panel.rebind(self.panel_manager)
         self.sell_question.rebind(self.panel_manager)
-        self._write_sell_question()
+        if self.sell_question.is_open:
+            self._write_sell_question()
         self.area_menu.rebind(self.panel_manager)
         self.area_overlay.set_ui_scale(self.ui_scale)
         self.buy_tooltip.rebind(self.panel_manager, new_size, self.ui_scale)
