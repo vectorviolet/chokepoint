@@ -14,6 +14,10 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 
 ## [Unreleased]
 
+### Development
+
+- Mockups for selecting an area of the map and upgrading, repairing, buying, clearing or selling everything in it ([#298](https://github.com/vectorviolet/chokepoint/pull/298), [devlog](docs/devlog/2026-12-29-area-select.md)).
+
 ## [1.3.0] – 2026-12-29
 
 ### Added
