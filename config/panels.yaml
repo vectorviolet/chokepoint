@@ -161,7 +161,7 @@ object_templates:
     type: key_caps
     size: [605, 80]
     position: [0, 0]
-    caps_x: 372
+    caps_x: 392
   settings_group_key:
     type: settings_tab  # a hoverable click target with no picture
     size: [52, 52]  # one keycap
@@ -874,29 +874,33 @@ panels:
       start_pause_key_button: { extends: settings_key_button, parent: start_pause_row }
       start_pause_label_text: { extends: settings_row_label, parent: start_pause_row, text_key: "settings.key_start_pause" }
       start_pause_key_caps: { extends: settings_key_caps, parent: start_pause_row, action: start_pause }
-      keep_placing_row: { extends: settings_key_row, parent: keys_tab, position: [605, 80] }
+      game_speed_row: { extends: settings_key_row, parent: keys_tab, position: [605, 80] }
+      game_speed_key_button: { extends: settings_key_button, parent: game_speed_row }
+      game_speed_label_text: { extends: settings_row_label, parent: game_speed_row, text_key: "settings.key_game_speed" }
+      game_speed_key_caps: { extends: settings_key_caps, parent: game_speed_row, action: game_speed }
+      pause_after_round_row: { extends: settings_key_row, parent: keys_tab, position: [605, 160] }
+      pause_after_round_key_button: { extends: settings_key_button, parent: pause_after_round_row }
+      pause_after_round_label_text: { extends: settings_row_label, parent: pause_after_round_row, text_key: "settings.key_pause_after_round" }
+      pause_after_round_key_caps: { extends: settings_key_caps, parent: pause_after_round_row, action: pause_after_round }
+      keep_placing_row: { extends: settings_key_row, parent: keys_tab, position: [605, 240] }
       keep_placing_key_button: { extends: settings_key_button, parent: keep_placing_row }
       keep_placing_label_text: { extends: settings_row_label, parent: keep_placing_row, text_key: "settings.key_keep_placing" }
       keep_placing_key_caps: { extends: settings_key_caps, parent: keep_placing_row, action: keep_placing }
-      hide_hud_row: { extends: settings_key_row, parent: keys_tab, position: [605, 160] }
+      hide_hud_row: { extends: settings_key_row, parent: keys_tab, position: [605, 320] }
       hide_hud_key_button: { extends: settings_key_button, parent: hide_hud_row }
       hide_hud_label_text: { extends: settings_row_label, parent: hide_hud_row, text_key: "settings.key_hide_hud" }
       hide_hud_key_caps: { extends: settings_key_caps, parent: hide_hud_row, action: hide_hud }
-      repair_all_row: { extends: settings_key_row, parent: keys_tab, position: [605, 240] }
-      repair_all_key_button: { extends: settings_key_button, parent: repair_all_row }
-      repair_all_label_text: { extends: settings_row_label, parent: repair_all_row, text_key: "settings.key_repair_all" }
-      repair_all_key_caps: { extends: settings_key_caps, parent: repair_all_row, action: repair_all }
-      upgrade_planes_row: { extends: settings_key_row, parent: keys_tab, position: [605, 320] }
+      upgrade_planes_row: { extends: settings_key_row, parent: keys_tab, position: [605, 400] }
       upgrade_planes_key_button: { extends: settings_key_button, parent: upgrade_planes_row }
       upgrade_planes_label_text: { extends: settings_row_label, parent: upgrade_planes_row, text_key: "settings.key_upgrade_planes" }
       upgrade_planes_key_caps: { extends: settings_key_caps, parent: upgrade_planes_row, action: upgrade_planes }
-      pause_menu_row: { extends: settings_key_row, parent: keys_tab, position: [605, 400] }
+      pause_menu_row: { extends: settings_key_row, parent: keys_tab, position: [605, 480] }
       pause_menu_label_text: { extends: settings_row_label, parent: pause_menu_row, text_key: "settings.key_pause_menu" }
       pause_menu_key_caps: { extends: settings_key_caps, parent: pause_menu_row, action: pause_menu }
-      fullscreen_row: { extends: settings_key_row, parent: keys_tab, position: [605, 480] }
+      fullscreen_row: { extends: settings_key_row, parent: keys_tab, position: [605, 560] }
       fullscreen_label_text: { extends: settings_row_label, parent: fullscreen_row, text_key: "settings.key_fullscreen" }
       fullscreen_key_caps: { extends: settings_key_caps, parent: fullscreen_row, action: fullscreen }
-      # The selected tower's keys, under the groups, level with the two locked rows.
+      # The towers' keys, under the groups, level with the right column's last three rows.
       upgrade_tower_row: { extends: settings_key_row, parent: keys_tab, position: [0, 400] }
       upgrade_tower_key_button: { extends: settings_key_button, parent: upgrade_tower_row }
       upgrade_tower_label_text: { extends: settings_row_label, parent: upgrade_tower_row, text_key: "settings.key_upgrade_tower" }
@@ -905,6 +909,10 @@ panels:
       sell_tower_key_button: { extends: settings_key_button, parent: sell_tower_row }
       sell_tower_label_text: { extends: settings_row_label, parent: sell_tower_row, text_key: "settings.key_sell_tower" }
       sell_tower_key_caps: { extends: settings_key_caps, parent: sell_tower_row, action: sell_tower }
+      repair_all_row: { extends: settings_key_row, parent: keys_tab, position: [0, 560] }
+      repair_all_key_button: { extends: settings_key_button, parent: repair_all_row }
+      repair_all_label_text: { extends: settings_row_label, parent: repair_all_row, text_key: "settings.key_repair_all" }
+      repair_all_key_caps: { extends: settings_key_caps, parent: repair_all_row, action: repair_all }
 
       # Back lines up with the tab strip (same left edge and width as the panel's
       # strip), Reset with the panel's right edge, 24 px below the panel.

@@ -86,6 +86,8 @@ settings:
   key_repair_all: "REPAIR ALL"
   key_upgrade_tower: "UPGRADE / REPAIR"
   key_sell_tower: "SELL TOWER"
+  key_game_speed: "GAME SPEED"
+  key_pause_after_round: "PAUSE AFTER ROUND"
   key_pause_menu: "PAUSE MENU"
   key_fullscreen: "FULLSCREEN"
   keys_move_camera: "MOVE CAMERA"

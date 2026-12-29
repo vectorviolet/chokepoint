@@ -5,12 +5,13 @@ strip and, beside it, one column of rows over Back and Reset; the KEYS tab has
 keys side by side, so it moves by position:
 
     tabs     MOVE CAMERA      W                start / pause
-                            A S D              keep placing
+                            A S D              game speed
+                                               pause after round
+             BUY TOWERS   1 2 3 4              keep placing
                                                hide HUD
-             BUY TOWERS   1 2 3 4              repair all
-                                               upgrade planes
-                          upgrade / repair     (pause menu)
-                          sell tower           (fullscreen)
+                          upgrade / repair     upgrade planes
+                          sell tower           (pause menu)
+                          repair all           (fullscreen)
     Back                                                   Reset
 
 A table (made from the lists of tabs, stops and keys) says where each stop
@@ -23,8 +24,8 @@ change its value.
 from app.key_bindings import (
     KEY_ROWS,
     MOVE_ACTIONS,
-    SELECTED_TOWER_ROWS,
     TOWER_ACTIONS,
+    TOWER_ROWS,
     is_fixed_action,
 )
 from app.menu_actions import DOWN, LEFT, RIGHT, UP
@@ -64,7 +65,7 @@ def keys_table(tabs: list[str], open_tab: str) -> Table:
     up, down, left, right = (_key(action) for action in MOVE_ACTIONS)
     one, two, three, four = (_key(action) for action in TOWER_ACTIONS)
     rows = [_key(name) for name in KEY_ROWS if not is_fixed_action(name)]
-    upgrade, sell = (_key(name) for name in SELECTED_TOWER_ROWS)
+    upgrade, sell, repair = (_key(name) for name in TOWER_ROWS)
     table: Table = {
         **_strip(tabs),
         up: {UP: open_tab, DOWN: down, LEFT: open_tab, RIGHT: rows[0]},
@@ -74,19 +75,21 @@ def keys_table(tabs: list[str], open_tab: str) -> Table:
         one: {UP: left, DOWN: upgrade, LEFT: open_tab, RIGHT: two},
         two: {UP: down, DOWN: upgrade, LEFT: one, RIGHT: three},
         three: {UP: right, DOWN: upgrade, LEFT: two, RIGHT: four},
-        four: {UP: right, DOWN: upgrade, LEFT: three, RIGHT: rows[-1]},
+        four: {UP: right, DOWN: upgrade, LEFT: three, RIGHT: rows[3]},
         # Right of them is the nearest row that can be rebound.
         upgrade: {UP: one, DOWN: sell, LEFT: open_tab, RIGHT: rows[-1]},
-        sell: {UP: upgrade, DOWN: "back", LEFT: open_tab, RIGHT: rows[-1]},
-        "back": {UP: sell, RIGHT: "reset"},
+        sell: {UP: upgrade, DOWN: repair, LEFT: open_tab, RIGHT: rows[-1]},
+        repair: {UP: sell, DOWN: "back", LEFT: open_tab, RIGHT: rows[-1]},
+        "back": {UP: repair, RIGHT: "reset"},
         "reset": {UP: rows[-1], LEFT: "back"},
     }
-    # The right column is walked up and down; left goes to the group beside:
-    # the camera keys for the first three rows, the tower keys below them.
+    # The right column is walked up and down; left goes to what is beside: the
+    # camera keys for the first three rows, the tower keys for the next two, and
+    # the upgrade row from the last one (level with it).
     for index, name in enumerate(rows):
         table[name] = {
             UP: rows[index - 1] if index else open_tab,
             DOWN: rows[index + 1] if index + 1 < len(rows) else "reset",
-            LEFT: right if index < 3 else four,
+            LEFT: right if index < 3 else four if index < 5 else upgrade,
         }
     return table

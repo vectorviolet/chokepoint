@@ -106,9 +106,10 @@ The keys below are the defaults; change them in Settings > KEYS (Esc, F11, the a
 | Repair all wrecks | R, or the wrench button |
 | Keep placing | Shift, or the circular-arrows button |
 | Start / pause the rounds | Space, or the play button |
+| Game speed (x1 / x2 / x4) | F, or the speed button |
+| Pause after each round (on / off) | P, or the hourglass button |
 | Air strike: unlock, aim, cancel | 4, or the round button; the line runs through the tile under the cursor, the wheel turns it, left click launches, right click cancels |
 | Air strike upgrades | U, or the arrow on the button |
-| Game speed (x1 / x2 / x4) | Speed button |
 | Scroll the map | W A S D or the arrow keys; or the mouse at a screen edge; or hold the right button and drag |
 | Zoom the map | Mouse wheel |
 | Hide the HUD / fullscreen | Tab / F11 |
