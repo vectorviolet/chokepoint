@@ -104,6 +104,8 @@ The keys below are the defaults; change them in Settings > KEYS (Esc, F11, the a
 | Clear a bush, plant or rock | Click it, then Clear in its panel |
 | Repair a wrecked tower | Click the wreck, then the wrench in its info panel, or press E |
 | Repair all wrecks | R, or the wrench button |
+| Select an area | Hold the left button and drag over the map, then choose in the menu: upgrade, repair, clear, buy on every free tile or sell; E, R and X do the same for the area. With a tower picked, the drag fills the area with it |
+| Select every tower | Ctrl+A |
 | Keep placing | Shift, or the circular-arrows button |
 | Start / pause the rounds | Space, or the play button |
 | Game speed (x1 / x2 / x4) | F, or the speed button |

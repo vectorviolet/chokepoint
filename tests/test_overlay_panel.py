@@ -5,6 +5,7 @@ import pytest
 
 from ui.overlay_panel import (
     GAMEOVER_POPUP_OBJECTS,
+    SELL_ALL_OBJECTS,
     PAUSE_PANEL_OBJECTS,
     VICTORY_POPUP_OBJECTS,
     OverlayPanel,
@@ -82,7 +83,12 @@ def test_rebind_to_a_panel_missing_an_object_fails_before_anything_changes():
     assert [manager["game"][n].active for n in NAMES] == [False] * 3
 
 
-def test_the_three_popups_share_no_object():
-    lists = [PAUSE_PANEL_OBJECTS, VICTORY_POPUP_OBJECTS, GAMEOVER_POPUP_OBJECTS]
+def test_the_popups_share_no_object():
+    lists = [
+        PAUSE_PANEL_OBJECTS,
+        VICTORY_POPUP_OBJECTS,
+        GAMEOVER_POPUP_OBJECTS,
+        SELL_ALL_OBJECTS,
+    ]
     everything = [name for names in lists for name in names]
     assert len(everything) == len(set(everything))

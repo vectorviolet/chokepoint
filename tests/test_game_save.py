@@ -164,6 +164,9 @@ class FakeGame(GameSaveMixin):
     def _reset_skill(self) -> None:
         self.calls.append("_reset_skill")
 
+    def _reset_area(self) -> None:
+        self.calls.append("_reset_area")
+
     def _clear_orphan_shots(self) -> None:
         self.calls.append("_clear_orphan_shots")
 

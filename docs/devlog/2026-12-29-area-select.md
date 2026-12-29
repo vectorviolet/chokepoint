@@ -1,9 +1,11 @@
-# Select an area and act on everything in it (mockups)
-<!-- index | refs: #294, #140, PR #298 | area: Controls, UI design -->
+# Select an area and act on everything in it
+<!-- index | refs: #294, #140, PR #298, PR #300 | area: Controls, UI design -->
 
-**Date:** 2026-12-29 · **Area:** Controls, UI design · **Issue:** [#294](https://github.com/vectorviolet/chokepoint/issues/294) · **PR:** [#298](https://github.com/vectorviolet/chokepoint/pull/298)
+**Date:** 2026-12-29 · **Area:** Controls, UI design · **Issue:** [#294](https://github.com/vectorviolet/chokepoint/issues/294) · **PRs:** [#298](https://github.com/vectorviolet/chokepoint/pull/298) (mockups), [#300](https://github.com/vectorviolet/chokepoint/pull/300)
 
-**Status: decided, not built yet.** The owner chose option B and settled the details below.
+**Status: built.** The owner chose option B and settled the details below, from mockups
+([#298](https://github.com/vectorviolet/chokepoint/pull/298)). [What was built](#what-was-built) has
+the real screenshots and what differs from the mockups.
 
 ## Context
 
@@ -12,7 +14,7 @@ suggested holding the left mouse button to select an area, then upgrading, repai
 everything in it at once. While the mockups were drawn, the owner added Ctrl+A to select the whole
 map, Clear all and Sell all.
 
-The pictures are drawn over real captures of a staged round 15. The counts and prices are computed from the
+The pictures down to "Not enough money" are mockups, drawn over real captures of a staged round 15. The counts and prices are computed from the
 scene with the game's own prices and shares (repair 50%, selling 70%, selling a wreck 30%). The box
 holds 9 standing towers (6 can be upgraded), 3 wrecks, 5 obstacles (3 plants, 2 rocks) and 15 free
 tiles. Texts are in English only.
@@ -130,12 +132,58 @@ corner where the drag began.
 - **1 to 3 buying for the whole area:** one key press could spend all the money.
 - **Upgrade all straight to the top level:** a much larger price for one click.
 
-## Notes for the implementation
+## What was built
 
-- A is also the camera's left key, and the keyboard camera ignores modifiers on purpose
-  ([#254](https://github.com/vectorviolet/chokepoint/issues/254)): Ctrl+A must not scroll the map.
-- In the browser, Ctrl+A must not select the page.
-- A popup or a lost focus cancels the drag, as it cancels a button press today.
-- Placing acts on the button's release today, so the drag needs a small distance before it counts.
+<table>
+<tr>
+<td><img src="img/294-built-drag.png" width="400"><br>Dragging: the box, its marks and the label.</td>
+<td><img src="img/294-built-menu.png" width="400"><br>The menu, pointing at Upgrade all: the green badges are the towers it upgrades.</td>
+</tr>
+<tr>
+<td><img src="img/294-built-short.png" width="400"><br>With 700 $: "1 of 4 towers", the other three gray.</td>
+<td><img src="img/294-built-buy.png" width="400"><br>Pointing at the homing missile: 16 of the 24 free tiles get one.</td>
+</tr>
+<tr>
+<td><img src="img/294-built-fill.png" width="400"><br>With a rapid gun already picked, the drag fills the box on release.</td>
+<td><img src="img/294-built-sell.png" width="400"><br>The question before Sell all.</td>
+</tr>
+<tr>
+<td><img src="img/294-built-select-all.png" width="400"><br>After Ctrl+A, with nothing affordable: gray, the price of the cheapest one in red.</td>
+<td><img src="img/294-built-tr.png" width="400"><br>In Turkish at UI scale 125%.</td>
+</tr>
+</table>
+
+Different from the mockups:
+
+- The box has no yellow tint: it would be a blit as large as the box, which can be the whole screen,
+  in every frame. Its outline runs around the tiles instead of over their edges.
+- Pointing at an action shows only that action's badges; the mockups kept the wrench and bin badges
+  of the others.
+- Free tiles have a lighter square without a dark edge.
+- When nothing is affordable, the large price is the cheapest item's, in red (the mockups didn't show
+  this case).
+
+Filled in while building (Claude's choices, to confirm at the play-test):
+
+- **When a press becomes a box:** once the pointer has moved more than 12 px in a press longer than
+  200 ms, or more than 80 px at once. Anything less is a plain click. The right button uses the same
+  200 ms and 80 px to tell a click from a drag.
+- **Right click while filling** cancels only the box; the tower stays picked, and another right click
+  drops it.
+- **A box with nothing in it** selects nothing.
+- **The question before Sell all pauses the run** and resumes it after the answer, like the pause menu.
+- **No other button comes under a resting pointer:** when an action appears or disappears (all wrecks
+  repaired, all tiles bought), the buttons only move up or down if the one under the pointer stays the
+  same. Otherwise they wait until the pointer leaves, so a second click can't hit another action.
+- **R with one tower selected** still repairs every wreck; only an area narrows it.
+- **Ctrl+A counts for 3 seconds after Ctrl goes down.** The system can go on reporting a Ctrl whose
+  release never arrived ([#254](https://github.com/vectorviolet/chokepoint/issues/254)); after that
+  time A scrolls again whatever Ctrl reports. Cmd+A counts too (not tried on a Mac). It
+  isn't listed in Settings > KEYS.
+
+In the browser SDL already keeps Ctrl+A from selecting the page, so the engine needed no change.
+
+## Still open
+
 - [#140](https://github.com/vectorviolet/chokepoint/issues/140) (click a tile, then pick a tower) is
   close to a one-tile box. This entry doesn't settle it.

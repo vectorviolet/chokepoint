@@ -1,7 +1,7 @@
 """Frame-time benchmark (issue #188): does the game hold the refresh rate?
 
 Times the WHOLE real frame (`Application._frame()`: input, update, draw, mouse,
-notices, present) in four scenes and prints one table row each, with the
+notices, present) in five scenes and prints one table row each, with the
 average and the worst 1% in ms, against the budget of one 165 Hz frame
 (1000 / 165 = 6.06 ms):
 
@@ -9,6 +9,7 @@ average and the worst 1% in ms, against the budget of one 165 Hz frame
 - game:  a game in progress, nothing selected (30 enemies, 20 towers)
 - buy:   the same, placing a tower (range ring and grid overlay)
 - heavy: a late wave (300 enemies, 150 towers, at max level)
+- select: the same, with every tile of the map selected and the area menu open
 
 Run from the repo root (headless; add --real-display on a desktop to include
 the cost of presenting to a real window: each size must then be the screen's
@@ -56,6 +57,7 @@ sys.path.insert(0, "src/pygamine")
 import pygame  # noqa: E402
 
 import benchmark_load  # noqa: E402
+from gameplay.area import Area  # noqa: E402
 from smoke_test import REAL_SAVES, saves_redirected, snapshot  # noqa: E402
 from util.constants import TICK_MS  # noqa: E402
 
@@ -79,6 +81,7 @@ SCENES: dict[str, tuple[int, int] | None] = {
     "game": (30, 20),
     "buy": (30, 20),
     "heavy": (300, 150),
+    "select": (300, 150),
 }
 # The mouse hovers here while placing a tower (logical canvas, over the map).
 BUY_MOUSE = (900, 500)
@@ -125,6 +128,9 @@ def _build_scene(
         game.game_state.is_started = True
         game.tower_controller.buying_tower_type = 1
         pygame.mouse.get_pos = lambda: BUY_MOUSE  # type: ignore[assignment]
+    if name == "select":
+        rows, cols = game.tower_controller.grid_size
+        game.game_state.selected_area = Area((0, 0), (rows - 1, cols - 1))
     return game, scenario.top_up
 
 
@@ -267,7 +273,9 @@ def main(argv: list[str] | None = None) -> list[dict]:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--scenes", default=",".join(SCENES))
     parser.add_argument("--light", default="30x20", help="enemies x towers: game, buy")
-    parser.add_argument("--heavy", default="300x150", help="enemies x towers: heavy")
+    parser.add_argument(
+        "--heavy", default="300x150", help="enemies x towers: heavy, select"
+    )
     parser.add_argument("--sizes", default="1920x1080,1280x720")
     parser.add_argument("--frames", type=int, default=600)
     parser.add_argument(
@@ -299,7 +307,7 @@ def main(argv: list[str] | None = None) -> list[dict]:
     parser.add_argument("--one", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     SCENES["game"] = SCENES["buy"] = parse_size(args.light)
-    SCENES["heavy"] = parse_size(args.heavy)
+    SCENES["heavy"] = SCENES["select"] = parse_size(args.heavy)
     real_saves = Path(args.real_saves)
     before = snapshot(real_saves)
     if args.one:  # the child process of run_in_fresh_process()

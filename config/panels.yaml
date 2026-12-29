@@ -1316,6 +1316,58 @@ panels:
         color: white
         text: "0 $"
 
+      # Area menu -- shown while an area is selected (#294), where the tower info
+      # panel goes. ui/area_menu.py draws the contents, places the buttons one
+      # below the other (without the missing ones; the positions here are those of a
+      # full menu) and fits the card's height to them.
+      area_menu_bg:
+        type: area_menu_background
+        parent: ui_corner
+        position: [15, 205]
+        size: [435, 745]
+      area_menu_upgrade:
+        type: area_button
+        action: upgrade
+        parent: area_menu_bg
+        position: [15, 120]
+        size: [405, 92]
+      area_menu_repair:
+        type: area_button
+        action: repair
+        parent: area_menu_bg
+        position: [15, 222]
+        size: [405, 92]
+      area_menu_clear:
+        type: area_button
+        action: clear
+        parent: area_menu_bg
+        position: [15, 324]
+        size: [405, 92]
+      area_menu_buy_1:
+        type: area_button
+        action: buy_1
+        parent: area_menu_bg
+        position: [15, 466]
+        size: [127, 136]
+      area_menu_buy_2:
+        type: area_button
+        action: buy_2
+        parent: area_menu_bg
+        position: [154, 466]
+        size: [127, 136]
+      area_menu_buy_3:
+        type: area_button
+        action: buy_3
+        parent: area_menu_bg
+        position: [293, 466]
+        size: [127, 136]
+      area_menu_sell:
+        type: area_button
+        action: sell
+        parent: area_menu_bg
+        position: [15, 638]
+        size: [405, 92]
+
       # Buy button tooltip -- shown while a buy button is hovered
       # (ui/buy_tooltip.py toggles .active, fills in the tower's name and
       # its strength/weakness from config/towers.yaml, sizes the background
@@ -1456,3 +1508,59 @@ panels:
         extends: popup_text
         parent: gameover_main_menu
         text_key: "common.main_menu"
+
+      # The question before the area menu's Sell all (app/area_events.py), in the
+      # look of the other questions. Hidden by default, over everything like the
+      # popups above.
+      sell_all_overlay:
+        position: [0, 0]
+        size: WINDOW
+        color: [0, 0, 0, 165]
+      sell_all_popup_bg:
+        type: dark_popup
+        position: [CENTER, CENTER]
+        size: [900, 440]
+      sell_all_title_text:
+        extends: popup_title
+        parent: sell_all_popup_bg
+        anchor: center
+        position: [0, -135]
+        text_key: "area.sell_title"
+      sell_all_info_text:
+        type: text
+        font: fira_sans
+        font_size: 30
+        color: white
+        parent: sell_all_popup_bg
+        anchor: center
+        position: [0, -45]
+        text: ""
+      sell_all_refund_text:
+        type: text
+        font: fira_sans_bold
+        font_size: 28
+        color: white
+        parent: sell_all_popup_bg
+        anchor: center
+        position: [0, 5]
+        text: ""
+      sell_all_cancel:
+        type: dark_button
+        parent: sell_all_popup_bg
+        anchor: center
+        position: [-158, 120]
+        size: [285, 80]
+      sell_all_cancel_text:
+        extends: popup_text
+        parent: sell_all_cancel
+        text_key: "common.cancel"
+      sell_all_confirm:
+        type: danger_button
+        parent: sell_all_popup_bg
+        anchor: center
+        position: [157, 120]
+        size: [285, 80]
+      sell_all_confirm_text:
+        extends: popup_text
+        parent: sell_all_confirm
+        text_key: "area.sell_confirm"

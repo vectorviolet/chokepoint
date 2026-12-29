@@ -1,6 +1,6 @@
-"""Popups: the game panel's pause menu, victory popup and game over popup (and,
+"""Popups: the game panel's pause menu, victory popup, game over popup and Sell all question (and,
 through `panel=`, the Play page's delete question, app/play_page.py). Each is a group of objects declared in config/panels.yaml (`pause_*`,
-`victory_*`, `gameover_*` on the game panel, so they scale with the rest of the
+`victory_*`, `gameover_*`, `sell_all_*` on the game panel, so they scale with the rest of the
 UI) that is shown or hidden together by one `OverlayPanel`; this module only
 toggles them and holds the popup's keyboard focus. Game handles the buttons and
 the pausing.
@@ -56,11 +56,24 @@ GAMEOVER_POPUP_OBJECTS = (
     "gameover_main_menu_text",
 )
 
+# The question before the area selection's Sell all (app.area_events).
+SELL_ALL_OBJECTS = (
+    "sell_all_overlay",
+    "sell_all_popup_bg",
+    "sell_all_title_text",
+    "sell_all_info_text",
+    "sell_all_refund_text",
+    "sell_all_cancel",
+    "sell_all_cancel_text",
+    "sell_all_confirm",
+    "sell_all_confirm_text",
+)
 
 # Each popup's buttons, the one focused on opening first.
 PAUSE_BUTTONS = ("pause_back", "pause_settings", "pause_music", "pause_main_menu")
 VICTORY_BUTTONS = ("victory_continue", "victory_play_again", "victory_main_menu")
 GAMEOVER_BUTTONS = ("gameover_play_again", "gameover_main_menu")
+SELL_ALL_BUTTONS = ("sell_all_cancel", "sell_all_confirm")
 
 
 class OverlayPanel:

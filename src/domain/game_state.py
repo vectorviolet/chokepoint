@@ -5,6 +5,7 @@ from domain.air_strike import AirStrike
 from util.constants import TICK_MS
 
 if TYPE_CHECKING:
+    from gameplay.area import Area
     from gameplay.combat.enemy import Enemy
     from gameplay.tilemap import Obstacle
     from gameplay.towers.base_tower import BaseTower
@@ -115,10 +116,13 @@ class GameState:
         self.is_started: bool = False
         self.selected_tower: "BaseTower | None" = None
         # The enemy clicked for its HP numbers; never saved. At most one of
-        # selected_tower / selected_enemy / selected_obstacle is set at a time.
+        # selected_tower / selected_enemy / selected_obstacle / selected_area is
+        # set at a time.
         self.selected_enemy: "Enemy | None" = None
         # The map obstacle clicked, for its Clear panel; never saved.
         self.selected_obstacle: "Obstacle | None" = None
+        # The tiles selected by a drag, or the whole map (Ctrl+A); never saved.
+        self.selected_area: "Area | None" = None
         self.air_strike = AirStrike()
         # The Bombs track's top level (config/skills.yaml); the game sets it, for
         # the legacy `plane_level` of save files.
@@ -150,6 +154,7 @@ class GameState:
         self.selected_tower = None
         self.selected_enemy = None
         self.selected_obstacle = None
+        self.selected_area = None
 
     def to_save(self) -> dict:
         """The part of the run a save file keeps (the `game_state` entry)."""
@@ -179,6 +184,7 @@ class GameState:
         self.selected_tower = None
         self.selected_enemy = None
         self.selected_obstacle = None
+        self.selected_area = None
 
     @property
     def plane_level(self) -> int:
