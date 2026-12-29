@@ -14,6 +14,8 @@ The steps:
                      that covers the most path (see rank_tiles()): "front"
                      is the row of tiles right beside the path, "back" the
                      row behind it. With the ring full, any free tile.
+                     "random" is any tile whose range reaches the path, in
+                     an order drawn from the seed, not by coverage.
     Upgrade(t)       the lowest-level standing tower of type t below its
                      max level (the first bought on a tie) goes up a level.
     UnlockStrike()   buys the air strike; the bot then fires it by itself
@@ -237,8 +239,73 @@ class Minimal(Bot):
             self._buying = False
 
 
+# ── new players (#299) ───────────────────────────────────────────────────────
+#
+# Two mistakes a first run plausibly makes, alone and together. They model
+# timing and placement only: like gun_spam these bots buy rapid guns, the
+# cheapest damage, so each difference from gun_spam is that one mistake.
+# (A new player who also saves up for the wrong tower does worse.) They were
+# written before any number of the game was changed for #299: tune the game to
+# them, never them to a goal.
+
+# Game time (at x1, real time) from the start of a wave until the late builder
+# has watched it come in, opened the buy bar and picked a tile.
+LATE_BUILD_MS = 15_000
+
+
+class NewLate(Bot):
+    """Presses start with nothing built and spends once per wave,
+    LATE_BUILD_MS after it began; money that comes in later waits for the
+    next wave."""
+
+    name = "new_late"
+    description = (
+        "a new player who builds late: rapid guns on the best tiles, bought "
+        f"only once per wave, {LATE_BUILD_MS // 1000} seconds after it began "
+        "(nothing stands when the first round starts)"
+    )
+    phases = ((1, (Place(GUN),)),)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._level = 0
+        self._build_at: float | None = None  # None: this wave's visit is done
+
+    def act(self, sim) -> None:
+        if sim.gs.level != self._level:
+            self._level = sim.gs.level
+            self._build_at = sim.gs.time_ms + LATE_BUILD_MS
+        if self._build_at is not None and sim.gs.time_ms >= self._build_at:
+            self._build_at = None
+            super().act(sim)
+
+
+class NewSpots(Bot):
+    """Builds as promptly as gun_spam, but anywhere the range circle touches
+    the path."""
+
+    name = "new_spots"
+    description = (
+        "a new player who builds in poor spots: rapid guns as soon as the "
+        "money allows, on random tiles whose range reaches the path at all"
+    )
+    phases = ((1, (Place(GUN, "random"),)),)
+
+
+class NewBoth(NewLate):
+    name = "new_both"
+    description = (
+        "a new player who makes both mistakes: random tiles as new_spots, "
+        "bought as late as new_late"
+    )
+    phases = NewSpots.phases
+
+
+NEW_PLAYERS = (NewLate, NewSpots, NewBoth)
+
 STRATEGIES: dict[str, type[Bot]] = {
-    bot.name: bot for bot in (GunSpam, GunCannon, Missile, StrikeGuns, Mixed, Minimal)
+    bot.name: bot
+    for bot in (GunSpam, GunCannon, Missile, StrikeGuns, Mixed, Minimal, *NEW_PLAYERS)
 }
 
 
@@ -260,7 +327,8 @@ def rank_tiles(tilemap, tower_config, rng: random.Random) -> dict:
     """{(tower_type, ring): [(row, col), ...]} for the ground towers: the
     build tiles of each ring, best first. Best covers the most path within
     the tower's level-1 range and outside its blind spot; ties are broken
-    by `rng` (the run's seed). Ring "any" is every build tile."""
+    by `rng` (the run's seed). Ring "any" is every build tile that reaches the
+    path, "random" the same tiles in an order drawn from `rng`."""
     from gameplay.path_geometry import distance_to_path
     from util.constants import HALF_TILE, TILE_SIZE
 
@@ -297,4 +365,9 @@ def rank_tiles(tilemap, tower_config, rng: random.Random) -> dict:
                 rc for rc in by_cover if near <= distance[rc] < far
             ]
         ranked[(tower_type, "any")] = by_cover
+    # Last, so the draws above are the same with or without it.
+    for tower_type in (GUN, MISSILE, CANNON):
+        order = sorted(ranked[(tower_type, "any")])
+        rng.shuffle(order)
+        ranked[(tower_type, "random")] = order
     return ranked
