@@ -16,15 +16,18 @@ from pygamine import Camera
 from app.key_bindings import KeyBindings
 
 
-def direction(bindings: KeyBindings) -> tuple[int, int]:
+def direction(bindings: KeyBindings, ignored: tuple[int, ...] = ()) -> tuple[int, int]:
     """The way the held keys point, each axis -1, 0 or 1 (+x right, +y down):
     opposite keys cancel out, and two keys of one direction (W and Up) count
     once. Modifiers are ignored: a Ctrl, Alt or Meta that SDL wrongly reports as
-    held (its key-up never arrived) must not stop the camera (#254)."""
+    held (its key-up never arrived) must not stop the camera (#254). `ignored`: held keys that count as up (the A
+    of a Ctrl+A, app.select_all_key)."""
     pressed = pygame.key.get_pressed()
 
     def held(action: str) -> int:
-        return int(any(pressed[key] for key in bindings.keys_for(action)))
+        return int(
+            any(pressed[k] for k in bindings.keys_for(action) if k not in ignored)
+        )
 
     return held("move_right") - held("move_left"), held("move_down") - held("move_up")
 

@@ -12,10 +12,12 @@ from app.frame_rate import DEFAULT as DEFAULT_FRAME_RATE
 from app import ui_steps
 from app.frame_rate import FrameRate, FrameRateOptions, is_valid
 from app.game_save import GameSaveMixin
+from app.area_events import AreaEventsMixin
 from app.key_bindings import SAVE_KEY, KeyBindings
 from app.menu_actions import BACK, ActionMenu, HeldKeys, action_of
 from app.play_page import PlayPage
 from app.save_slots import SaveSlots
+from app.select_all_key import SelectAllKey
 from app.settings_screen import SettingsScreen
 from app.settings_tabs import close_hidden_rows, TOGGLE_SETTINGS
 from app.volume_settings import VOLUME_SETTINGS, saved_volume
@@ -92,13 +94,17 @@ from ui.hud_tooltips import HudTooltips
 from ui.enemy_hp_label import EnemyHpLabel
 from ui.tower_info import TowerInfoPanel
 from ui.obstacle_info import ObstacleInfoPanel
+from ui.area_menu import AreaMenu, area_factories
+from ui.area_overlay import AreaOverlay
 from ui.placement_overlay import PlacementOverlay
 from ui.overlay_panel import (
     GAMEOVER_POPUP_OBJECTS,
     PAUSE_PANEL_OBJECTS,
+    SELL_ALL_OBJECTS,
     VICTORY_POPUP_OBJECTS,
     GAMEOVER_BUTTONS,
     PAUSE_BUTTONS,
+    SELL_ALL_BUTTONS,
     VICTORY_BUTTONS,
     OverlayPanel,
 )
@@ -110,11 +116,11 @@ from ui.settings_backdrop import (
 )
 from domain.game_state import GameState
 from pygamine import Transform
+from gameplay.area import AreaRules
 from gameplay.tilemap import Tilemap
 from gameplay.combat.tower_placement import TowerPlacementController
 from gameplay.air_strike import AirStrikeControl
 from gameplay.towers import PLANE_TYPE, BaseTower, PlaneTower, TowerFactory
-from gameplay.towers.wrecks import wrecks
 from gameplay.combat.wave_manager import WaveManager
 from gameplay.battle import BattleSimulation
 from gameplay.menu_demo import MenuDemo
@@ -162,7 +168,12 @@ class _PanelLoader(PanelLoader):
 
 
 class Game(
-    GameEventsMixin, SkillEventsMixin, GameSaveMixin, BattleSimulation, Application
+    GameEventsMixin,
+    AreaEventsMixin,
+    SkillEventsMixin,
+    GameSaveMixin,
+    BattleSimulation,
+    Application,
 ):
     """Top-level orchestrator.
 
@@ -207,6 +218,7 @@ class Game(
         self._init_run_settings(saved_settings)
         self._start_engine(saved_settings)
         self._load_key_bindings(saved_settings)
+        self.select_all_key = SelectAllKey()
         self._load_frame_rate(saved_settings)
         self._load_ui_scale(saved_settings)
         self._build_world()
@@ -598,9 +610,11 @@ class Game(
         )
         self.tower_info = TowerInfoPanel(self.panel_manager, self.game_state)
         self.obstacle_info = ObstacleInfoPanel(self.panel_manager, self.game_state)
+        self._build_area_selection()
         self.pause_panel = self._popup(PAUSE_PANEL_OBJECTS, PAUSE_BUTTONS)
         self.victory_panel = self._popup(VICTORY_POPUP_OBJECTS, VICTORY_BUTTONS)
         self.game_over_panel = self._popup(GAMEOVER_POPUP_OBJECTS, GAMEOVER_BUTTONS)
+        self.sell_question = self._popup(SELL_ALL_OBJECTS, SELL_ALL_BUTTONS)
         self._resume_on_unpause = False  # was the run going when the menu opened?
         self._shown: tuple | None = None  # page and popup, see _note_place
         self.itch_url = self.settings["links"]["itch_page"]
@@ -608,6 +622,20 @@ class Game(
         # (the engine ignores calls meanwhile); update() asks again once it settles.
         self._web_windowed_wanted = False
         self._build_tooltips()
+
+    def _build_area_selection(self) -> None:
+        """The area selection (#294): its rules, menu and marks on the map. Its
+        input is app.area_events'."""
+        self.area_rules = AreaRules(
+            self.game_state,
+            self.towers,
+            self.tilemap,
+            self.tower_config,
+            self.tower_controller,
+            self._obstacles_cleared,
+        )
+        self.area_menu = AreaMenu(self.panel_manager, self.key_bindings)
+        self.area_overlay = AreaOverlay(self.assets, self.tilemap, self.ui_scale)
 
     def _popup(self, names: tuple, buttons: tuple) -> OverlayPanel:
         return OverlayPanel(self.panel_manager, names, buttons, self.menu_controller)
@@ -639,7 +667,7 @@ class Game(
             rng=rng(),
         )
         self.hud.pending_money = lambda: self.kill_feedback.pending_money
-        self.hud.wreck_prices = lambda: [t.repair_price for t in wrecks(self.towers)]
+        self.hud.wreck_prices = lambda: [t.repair_price for t in self._repair_scope()]
         # Coins spent (a tower bought or upgraded, the air strike): one hook
         # for the red "-$N" and the counter's tint.
         self.spend_feedback = SpendFeedback(
@@ -791,6 +819,8 @@ class Game(
             loader.scale, self.assets.image_path
         ).items():
             loader.register(type_name, factory)
+        for type_name, factory in area_factories(self.assets, loader.scale).items():
+            loader.register(type_name, factory)
         loader.register(
             "key_caps",
             make_key_caps_factory(
@@ -813,7 +843,7 @@ class Game(
 
     def _bind_popup_objects(self) -> None:
         """Single source of truth for what draws last on the game panel: the
-        pause, victory and game over popups (the panels are rebuilt on every
+        pause, victory and game over popups and the Sell all question (the panels are rebuilt on every
         canvas resize, so this re-runs from _load_panel_layout). Any new modal
         on the game panel must be added here, or the run's effects draw over it."""
         panel = self.panel_manager["game"]
@@ -821,6 +851,7 @@ class Game(
             *PAUSE_PANEL_OBJECTS,
             *VICTORY_POPUP_OBJECTS,
             *GAMEOVER_POPUP_OBJECTS,
+            *SELL_ALL_OBJECTS,
         )
         self._popup_object_ids = {id(panel[name]) for name in names}
 
@@ -1208,6 +1239,10 @@ class Game(
         self.pause_panel.rebind(self.panel_manager)
         self.victory_panel.rebind(self.panel_manager)
         self.game_over_panel.rebind(self.panel_manager)
+        self.sell_question.rebind(self.panel_manager)
+        self._write_sell_question()
+        self.area_menu.rebind(self.panel_manager)
+        self.area_overlay.set_ui_scale(self.ui_scale)
         self.buy_tooltip.rebind(self.panel_manager, new_size, self.ui_scale)
         self.hud_slide.rebind(self.panel_manager, new_size, self.ui_scale)
         self.hud_tooltips.rebind(self.panel_manager, new_size, self.ui_scale)
@@ -1233,6 +1268,7 @@ class Game(
             self._action_press = None
             self._aim_press = False
             self.skill_bar.cancel_press()
+            self._cut_off_area_drag()
         self._drop_cut_off_press()  # a popup opened by Esc or by the battle
         self._hold_music_paused()
         self._end_drag_without_release()
@@ -1336,7 +1372,9 @@ class Game(
         if not self.camera.is_dragging:
             keyboard_camera.scroll(
                 self.camera,
-                keyboard_camera.direction(self.key_bindings),
+                keyboard_camera.direction(
+                    self.key_bindings, self.select_all_key.ignored_by_camera()
+                ),
                 self.camera.speed * frames,
                 keyboard_camera.moved_since(self.camera, before),
             )
@@ -1372,6 +1410,7 @@ class Game(
             self._tick()
         self.tower_info.show(self._selected_tower())
         self.obstacle_info.show(self.game_state.selected_obstacle)
+        self._update_area()
         self._update_tooltips()
 
     def _update_tooltips(self) -> None:
@@ -1406,11 +1445,14 @@ class Game(
             self._action_press = None
         if event.type == pygame.WINDOWFOCUSLOST:
             self._aim_press = False
+            self._cut_off_area_drag()
+        self.select_all_key.note(event)
         self._route_event(event)
         self._note_place()  # the event may have led elsewhere
         self._drop_cut_off_press()  # this event may have opened a popup, hidden the HUD
         if left and event.type == pygame.MOUSEBUTTONUP:
             self._action_press = None  # whoever got this release: the press is over
+            self._area_drag = None
         if event.type == pygame.MOUSEBUTTONUP and event.button == 3:
             self._right_dragged = False  # whoever got this release: the press is over
 
@@ -1463,7 +1505,7 @@ class Game(
             return self.play_page.open_popup, self.play_page.menu
         if panel != "game":
             return None, self.menu_controllers.get(panel)
-        for popup in (self.victory_panel, self.game_over_panel, self.pause_panel):
+        for popup in self._popups():
             if popup.is_open:
                 return popup, popup.menu
         return None, None
@@ -1696,12 +1738,16 @@ class Game(
             return control_panel.left - margin, control_panel.top
         return canvas.get_width() - margin, margin
 
-    def _any_popup_open(self) -> bool:
+    def _popups(self) -> tuple[OverlayPanel, ...]:
         return (
-            self.pause_panel.is_open
-            or self.victory_panel.is_open
-            or self.game_over_panel.is_open
+            self.victory_panel,
+            self.game_over_panel,
+            self.pause_panel,
+            self.sell_question,
         )
+
+    def _any_popup_open(self) -> bool:
+        return any(popup.is_open for popup in self._popups())
 
     @override
     def _draw_ground_marks(self, surface: pygame.Surface, camera) -> None:
@@ -1715,7 +1761,10 @@ class Game(
         self.place_sell_feedback.draw(canvas, self.camera)
         self.kill_feedback.draw_texts(canvas, self.camera)
         self.obstacle_info.draw_outline(canvas, self.camera)
-        self.placement_overlay.draw(canvas, self.mouse.position)
+        self.placement_overlay.draw(
+            canvas, self.mouse.position, preview=self._live_box is None
+        )
+        self._draw_area(canvas)
         self._draw_strike_aim(canvas)
         self.enemy_hp_label.draw(canvas, self.camera, self._selected_enemy())
         if self._show_debug_borders and not self._any_popup_open():
@@ -1814,17 +1863,22 @@ class Game(
         elif panel == "settings":
             self._back_from_settings()
         elif panel == "game":
-            if self.victory_panel.is_open or self.game_over_panel.is_open:
-                # As before the pause menu: the popup's run ends here.
-                self._leave_run_for_main_menu(save=not self.game_over_panel.is_open)
-            elif self.pause_panel.is_open:
-                self._close_pause_menu()
-            else:
-                self._open_pause_menu()
+            self._go_back_in_run()
         elif panel == "play_menu":
             self.play_page.go_back()
         elif panel in ("credits", "thanks"):
             self.panel_manager.current_panel = "main_menu"
+
+    def _go_back_in_run(self) -> None:
+        if self.victory_panel.is_open or self.game_over_panel.is_open:
+            # As before the pause menu: the popup's run ends here.
+            self._leave_run_for_main_menu(save=not self.game_over_panel.is_open)
+        elif self.sell_question.is_open:
+            self._close_sell_question()
+        elif self.pause_panel.is_open:
+            self._close_pause_menu()
+        else:
+            self._open_pause_menu()
 
     def _back_from_settings(self) -> None:
         # Esc ends a question or a waiting row first, leaving nothing.

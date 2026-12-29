@@ -209,6 +209,7 @@ class GameSaveMixin:
             self._open_victory_if_won()
         self.tower_controller.buying_tower_type = 0
         self._reset_skill()
+        self._reset_area()
         self.kill_feedback.clear()
         self.spend_feedback.clear()
         self.place_sell_feedback.clear()

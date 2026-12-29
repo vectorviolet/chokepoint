@@ -232,10 +232,15 @@ class BaseTower(RotatableObject):
         ):
             return False
         price = self.upgrade_price
-        self.set_level(self.level + 1)
+        self.upgrade()
         game_state.decrease_money(price)
         game_state.selected_tower = self
         return True
+
+    def upgrade(self) -> None:
+        """One level up, with full HP. It takes no money and checks nothing: see
+        try_upgrade() and gameplay.area.AreaRules."""
+        self.set_level(self.level + 1)
 
     def repair(self) -> None:
         """Makes a wreck a working tower again: full HP at its level. It takes
