@@ -1,7 +1,7 @@
 # Select an area and act on everything in it
-<!-- index | refs: #294, #140, PR #298 | area: Controls, UI design -->
+<!-- index | refs: #294, #140, PR #298, PR #300 | area: Controls, UI design -->
 
-**Date:** 2026-12-29 · **Area:** Controls, UI design · **Issue:** [#294](https://github.com/vectorviolet/chokepoint/issues/294) · **PR:** [#298](https://github.com/vectorviolet/chokepoint/pull/298)
+**Date:** 2026-12-29 · **Area:** Controls, UI design · **Issue:** [#294](https://github.com/vectorviolet/chokepoint/issues/294) · **PRs:** [#298](https://github.com/vectorviolet/chokepoint/pull/298) (mockups), [#300](https://github.com/vectorviolet/chokepoint/pull/300)
 
 **Status: built.** The owner chose option B and settled the details below, from mockups
 ([#298](https://github.com/vectorviolet/chokepoint/pull/298)). [What was built](#what-was-built) has
