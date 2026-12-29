@@ -1,7 +1,7 @@
 # Gentler first waves for new players
-<!-- index | refs: #299, PR #PRNUM | area: Gameplay, balance -->
+<!-- index | refs: #299, PR #301 | area: Gameplay, balance -->
 
-**Date:** 2026-12-29 · **Area:** Gameplay, balance · **Issue:** [#299](https://github.com/vectorviolet/chokepoint/issues/299) · **PR:** [#PRNUM](https://github.com/vectorviolet/chokepoint/pull/PRNUM)
+**Date:** 2026-12-29 · **Area:** Gameplay, balance · **Issue:** [#299](https://github.com/vectorviolet/chokepoint/issues/299) · **PR:** [#301](https://github.com/vectorviolet/chokepoint/pull/301)
 
 ## Context
 
@@ -122,4 +122,5 @@ What this doesn't fix, or can't say:
   only spends its starting money, on the best tiles, is lost in wave 10 (before: wave 7), and with two
   more guns in wave 11 (before: wave 8).
 - `minimal` now loses 1 life in waves 1 to 10 instead of 9, then (seed 70) the rest in wave 11.
-- Seed luck matters for `new_spots`: 4 to 10 lives after wave 10.
+- Seed luck matters for `new_spots`: 4 to 10 lives after wave 10. The game speed does not: at x1, four
+  seeds end wave 10 with 5 to 8 lives, as at x4.
