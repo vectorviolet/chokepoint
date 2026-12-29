@@ -79,6 +79,7 @@ PR. "Owner" is the project owner; "Claude" is the Claude Code session that imple
 | 2026-12-28 | [One dark style for the menus and popups](2026-12-28-dark-menus.md) | UI | #284, PR #290 |
 | 2026-12-28 | [Keys for speed and pause after round, and no money flash without a wreck](2026-12-28-hud-keys.md) | Controls, UI | #287, PR #289 |
 | 2026-12-28 | [Every menu by keyboard alone](2026-12-28-keyboard-navigation.md) | UI, controls | #271, PR #278 |
+| 2026-12-28 | [Arrows show the enemies' way before the first round](2026-12-28-path-arrows.md) | UI, feedback | #285, PR #288 |
 | 2026-12-28 | [Three save slots, as dark cards](2026-12-28-save-slots.md) | UI, saves | #22, PR #286 |
 | 2026-12-28 | [Upgrade and sell buttons move into the tower info panel](2026-12-28-tower-buttons-in-the-panel.md) | UI | #32, PR #273 |
 | 2026-12-28 | [Keys for the selected tower: upgrade, repair, sell](2026-12-28-tower-keys.md) | Controls, UI | #272, PR #280 |
