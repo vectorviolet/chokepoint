@@ -83,6 +83,7 @@ PR. "Owner" is the project owner; "Claude" is the Claude Code session that imple
 | 2026-12-28 | [Three save slots, as dark cards](2026-12-28-save-slots.md) | UI, saves | #22, PR #286 |
 | 2026-12-28 | [Upgrade and sell buttons move into the tower info panel](2026-12-28-tower-buttons-in-the-panel.md) | UI | #32, PR #273 |
 | 2026-12-28 | [Keys for the selected tower: upgrade, repair, sell](2026-12-28-tower-keys.md) | Controls, UI | #272, PR #280 |
+| 2026-12-29 | [Select an area and act on everything in it (mockups)](2026-12-29-area-select.md) | Controls, UI design | #294, #140, PR #298 |
 <!-- index:end -->
 
 ## Adding an entry
