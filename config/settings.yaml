@@ -7,7 +7,7 @@ window:
   title: "Chokepoint"
 
 gameplay:
-  starting_money: 200
+  starting_money: 300  # three rapid guns; with 200, two badly placed guns lost the run early
   starting_lives: 10
   auto_pause_between_waves: false  # the HUD's hourglass toggle; saved in settings
   keep_placing: false  # the HUD's keep-placing toggle (Shift); saved in settings

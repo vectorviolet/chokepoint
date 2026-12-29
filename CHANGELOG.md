@@ -18,6 +18,10 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 
 - Select an area: hold the left button and drag over the map, then upgrade, repair, clear, buy on every free tile or sell everything in it from one menu (E, R and X work on it too); with a tower picked, the drag fills the area with it; Ctrl+A selects every tower and wreck ([#300](https://github.com/vectorviolet/chokepoint/pull/300), [devlog](docs/devlog/2026-12-29-area-select.md)).
 
+### Changed
+
+- Gentler first waves for new players: a run starts with $300 instead of $200, waves 3 to 10 send more grunts and fewer fast runners and bruisers, and waves 11 to 13 climb in even steps, with the first heavy in wave 13 ([#301](https://github.com/vectorviolet/chokepoint/pull/301), [devlog](docs/devlog/2026-12-29-gentler-first-waves.md)).
+
 ### Fixed
 
 - A quick right click cancels the placement, the selection and the air strike's aim also while the mouse moves a little; a right-drag, fast or slow, never does ([#297](https://github.com/vectorviolet/chokepoint/pull/297), [devlog](docs/devlog/2026-12-08-camera-controls.md)).
