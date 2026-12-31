@@ -23,14 +23,24 @@ The cell search uses plain float arithmetic with a safety margin only to
 skip what can't be an answer; every remaining candidate is compared with the
 same Vector2 call the old scan used, so rounding can't change the choice.
 
-A grid reads its list again when the list's length changes, so enemies
-killed (and removed) earlier in the same tick are never picked. It assumes
-nothing moves between its building and its queries, so build it once per
-tick, before the phase that queries it, and don't keep it past that phase.
+An ``EnemyGrid`` reads its list again when the list's length changes, so
+enemies killed (and removed) earlier in the same tick are never picked. It
+assumes nothing moves between its building and its queries, so build it once
+per tick, before the phase that queries it, and don't keep it past that phase.
+
+A map can hold over a thousand towers, most of them with no enemy anywhere
+near (issue #303). Once enough towers with one range have asked, the
+``EnemyGrid`` notes for every cell which occupied cells that range can reach
+from it, so the towers in all the other cells are answered by one lookup.
+
+Towers with HP never move, so the battle keeps one ``TowerGrid`` from tick to
+tick and calls ``refresh()`` before each phase that queries it: it is built
+again only when the towers themselves changed.
 """
 
 from __future__ import annotations
 
+from functools import lru_cache
 from math import floor
 
 from pygame.math import Vector2
@@ -47,6 +57,24 @@ def _cell(x: float, y: float) -> tuple[int, int]:
     return floor(x / CELL_SIZE), floor(y / CELL_SIZE)
 
 
+@lru_cache(maxsize=64)  # a handful of tower ranges exist
+def _cells_in_reach(reach: float) -> tuple[tuple[int, int], ...]:
+    """The offsets from a cell to every cell that holds a point at most
+    `reach` away from some point of it."""
+    last = int(reach // CELL_SIZE) + 1
+
+    def gap(cells: int) -> int:
+        """The least distance on one axis between points `cells` cells apart."""
+        return max(0, abs(cells) - 1) * CELL_SIZE
+
+    return tuple(
+        (x, y)
+        for x in range(-last, last + 1)
+        for y in range(-last, last + 1)
+        if gap(x) ** 2 + gap(y) ** 2 <= reach * reach
+    )
+
+
 class EnemyGrid:
     """The enemies of one tick, bucketed by position, for ground towers."""
 
@@ -54,10 +82,16 @@ class EnemyGrid:
         self.enemies = enemies
         self._count = -1  # built on the first query
         self._cells: dict[tuple[int, int], list] = {}
+        # Per range: how many towers have asked, and once that is worth it,
+        # each cell's occupied cells in reach (a cell without any is absent).
+        self._asked: dict[float, int] = {}
+        self._near: dict[float, dict[tuple[int, int], list]] = {}
 
     def _sync(self) -> None:
         if len(self.enemies) == self._count:
             return
+        self._asked = {}
+        self._near = {}
         cells: dict[tuple[int, int], list] = {}
         for i, enemy in enumerate(self.enemies):
             x, y = enemy.position
@@ -70,45 +104,74 @@ class EnemyGrid:
         within `radius` (inclusive) and outside `min_radius` (exclusive: an
         enemy exactly at `min_radius` is in the blind spot); (None, None)
         if there is none. `min_radius` 0 means no blind spot."""
-        self._sync()
+        if len(self.enemies) != self._count:
+            self._sync()
         px, py = position
-        reach = radius + 1  # +1 px: covers rounding at the cell borders
-        cx0, cy0 = _cell(px - reach, py - reach)
-        cx1, cy1 = _cell(px + reach, py + reach)
+        buckets: list | None
+        near = self._near.get(radius)
+        if near is None:
+            buckets = self._buckets_around(px, py, radius)
+        else:
+            buckets = near.get((floor(px / CELL_SIZE), floor(py / CELL_SIZE)))
+        if not buckets:
+            return None, None
         limit_sq = radius * radius * (1 + _SLACK)
         # Squared distances below this are surely inside the blind spot.
         # -1 when there is none, so nothing is skipped (not even distance 0).
         inner_sq = min_radius * min_radius * (1 - _SLACK) if min_radius > 0 else -1
 
-        cells = self._cells
         best = best_delta = None
         best_len = best_i = 0
-        for cx in range(cx0, cx1 + 1):
-            for cy in range(cy0, cy1 + 1):
-                bucket = cells.get((cx, cy))
-                if bucket is None:
+        for bucket in buckets:
+            for i, enemy, x, y in bucket:
+                dx = x - px
+                dy = y - py
+                dist_sq = dx * dx + dy * dy
+                if dist_sq > limit_sq or dist_sq < inner_sq:
                     continue
-                for i, enemy, x, y in bucket:
-                    dx = x - px
-                    dy = y - py
-                    dist_sq = dx * dx + dy * dy
-                    if dist_sq > limit_sq or dist_sq < inner_sq:
-                        continue
-                    delta = enemy.position - position
-                    length = delta.length()
-                    if length > radius or (min_radius > 0 and length <= min_radius):
-                        continue
-                    if (
-                        best is None
-                        or length < best_len
-                        or (length == best_len and i < best_i)
-                    ):
-                        best, best_delta, best_len, best_i = enemy, delta, length, i
+                delta = enemy.position - position
+                length = delta.length()
+                if length > radius or (min_radius > 0 and length <= min_radius):
+                    continue
+                if (
+                    best is None
+                    or length < best_len
+                    or (length == best_len and i < best_i)
+                ):
+                    best, best_delta, best_len, best_i = enemy, delta, length, i
         return best, best_delta
+
+    def _buckets_around(self, px: float, py: float, radius: float) -> list:
+        """The occupied cells that a circle of `radius` around (px, py) may
+        touch, looked up one by one. Doing that once per occupied cell costs
+        about as much as _note_near(), so that many towers asking for one range
+        is when the notes start to pay."""
+        asked = self._asked.get(radius, 0) + 1
+        self._asked[radius] = asked
+        if asked > len(self._cells):
+            self._note_near(radius)
+        reach = radius + 1  # +1 px: covers rounding at the cell borders
+        cx0, cy0 = _cell(px - reach, py - reach)
+        cx1, cy1 = _cell(px + reach, py + reach)
+        cells = self._cells
+        return [
+            cells[cx, cy]
+            for cx in range(cx0, cx1 + 1)
+            for cy in range(cy0, cy1 + 1)
+            if (cx, cy) in cells
+        ]
+
+    def _note_near(self, radius: float) -> None:
+        near: dict[tuple[int, int], list] = {}
+        offsets = _cells_in_reach(radius + 1)  # +1 px as in _buckets_around()
+        for (cx, cy), bucket in self._cells.items():
+            for dx, dy in offsets:
+                near.setdefault((cx + dx, cy + dy), []).append(bucket)
+        self._near[radius] = near
 
 
 class TowerGrid:
-    """The targetable towers of one tick, bucketed by position, for tanks.
+    """The targetable towers, bucketed by position, for tanks.
     Towers without HP (planes: ``max_hp`` is None) are left out. A wreck is
     skipped by each query, so one wrecked in the middle of a tick stops being a
     target at once."""
@@ -116,12 +179,22 @@ class TowerGrid:
     def __init__(self, towers: list) -> None:
         self.towers = towers
         self._count = -1  # built on the first query
+        self._members: list = []  # the towers it was built from
         self._cells: dict[tuple[int, int], list] = {}
         self._bounds = (0, 0, -1, -1)
+
+    def refresh(self) -> None:
+        """Before a new tick's queries: look at the list again. It is read, and
+        the grid built again if it holds other towers, on the first query."""
+        self._count = -1
 
     def _sync(self) -> None:
         if len(self.towers) == self._count:
             return
+        self._count = len(self.towers)
+        if self._members == self.towers:  # the same objects in the same order
+            return
+        self._members = list(self.towers)
         cells: dict[tuple[int, int], list] = {}
         index = 0
         for tower in self.towers:
@@ -131,7 +204,6 @@ class TowerGrid:
             cells.setdefault(_cell(x, y), []).append((index, tower))
             index += 1
         self._cells = cells
-        self._count = len(self.towers)
         if cells:
             xs = [c[0] for c in cells]
             ys = [c[1] for c in cells]

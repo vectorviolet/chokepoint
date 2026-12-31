@@ -15,7 +15,9 @@ from pygame.math import Vector2
 from gameplay.combat import targeting
 from gameplay.combat.tank import Tank
 from gameplay.combat.targeting import CELL_SIZE, EnemyGrid, TowerGrid
-from gameplay.towers.ground_tower import GroundTower
+from gameplay.rotatable_object import turn_toward
+from domain.game_state import CANNON_TYPE
+from gameplay.towers.ground_tower import TURN_RATE_DEG_PER_S, GroundTower
 from pygamine import angle_of_delta
 
 RANGES = (160, 192, 224, 256, 288)  # every ground tower range in towers.yaml
@@ -168,6 +170,41 @@ def test_one_grid_per_tick_follows_kills(seed):
                 enemies.remove(rng.choice(enemies))
 
 
+@pytest.mark.parametrize("seed", range(20))
+def test_a_full_map_of_towers_picks_what_the_full_scan_would(seed):
+    """Issue #303: once many towers have asked, a grid answers from its notes of
+    which cells have enemies in reach. Every range and blind spot, few and many
+    enemies, points on cell borders, with kills in between."""
+    rng = random.Random(9000 + seed)
+    enemies = [Thing(random_point(rng)) for _ in range(rng.choice((1, 3, 9, 30, 200)))]
+    grid = EnemyGrid(enemies)
+    found = 0
+    for asked in range(700):
+        position = random_center(rng)
+        radius = rng.choice(RANGES)
+        min_radius = rng.choice((0, MIN_RANGE))
+        if rng.random() < 0.2 and enemies:  # an enemy right on the range's edge
+            position = rng.choice(enemies).position + Vector2(radius, 0)
+        expected = reference_enemy(enemies, position, radius, min_radius)
+        enemy, delta = grid.nearest_in_range(position, radius, min_radius)
+        assert enemy is (None if expected is None else enemies[expected])
+        if enemy is not None:
+            found += 1
+            assert delta == enemy.position - position
+        if asked % 250 == 249 and len(enemies) > 1:
+            assert set(grid._near) == set(RANGES) or len(enemies) > 30
+            enemies.remove(rng.choice(enemies))
+    assert found
+
+
+def test_a_lone_enemy_is_looked_up_once_for_a_map_of_towers():
+    grid = EnemyGrid([Thing((640, 640))])
+    for _ in range(2):
+        grid.nearest_in_range(Vector2(640, 700), 288)
+    cells = grid._near[288]
+    assert (5, 5) in cells and (20, 20) not in cells
+
+
 def test_equal_distances_pick_the_first_enemy_in_the_list():
     center = Vector2(640, 640)
     enemies = [Thing(center + offset) for offset in ((0, 100), (100, 0), (0, -100))]
@@ -317,6 +354,33 @@ def test_the_tower_grid_follows_its_list():
     assert grid.nearest(Vector2(0, 0))[0] is far
 
 
+def test_a_kept_tower_grid_follows_every_change_after_a_refresh():
+    """The battle keeps one grid from tick to tick (#303)."""
+    rng = random.Random(4)
+    towers = random_towers(rng, Vector2(1500, 1000))
+    grid = TowerGrid(towers)
+    for _ in range(200):
+        change = rng.randrange(4)
+        if change == 0 and towers:
+            towers.remove(rng.choice(towers))
+        elif change == 1:
+            towers.insert(rng.randint(0, len(towers)), Thing(random_point(rng)))
+        elif change == 2 and towers:  # another tower: the length stays
+            towers[rng.randrange(len(towers))] = Thing(random_point(rng))
+        grid.refresh()
+        center = random_center(rng)
+        assert grid.nearest(center) == reference_tower(towers, center)
+
+
+def test_a_kept_tower_grid_is_not_built_again_for_the_same_towers():
+    grid = TowerGrid([Thing((100, 100)), Thing((2000, 1500))])
+    grid.nearest(Vector2(0, 0))
+    cells = grid._cells
+    grid.refresh()
+    grid.nearest(Vector2(0, 0))
+    assert grid._cells is cells
+
+
 def test_a_tower_wrecked_or_repaired_after_the_grid_is_built():
     near, far = Thing((100, 100)), Thing((2000, 1500))
     grid = TowerGrid([near, far])
@@ -446,3 +510,100 @@ def test_a_whole_battle_plays_out_exactly_as_before(
     assert any(t[6] for s in before for t in s[2])
     assert any(e[4] for s in before for e in s[1])
     assert with_grid == before
+
+
+# ── a crowded battle (issue #303) ────────────────────────────────────────────
+
+
+def _full_scan(self, position, radius, min_radius=0):
+    index = reference_enemy(self.enemies, position, radius, min_radius)
+    if index is None:
+        return None, None
+    return self.enemies[index], self.enemies[index].position - position
+
+
+def _turn_every_tick(self, elapsed_ms):
+    """GroundTower._turn_barrel before it skipped a barrel at rest."""
+    if self.aim_angle is None:
+        return
+    max_step = TURN_RATE_DEG_PER_S * elapsed_ms / 1000
+    self.barrel_angle = turn_toward(self.barrel_angle, self.aim_angle, max_step)
+    self.rotate_to_angle_cached(self.barrel_angle)
+
+
+def _run_crowd(tilemap, assets, tower_config, ticks):
+    """The menu demo's battle with a cannon on every third build tile, and
+    towers sold, built, wrecked, repaired and upgraded, pauses and speeds."""
+    from gameplay.menu_demo import MenuDemo
+
+    demo = MenuDemo(tilemap, assets, tower_config, (1280, 720), random.Random(3))
+    rng = random.Random(8)
+    demo.towers.clear()
+    free = [
+        (row, col)
+        for row, cells in enumerate(tilemap.buildable_grid)
+        for col, buildable in enumerate(cells)
+        if buildable
+    ][::3]
+    demo.towers += [
+        demo._create_tower(CANNON_TYPE, row, col, rng.randint(1, 2))
+        for row, col in free
+    ]
+    blocked = []
+    demo._on_tower_positions = blocked.append
+    snapshots = []
+    for tick in range(ticks):
+        state = demo.game_state
+        if tick % 60 == 0:
+            demo.enemies.append(
+                Tank(10_000 + tick, 5 + tick // 60 % 2, 10, tilemap.waypoints, assets)
+            )
+        if tick % 7 == 0:
+            tower = rng.choice([t for t in demo.towers if not t.is_flying])
+            action = rng.randrange(4)
+            if action == 0:
+                index = demo.towers.index(tower)
+                demo.towers.remove(tower)
+                demo._tower_sold(tower, index)
+                demo.towers.append(
+                    demo._create_tower(CANNON_TYPE, tower.row, tower.col, 1)
+                )
+            elif action == 1:
+                tower.decrease_hp(10**6, demo)
+            elif action == 2:
+                tower.repair()
+            elif not tower.is_max_level():
+                tower.upgrade()
+        if tick % 50 == 0:
+            state.speed = rng.choice((1, 2, 4))
+            state.is_started = rng.random() < 0.9
+        demo._tick()
+        assert blocked[-1] == {(t.row, t.col) for t in demo.towers if not t.is_flying}
+        blocked[-1].clear()  # the owner may change its set: it is its own
+        barrels = [
+            (t.barrel_angle, t._rotation_key and t._rotation_key[1], t.is_rotated)
+            for t in demo.towers
+            if not t.is_flying
+        ]
+        snapshots.append((_snapshot(demo), barrels))
+    return snapshots
+
+
+@pytest.mark.slow
+def test_a_crowded_battle_plays_out_exactly_as_before(
+    assets, tower_config, monkeypatch
+):
+    from gameplay.tilemap import Tilemap
+
+    tilemap = Tilemap("assets/maps/tiled_tilemap.tmx")
+    now = _run_crowd(tilemap, assets, tower_config, 700)
+
+    monkeypatch.setattr(targeting.EnemyGrid, "nearest_in_range", _full_scan)
+    monkeypatch.setattr(targeting.TowerGrid, "nearest", None)
+    monkeypatch.setattr(Tank, "_nearest_tower", _reference_nearest_tower)
+    monkeypatch.setattr(GroundTower, "_turn_barrel", _turn_every_tick)
+    before = _run_crowd(tilemap, assets, tower_config, 700)
+
+    assert any(t[4] for state, _ in before for t in state[2])  # kills
+    assert any(e[4] for state, _ in before for e in state[1])  # tanks' shells
+    assert now == before
