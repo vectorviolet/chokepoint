@@ -1,5 +1,6 @@
 import math
 from collections import OrderedDict
+from functools import lru_cache
 from typing import override
 
 import pygame
@@ -70,6 +71,12 @@ def cached_rotation(source: pygame.Surface, rotation: int) -> pygame.Surface:
     return rotated
 
 
+@lru_cache(maxsize=1024)  # turrets turn in ANGLE_STEPs: 180 per shift
+def _shift_offset(shift: float, angle: float) -> tuple[float, float]:
+    radians = math.radians(angle)
+    return shift * math.cos(radians), shift * math.sin(radians)
+
+
 class RotatableObject(StateObject):
     def __init__(
         self,
@@ -80,13 +87,13 @@ class RotatableObject(StateObject):
         self.position = Vector2(
             pos
         )  # must precede super() — ImageObject.__init__ triggers self.load(), which reads self.position
+        self.sprite_orientation = sprite_orientation  # load() reads it too
         super().__init__(pos=pos, image_path=image_path)
         # The renderer StateObject added, looked up once through the public API.
         self._sprite: SpriteRenderer2D = self.require_component(SpriteRenderer2D)
-        self.rect.center = pos
         self.rotated_image: pygame.Surface | None = None
         self.is_rotated = False
-        self.sprite_orientation = sprite_orientation
+        self._center_sprite()
         # The (source image, rotation step) rotate_to_angle_cached() drew.
         self._rotation_key: tuple[pygame.Surface, int] | None = None
 
@@ -96,8 +103,27 @@ class RotatableObject(StateObject):
         self._size = size
         self._nine_slice = nine_slice
         self.add_state(self._state, path)
-        self.rect.center = self.position
         self.is_rotated = False
+        self._center_sprite()
+
+    def _sprite_shift(self) -> float:  # noqa: PLR6301
+        """World px the sprite is drawn forward of the position, along the way
+        it points. A hook: a turret whose body isn't its picture's center."""
+        return 0
+
+    def _center_sprite(self, angle: float | None = None) -> None:
+        """Puts the rect, which is only where the sprite is drawn, on the
+        position, or _sprite_shift() forward of it for a sprite drawn pointing at
+        `angle` (None: unrotated)."""
+        shift = self._sprite_shift()
+        if not shift:
+            self.rect.center = self.position
+            return
+        dx, dy = _shift_offset(
+            shift, self.sprite_orientation if angle is None else angle
+        )
+        x, y = self.position
+        self.rect.center = (round(x + dx), round(y + dy))
 
     def rotate_to_delta(self, delta: Vector2) -> None:
         if delta.length_squared() == 0:
@@ -110,15 +136,15 @@ class RotatableObject(StateObject):
         rotation = self.sprite_orientation - angle
         self.rotated_image = pygame.transform.rotate(source, rotation)
         self.rect.size = self.rotated_image.get_size()
-        self.rect.center = self.position
+        self._center_sprite(angle)
         self.is_rotated = True
 
     def rotate_to_angle_cached(self, angle: float) -> None:
         """Like rotate_to_angle(), for a sprite that turns smoothly and is
         called every tick: the angle is rounded to ANGLE_STEP, nothing is
         done while the (image, step) pair is unchanged, and rotated images
-        come from a shared bounded cache. The rect is re-centered on the
-        position, so the sprite keeps its center at every angle."""
+        come from a shared bounded cache. The rect is re-centered, so the
+        sprite turns around the position at every angle."""
         source = self._sprite_image()
         rotation = quantise_angle(self.sprite_orientation - angle)
         if (
@@ -130,7 +156,7 @@ class RotatableObject(StateObject):
         self._rotation_key = (source, rotation)
         self.rotated_image = cached_rotation(source, rotation)
         self.rect.size = self.rotated_image.get_size()
-        self.rect.center = self.position
+        self._center_sprite(self.sprite_orientation - rotation)
         self.is_rotated = True
 
     def _sprite_image(self) -> pygame.Surface:

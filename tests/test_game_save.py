@@ -144,6 +144,9 @@ class FakeGame(GameSaveMixin):
         self.death_feedback = SimpleNamespace(
             clear=lambda: self.calls.append("death_feedback.clear")
         )
+        self.shot_smoke = SimpleNamespace(
+            clear=lambda: self.calls.append("shot_smoke.clear")
+        )
         self.life_lost_feedback = SimpleNamespace(
             clear=lambda: self.calls.append("life_lost_feedback.clear")
         )
@@ -404,6 +407,7 @@ def test_load_and_new_game_share_the_start_of_a_run_in_the_same_order(
         "bomb_impacts.clear",
         "hit_feedback.clear",
         "death_feedback.clear",
+        "shot_smoke.clear",
         "life_lost_feedback.clear",
         "path_arrows.reset",
     ]

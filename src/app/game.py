@@ -85,6 +85,7 @@ from ui.death_feedback import DeathFeedback
 from ui.hit_feedback import HitFeedback
 from ui.debug_borders import count_lines, draw_world_borders
 from ui.range_area import RangeArea
+from ui.shot_smoke import ShotSmoke
 from ui.kill_feedback import KillFeedback
 from ui.spend_feedback import SpendFeedback
 from ui.life_lost_feedback import LifeLostFeedback
@@ -485,6 +486,7 @@ class Game(
         self.hit_feedback: HitFeedback = HitFeedback(
             rng=rng(), reduce_flashing=self.toggles["reduce_flashing"]
         )
+        self.shot_smoke: ShotSmoke = ShotSmoke()
         self.range_area = RangeArea()
         self.death_feedback: DeathFeedback = DeathFeedback(
             self.audio.play_sfx,

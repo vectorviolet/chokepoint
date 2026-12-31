@@ -93,6 +93,8 @@ class FakeContext:
         self.bombs_landed = []
         self.hits = []  # (target, hit_from) per target_hit()
         self.destroyed = []  # towers per tower_destroyed()
+        self.cannon_shots = []  # towers per cannon_fired()
+        self.missile_moves = []  # missiles per missile_moved()
 
     def increase_money(self, amount: int) -> None:
         self.money_earned += amount
@@ -109,6 +111,12 @@ class FakeContext:
 
     def tower_destroyed(self, tower) -> None:
         self.destroyed.append(tower)
+
+    def cannon_fired(self, tower) -> None:
+        self.cannon_shots.append(tower)
+
+    def missile_moved(self, missile) -> None:
+        self.missile_moves.append(missile)
 
 
 @pytest.fixture(autouse=True)

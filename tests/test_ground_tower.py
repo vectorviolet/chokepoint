@@ -3,7 +3,7 @@ from pygame.math import Vector2
 
 from gameplay.combat.projectile import MuzzleFlash, Projectile
 from gameplay.towers import TowerFactory
-from gameplay.towers.ground_tower import BARREL_FORWARD, BARREL_SPREAD
+from gameplay.towers.turret_shape import turret_shape
 
 MAP_WIDTH = 3008
 
@@ -165,11 +165,12 @@ def test_muzzle_positions_are_offset_forward_and_split_laterally(tower_config, a
     tower.barrel_angle = 0.0  # drawn straight along +x
 
     (p1, deals1), (p2, deals2) = tower._muzzle_positions()
+    shape = turret_shape(1, 1)
 
-    assert p1.x == pytest.approx(tower.position.x + BARREL_FORWARD)
-    assert p2.x == pytest.approx(tower.position.x + BARREL_FORWARD)
-    assert p1.y == pytest.approx(tower.position.y + BARREL_SPREAD)
-    assert p2.y == pytest.approx(tower.position.y - BARREL_SPREAD)
+    assert p1.x == pytest.approx(tower.position.x + shape.flash_center)
+    assert p2.x == pytest.approx(tower.position.x + shape.flash_center)
+    assert p1.y == pytest.approx(tower.position.y + shape.barrel_spread)
+    assert p2.y == pytest.approx(tower.position.y - shape.barrel_spread)
     assert deals1 is True
     assert deals2 is False
 
@@ -182,6 +183,6 @@ def test_muzzle_positions_single_barrel_for_a_non_twin_tower(tower_config, asset
 
     assert len(positions) == 1
     (pos, deals) = positions[0]
-    assert pos.x == pytest.approx(tower.position.x + BARREL_FORWARD)
+    assert pos.x == pytest.approx(tower.position.x + turret_shape(3, 1).flash_center)
     assert pos.y == pytest.approx(tower.position.y)
     assert deals is True

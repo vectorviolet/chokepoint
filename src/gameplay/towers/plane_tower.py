@@ -25,7 +25,6 @@ _scaled_images: dict[tuple[pygame.Surface, float], pygame.Surface] = {}
 
 
 class PlaneTower(BaseTower):
-    draws_own_bullets = True  # bombs fall from under the plane, not over it
     # Flies over the map: selected by a click on its sprite (not its tile),
     # with no sell/upgrade buttons (`has_actions`) -- planes upgrade together
     # (the air strike's Bombs track).

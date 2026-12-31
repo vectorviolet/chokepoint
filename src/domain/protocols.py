@@ -52,6 +52,15 @@ class IGameContext(Protocol):
         tick); shows its death effect. Cosmetic only."""
         ...
 
+    def cannon_fired(self, tower) -> None:
+        """The cannon `tower` just fired (once per shot, not per barrel); shows
+        its smoke. Cosmetic only."""
+        ...
+
+    def missile_moved(self, missile) -> None:
+        """`missile` flew on this tick; shows its smoke trail. Cosmetic only."""
+        ...
+
 
 @runtime_checkable
 class ArmedEnemy(Protocol):

@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING
 import pygame
 from pygame.math import Vector2
 
-from domain.game_state import MISSILE_TYPE
+from domain.game_state import CANNON_TYPE, MISSILE_TYPE
 from gameplay.combat.shots import (
     discard_shot,
     is_out_of_bounds,
@@ -54,6 +54,10 @@ class Projectile(RotatableObject):
         self.tower = tower
         self.damage = tower.damage
         self._velocity = Vector2(0, 0)
+        # For its smoke only (ui.shot_smoke), not saved: how far behind the
+        # position the flame ends, and how far the trail has come.
+        self.tail_length = 0.0
+        self.smoked_to: Vector2 | None = None
         if tower.tower_type == MISSILE_TYPE:
             self._attach_trail_flame(tower)
 
@@ -83,6 +87,7 @@ class Projectile(RotatableObject):
         )
         composite.blit(flame, flame_rect)
         composite.blit(missile, missile_rect)
+        self.tail_length = canvas_w / 2 - composite.get_bounding_rect().left
 
         # Registered under the current state (not only shown by the renderer),
         # so a later set_state() can't bring back the bare missile.
@@ -115,6 +120,7 @@ class Projectile(RotatableObject):
             return
 
         self._move(distance, ctx.speed)
+        ctx.missile_moved(self)  # cosmetic: its smoke trail
 
     def to_save(self, ctx: "IGameContext") -> dict:
         """What a save file keeps of this missile; who fired it is added by
@@ -198,6 +204,8 @@ class MuzzleFlash(RotatableObject):
                     self.damage, ctx, self.tower, self.tower.position
                 )
             self._damage_dealt = True
+            if self.tower.tower_type == CANNON_TYPE:
+                ctx.cannon_fired(self.tower)  # cosmetic: smoke, once per shot
 
         if ctx.time_ms - self._created_at > self.FLASH_DURATION_MS:
             discard_shot(self.tower.bullets, self)

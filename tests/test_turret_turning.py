@@ -15,7 +15,8 @@ from gameplay.rotatable_object import (
     wrap_angle,
 )
 from gameplay.towers import TowerFactory
-from gameplay.towers.ground_tower import BARREL_FORWARD, TURN_RATE_DEG_PER_S
+from gameplay.towers.ground_tower import TURN_RATE_DEG_PER_S
+from gameplay.towers.turret_shape import turret_shape
 from util.constants import TICK_MS
 
 MAP_WIDTH = 3008
@@ -211,7 +212,7 @@ def test_a_tower_that_never_aimed_keeps_its_sprite(tower_config, assets):
 
 
 def test_the_drawn_sprite_keeps_its_center(tower_config, assets):
-    tower = make_tower(tower_config, assets)
+    tower = make_tower(tower_config, assets, tower_type=2)  # no forward shift
     for angle in range(-180, 180, 7):
         tower.rotate_to_angle_cached(angle)
         assert tower.rect.center == (int(tower.position.x), int(tower.position.y))
@@ -290,13 +291,15 @@ def test_upgrade_keeps_the_barrel_angle(tower_config, assets):
 # ── muzzle flashes and damage ────────────────────────────────────────────────
 
 
-def test_muzzle_flash_sits_at_the_drawn_barrel_tip(tower_config, assets):
+def test_muzzle_flash_starts_at_the_drawn_barrel_tip(tower_config, assets):
     tower = make_tower(tower_config, assets, tower_type=3)  # single barrel
     tower.barrel_angle = 0.0
     target = FakeEnemy(tower.position + Vector2(0, 100))  # below, not along +x
     tower._shoot(target)
     flash = tower.bullets[0]
-    assert flash.position.x == pytest.approx(tower.position.x + BARREL_FORWARD)
+    assert flash.position.x == pytest.approx(
+        tower.position.x + turret_shape(3, 1).flash_center
+    )
     assert flash.position.y == pytest.approx(tower.position.y)
     assert flash.target is target
 

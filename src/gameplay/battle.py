@@ -19,6 +19,9 @@ simulation. A subclass provides the state it operates on:
     death_feedback    a ui.death_feedback.DeathFeedback, or None: a killed
                       enemy's or destroyed tower's explosion (with the
                       bomb explosions); the owner updates and clears it
+    shot_smoke        a ui.shot_smoke.ShotSmoke, or None: the smoke of firing
+                      cannons and flying missiles, on game time (drawn over the
+                      ground towers, under their shots); the owner clears it
 
 and may override the two hooks below for its own rules. It also satisfies
 domain.protocols.IGameContext, which projectiles and tanks are updated with.
@@ -55,6 +58,7 @@ if TYPE_CHECKING:
     from ui.death_feedback import DeathFeedback
     from ui.hit_feedback import HitFeedback
     from ui.range_area import RangeArea
+    from ui.shot_smoke import ShotSmoke
 
 
 class OrphanShot:
@@ -106,6 +110,7 @@ class BattleSimulation:
     bomb_impacts: BombImpactFeedback | None = None
     hit_feedback: HitFeedback | None = None
     death_feedback: DeathFeedback | None = None
+    shot_smoke: ShotSmoke | None = None
     # The merged range area drawn while placing (the game has one, the menu
     # demo never shows it).
     range_area: RangeArea | None = None
@@ -173,6 +178,18 @@ class BattleSimulation:
         Cosmetic only."""
         if self.death_feedback is not None:
             self.death_feedback.tower_destroyed(tower.position)
+
+    def cannon_fired(self, tower) -> None:
+        """A cannon fired: smoke at its barrel's tip. Cosmetic only."""
+        if self.shot_smoke is not None:
+            self.shot_smoke.cannon_fired(
+                tower.barrel_tip(), tower.barrel_direction(), self.time_ms
+            )
+
+    def missile_moved(self, missile) -> None:
+        """A missile flew on: its smoke trail. Cosmetic only."""
+        if self.shot_smoke is not None:
+            self.shot_smoke.missile_moved(missile, self.time_ms)
 
     def target_hit(self, target, hit_from) -> None:
         """An enemy or tower took a hit (its damage is dealt or about to be):
@@ -434,14 +451,6 @@ class BattleSimulation:
 
     # ── rendering ─────────────────────────────────────────────────────────────
 
-    def _draw_tower(self, tower, surface: pygame.Surface, camera) -> None:
-        tower.draw(self.game_state, camera, surface)
-        if self.hit_feedback is not None:
-            self.hit_feedback.draw_flash(surface, camera, tower)
-        if not tower.draws_own_bullets:
-            for bullet in tower.bullets:
-                camera.draw(surface, bullet)
-
     # A hook: the game overrides it.
     def _show_placement_ranges(self) -> bool:  # noqa: PLR6301
         """True while the ground towers' merged range area is shown (the game,
@@ -457,9 +466,9 @@ class BattleSimulation:
     def _draw_battle(self, surface: pygame.Surface, camera) -> None:
         """Terrain, then the merged range
         area of the ground towers if _show_placement_ranges(), then the ground
-        marks, then ground towers and
-        their bullets, then enemies and theirs (a hit one's flash right over
-        it), then bomb and death explosions and hit sparks, then planes over
+        marks, then the ground towers (every platform, then every turret),
+        the smoke of their shots and the shots, then enemies and theirs (a hit
+        one's flash right over it), then bomb and death explosions and hit sparks, then planes over
         all of them (they fly), then every HP bar on top so neither fire nor
         a plane hides one."""
         self.tilemap.draw(surface, camera)
@@ -500,20 +509,31 @@ class BattleSimulation:
             )
 
     def _draw_ground_towers(self, surface: pygame.Surface, camera) -> None:
-        """The planes come after the explosions. The selected tower (its range
-        ring), one that flashes and one with shots are drawn by _draw_tower();
-        the painter draws all others, in the same order."""
+        """The towers, then their smoke, then their shots: a turret, a muzzle
+        flash and a missile reach over the next tower. The planes come after
+        the explosions."""
         if self._tower_painter is None:
             self._tower_painter = TowerPainter()
-        hits = self.hit_feedback
         self._tower_painter.draw(
             surface,
             camera,
             self.towers,
             selected=self.game_state.selected_tower,
-            flashing=hits.flashing_ids() if hits is not None else set(),
-            draw_alone=self._draw_tower,
+            hit_feedback=self.hit_feedback,
         )
+        if self.shot_smoke is not None:
+            self.shot_smoke.draw(surface, camera, self.time_ms)
+        # A map full of cannons has flashes everywhere: only those in view.
+        clip = surface.get_clip()
+        view = pygame.Rect(
+            camera.screen_to_world(clip.topleft),
+            (clip.width / camera.scale, clip.height / camera.scale),
+        ).inflate(4, 4)  # rounding
+        for tower in self.towers:
+            if tower.bullets and not tower.is_flying:
+                for bullet in tower.bullets:
+                    if view.colliderect(bullet.rect):
+                        camera.draw(surface, bullet)
 
     def _draw_enemies(self, surface: pygame.Surface, camera) -> None:
         for enemy in self.enemies:
@@ -538,7 +558,7 @@ class BattleSimulation:
     def _draw_planes(self, surface: pygame.Surface, camera) -> None:
         for tower in self.towers:
             if tower.is_flying:
-                self._draw_tower(tower, surface, camera)
+                tower.draw(self.game_state, camera, surface)  # with its bombs
 
     def _draw_hp_bars(self, surface: pygame.Surface, camera) -> None:
         selected = self.game_state.selected_tower

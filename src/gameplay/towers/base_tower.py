@@ -21,9 +21,6 @@ WRECK_SELL_REFUND = 0.3
 
 
 class BaseTower(RotatableObject):
-    # False: the battle draws this tower's bullets over it. A tower that
-    # layers its own (the plane, with bombs under it) sets True.
-    draws_own_bullets = False
     # True for a tower that flies (the plane): it's clicked by its sprite,
     # not its tile, and has no sell/upgrade buttons (see `has_actions`).
     is_flying = False
@@ -37,16 +34,17 @@ class BaseTower(RotatableObject):
         assets,
         audio: "SfxPlayer",
     ) -> None:
+        # Before super(): where a turret's sprite is drawn depends on them.
+        self.tower_type = tower_type
+        self.level = 1
         super().__init__(
             assets.image_path(f"tower_{tower_type}_lvl1"),
             Vector2(col * TILE_SIZE + HALF_TILE, row * TILE_SIZE + HALF_TILE),
         )
         self.assets = assets
         self.audio = audio
-        self.tower_type = tower_type
         self.row = row
         self.col = col
-        self.level = 1
         self._config = config
         self.last_reload_time: float = 0
         self.bullets: list = []
@@ -162,7 +160,7 @@ class BaseTower(RotatableObject):
         self.kills = saved.get("kills", 0)
         self.money_earned = saved.get("money_earned", 0)
         self.position = Vector2(saved["position"])
-        self.rect.center = self.position
+        self._center_sprite()
 
     def start_reload(self, now: float) -> None:
         """Waits a full reload from `now`: a loaded tower, as reload times

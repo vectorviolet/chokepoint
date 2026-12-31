@@ -6,23 +6,16 @@ from pygame.math import Vector2
 
 from pygamine import angle_of_delta
 from gameplay.rotatable_object import RotatableObject, turn_toward, wrap_angle
-from domain.game_state import (
-    CANNON_TYPE,
-    GUN_TYPE,
-    MUZZLE_FLASH_TYPES,
-    GameState,
-    TowerConfig,
-)
+from domain.game_state import MUZZLE_FLASH_TYPES, GameState, TowerConfig
 from gameplay.combat.projectile import MuzzleFlash, Projectile
 from gameplay.combat.targeting import EnemyGrid
 from gameplay.towers.base_tower import BaseTower
+from gameplay.towers.turret_shape import turret_shape
 from util.constants import TICK_MS
 
 if TYPE_CHECKING:
     from pygamine.ui_widgets.menu_controller import SfxPlayer
 
-BARREL_FORWARD = 26  # px from tower center to barrel tip along aim direction
-BARREL_SPREAD = 8  # px lateral offset from center for twin-barrel towers
 # How fast the drawn barrel turns toward its target, in degrees per second of
 # game time (so pause freezes it and x2/x4 speed it up). Cosmetic only: aim,
 # firing and damage don't wait for it, and a shot fired mid-turn flashes at
@@ -95,6 +88,7 @@ class GroundTower(BaseTower):
 
     # Draws through the camera, unlike GameObject.draw() (mypy: override).
     def draw(self, game_state: GameState, camera, surface: pygame.Surface) -> None:  # type: ignore[override]
+        """The tower by itself. In a battle ui.tower_painter draws them all."""
         camera.draw(surface, self.platform)
         if self.is_destroyed():
             return  # a wreck: the base alone, with no turret and no range ring
@@ -147,6 +141,9 @@ class GroundTower(BaseTower):
 
     # ── private ───────────────────────────────────────────────────────────────
 
+    def _sprite_shift(self) -> float:
+        return turret_shape(self.tower_type, self.level).shift
+
     def _turn_barrel(self, elapsed_ms: float) -> None:
         aim = self.aim_angle
         if aim is None:
@@ -167,9 +164,17 @@ class GroundTower(BaseTower):
     def has_twin_barrels(self) -> bool:
         """Whether it fires from two barrels: the gun always does, the cannon
         once upgraded to its last level."""
-        return self.tower_type == GUN_TYPE or (
-            self.tower_type == CANNON_TYPE and self.level == 2
-        )
+        return turret_shape(self.tower_type, self.level).barrel_spread > 0
+
+    def barrel_direction(self) -> Vector2:
+        """The way the barrel is drawn pointing, of length 1."""
+        radians = math.radians(self.barrel_angle)
+        return Vector2(math.cos(radians), math.sin(radians))
+
+    def barrel_tip(self) -> Vector2:
+        """Where the barrel ends as drawn (between the two of a twin one)."""
+        tip = turret_shape(self.tower_type, self.level).tip
+        return self.position + self.barrel_direction() * tip
 
     def _is_attack_ready(self) -> bool:
         return self.now - self.last_reload_time > self.speed
@@ -187,17 +192,13 @@ class GroundTower(BaseTower):
         self.last_reload_time = self.now
 
     def _muzzle_positions(self) -> list[tuple[Vector2, bool]]:
-        """The barrel tips as drawn (along barrel_angle, not straight at the
-        target): where the muzzle flashes appear. The first deals the
-        damage; the flashes' positions don't affect it."""
-        rad = math.radians(self.barrel_angle)
-        fwd = Vector2(math.cos(rad), math.sin(rad))
-        perp = Vector2(-fwd.y, fwd.x)
-        tip = self.position + fwd * BARREL_FORWARD
-
-        if self.has_twin_barrels:
-            return [
-                (tip + perp * BARREL_SPREAD, True),
-                (tip - perp * BARREL_SPREAD, False),
-            ]
-        return [(tip, True)]
+        """The centers of the muzzle flashes, each starting at its barrel's tip
+        as drawn (along barrel_angle, not straight at the target). The first
+        deals the damage; the flashes' positions don't affect it."""
+        shape = turret_shape(self.tower_type, self.level)
+        forward = self.barrel_direction()
+        center = self.position + forward * shape.flash_center
+        if not self.has_twin_barrels:
+            return [(center, True)]
+        side = Vector2(-forward.y, forward.x) * shape.barrel_spread
+        return [(center + side, True), (center - side, False)]

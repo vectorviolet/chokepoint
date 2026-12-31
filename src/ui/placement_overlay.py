@@ -13,6 +13,7 @@ from pygamine import ALPHA_BLIT, AssetManager, Camera, PanelManager
 from app.key_bindings import TOWER_ACTIONS, KeyBindings
 from app.key_names import key_label
 from domain.game_state import GROUND_TOWER_TYPES, GameState, TowerConfig
+from gameplay.towers.turret_shape import turret_shape
 from ui.keycaps import fit_text
 from ui.range_ring import draw_range_ring
 from util.constants import HALF_TILE, TILE_SIZE
@@ -173,7 +174,11 @@ class PlacementOverlay:
         """The tower's picture on its tile, tinted red if it can't be built."""
         images = self._blocked_tower_images if tile_blocked else self._tower_images
         scaled_tower = self._camera.scale_image(images[index])
-        cell_top_left = self._camera.world_to_screen((col * TILE_SIZE, row * TILE_SIZE))
+        # The turret stands where it will once built (its barrel to the right).
+        shift = turret_shape(index + 1, 1).shift
+        cell_top_left = self._camera.world_to_screen(
+            (col * TILE_SIZE + shift, row * TILE_SIZE)
+        )
         surface.blit(scaled_tower, cell_top_left)
 
     def _draw_preview_ring(
