@@ -40,12 +40,13 @@ jobs:
       # buy 4.06, heavy 8.67; a 4-core ubuntu-latest, Python 3.12). Before
       # that day the rows measured 1024x768 (#266). Runs of the same commit
       # differ by up to 2.7x between shared runners, so this only catches big
-      # regressions.
+      # regressions. The full map's scenes came with #303 (five runs on
+      # 2026-12-31: full 12.45, full_out 12.78).
       - name: Benchmark
         env:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
-          CEILINGS: menu=10,game=8,buy=12,heavy=26
+          CEILINGS: menu=10,game=8,buy=12,heavy=26,full=38,full_out=38
         run: |
           set -o pipefail
           status=0

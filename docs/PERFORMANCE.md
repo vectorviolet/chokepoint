@@ -354,7 +354,8 @@ Frame time is noisy, so two guards sit beside the benchmark:
 - `.github/workflows/perf.yml` runs the benchmark on a GitHub runner after each push to main and
   on demand (Actions > Frame time > Run workflow), prints the table in the job summary and fails
   above a loose mean ceiling per scene (about 3x the median of five runner runs at 1920x1080 on
-  2026-12-27, mean ms: menu 3.18, game 2.46, buy 4.06, heavy 8.67). It is not a required check and
+  2026-12-27, mean ms: menu 3.18, game 2.46, buy 4.06, heavy 8.67; on 2026-12-31: full 12.45,
+  full_out 12.78). It is not a required check and
   not in `ci.yml`.
 
 After the second round (2026-12-05, same machine, 1920x1080, mean / worst 1%, ms):
