@@ -26,6 +26,7 @@ from gameplay.battle import BattleSimulation
 from gameplay.path_geometry import tiles_near_path
 from ui.bomb_impact_feedback import BombImpactFeedback, ExplosionFrames
 from ui.death_feedback import DeathFeedback
+from ui.shot_smoke import ShotSmoke
 from ui.hit_feedback import HitFeedback
 from gameplay.combat.wave_manager import WaveManager
 from pygamine import Camera
@@ -113,6 +114,8 @@ class MenuDemo(BattleSimulation):
             frames=explosion_frames,
             reduce_flashing=reduce_flashing,
         )
+
+        self.shot_smoke: ShotSmoke = ShotSmoke()
 
         self.view = Rect(0, 0, *size)
         self.camera = Camera(self.view, tilemap.map_width, tilemap.map_height)
@@ -210,6 +213,7 @@ class MenuDemo(BattleSimulation):
         self.bomb_impacts.clear()  # bombs that landed while pre-warming
         self.hit_feedback.clear()  # and hits
         self.death_feedback.clear()  # and deaths
+        self.shot_smoke.clear()  # and smoke, also the run before's
 
         self._camera_target = self._pick_camera_target()
         self._camera_pos = Vector2(self._target_position())

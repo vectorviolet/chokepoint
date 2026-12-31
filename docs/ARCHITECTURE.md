@@ -100,7 +100,7 @@ every glyph.
 
 `BaseTower` is abstract; `GroundTower` covers the gun, missile and cannon, and `PlaneTower`
 the plane. `TowerFactory.create()` returns the right subclass, and stats come from
-`config/towers.yaml` through `TowerConfig`. Missiles are homing `Projectile`s, guns and cannons
+`config/towers.yaml` through `TowerConfig`. Missiles are homing `Projectile`s that start from their place on the launcher (`MissileRack`), guns and cannons
 hit instantly with a `MuzzleFlash`, and planes drop `Bomb`s with splash damage. Shots already in
 flight keep flying, and credit their source, after the tower that fired them is sold or
 destroyed.
@@ -108,8 +108,8 @@ destroyed.
 Targeting uses per-tick spatial grids (`src/gameplay/combat/targeting.py`): an `EnemyGrid` for
 towers looking for the nearest enemy and a `TowerGrid` for armed tanks looking for a tower. They
 must pick exactly what a full scan would, which `tests/test_targeting.py` checks against the
-straightforward algorithms. `ui/tower_painter.py` draws the ground towers in batches, with the
-picture that drawing them one by one would give. Projectiles never import `Game`: they talk to it through the
+straightforward algorithms. `ui/tower_painter.py` draws the ground towers in batches: every
+platform, then every turret, each where the tower's own `draw()` would put it. Projectiles never import `Game`: they talk to it through the
 `IGameContext` protocol.
 
 ## Config files

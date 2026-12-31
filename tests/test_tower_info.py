@@ -123,7 +123,7 @@ def test_fire_rate_is_shots_per_second_from_the_reload_time():
 
 
 def test_stat_texts_preview_every_stat_an_upgrade_changes(tower_config, assets):
-    tower = make_tower(tower_config, assets, 2)  # missile: 40 dmg -> 70 dmg
+    tower = make_tower(tower_config, assets, 2)  # missile: 40 dmg -> 35 dmg
     tower.hp = 50
     tower.kills = 7
     tower.money_earned = 120
@@ -133,9 +133,9 @@ def test_stat_texts_preview_every_stat_an_upgrade_changes(tower_config, assets):
     assert texts["title"] == "Level 1 / 3"
     assert texts["kills"] == "7"
     assert texts["earned"] == "120 $"
-    assert texts["damage"] == f"40 {ARROW} 70"
+    assert texts["damage"] == f"40 {ARROW} 35"
     assert texts["range"] == f"3 {ARROW} 3.5 tiles"  # 192 px -> 224 px
-    assert texts["fire_rate"] == f"0.83 {ARROW} 1.00/s"  # 1200 ms -> 1000 ms
+    assert texts["fire_rate"] == f"0.83 {ARROW} 2.00/s"  # 1200 ms -> 500 ms
     assert texts["hp"] == f"50 / 80 {ARROW} 120"
 
 
@@ -145,9 +145,9 @@ def test_stat_texts_hide_previews_at_max_level(tower_config, assets):
     texts = stat_texts(tower)
 
     assert texts["title"] == "Level 3 / 3  (max)"
-    assert texts["damage"] == "120"
+    assert texts["damage"] == "60"
     assert texts["range"] == "4 tiles"
-    assert texts["fire_rate"] == "1.11/s"
+    assert texts["fire_rate"] == "2.22/s"
     assert texts["hp"] == "180 / 180"
     assert not any(ARROW in text for text in texts.values())
 
@@ -240,7 +240,7 @@ def test_clicking_a_tower_opens_its_panel(game, placed):
     assert all(obj.active for obj in info_objects(game) if obj is not maxed)
     assert not maxed.active  # it can still be upgraded
     value = game.panel_manager["game"]["tower_info_damage_value"]
-    assert value.text == f"40 {ARROW} 70"
+    assert value.text == f"40 {ARROW} 35"
 
 
 def test_clicking_elsewhere_closes_the_panel(game, placed):
@@ -280,7 +280,7 @@ def test_upgrading_keeps_the_panel_open_and_updates_the_previews(game, placed):
     assert placed.level == 2
     assert game.tower_info.tower is placed
     value = game.panel_manager["game"]["tower_info_damage_value"]
-    assert value.text == f"70 {ARROW} 120"
+    assert value.text == f"35 {ARROW} 60"
 
 
 def test_the_panel_closes_when_its_tower_leaves_the_field(game, placed):

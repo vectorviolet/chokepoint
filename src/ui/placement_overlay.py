@@ -13,6 +13,7 @@ from pygamine import ALPHA_BLIT, AssetManager, Camera, PanelManager
 from app.key_bindings import TOWER_ACTIONS, KeyBindings
 from app.key_names import key_label
 from domain.game_state import GROUND_TOWER_TYPES, GameState, TowerConfig
+from gameplay.towers.turret_picture import turret_picture
 from ui.keycaps import fit_text
 from ui.range_ring import draw_range_ring
 from util.constants import HALF_TILE, TILE_SIZE
@@ -77,8 +78,7 @@ class PlacementOverlay:
         self._block = assets.get_image("tile_block")
         self._enable = assets.get_image("tile_enable")
         self._tower_images = [
-            assets.get_image(f"tower_{tower_type}_lvl1")
-            for tower_type in GROUND_TOWER_TYPES
+            turret_picture(assets, tower_type, 1) for tower_type in GROUND_TOWER_TYPES
         ]
         self._blocked_tower_images = [
             _tinted(image, BLOCKED_TINT) for image in self._tower_images
@@ -159,7 +159,8 @@ class PlacementOverlay:
         mx, my = mouse_pos
         old_clip = surface.get_clip()
         surface.set_clip(None)
-        surface.blit(self._tower_images[index], (mx - HALF_TILE, my - HALF_TILE))
+        image = self._tower_images[index]
+        surface.blit(image, image.get_rect(center=(mx, my)))
         surface.set_clip(old_clip)
 
     def _draw_tile_preview(
@@ -173,8 +174,11 @@ class PlacementOverlay:
         """The tower's picture on its tile, tinted red if it can't be built."""
         images = self._blocked_tower_images if tile_blocked else self._tower_images
         scaled_tower = self._camera.scale_image(images[index])
-        cell_top_left = self._camera.world_to_screen((col * TILE_SIZE, row * TILE_SIZE))
-        surface.blit(scaled_tower, cell_top_left)
+        # The turret stands where it will once built (its barrel to the right).
+        x, y = self._camera.world_to_screen(
+            (col * TILE_SIZE + HALF_TILE, row * TILE_SIZE + HALF_TILE)
+        )
+        surface.blit(scaled_tower, scaled_tower.get_rect(center=(int(x), int(y))))
 
     def _draw_preview_ring(
         self, surface: pygame.Surface, row: int, col: int, tile_blocked: bool

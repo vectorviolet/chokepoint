@@ -21,9 +21,6 @@ WRECK_SELL_REFUND = 0.3
 
 
 class BaseTower(RotatableObject):
-    # False: the battle draws this tower's bullets over it. A tower that
-    # layers its own (the plane, with bombs under it) sets True.
-    draws_own_bullets = False
     # True for a tower that flies (the plane): it's clicked by its sprite,
     # not its tile, and has no sell/upgrade buttons (see `has_actions`).
     is_flying = False
@@ -44,9 +41,9 @@ class BaseTower(RotatableObject):
         self.assets = assets
         self.audio = audio
         self.tower_type = tower_type
+        self.level = 1
         self.row = row
         self.col = col
-        self.level = 1
         self._config = config
         self.last_reload_time: float = 0
         self.bullets: list = []
@@ -284,6 +281,11 @@ class BaseTower(RotatableObject):
     def should_remove(self) -> bool:  # noqa: PLR6301
         """Whether the battle drops it by itself. A ground tower never: at 0 HP
         it stays as a wreck."""
+        return False
+
+    def is_covering(self, missile) -> bool:  # noqa: PLR6301
+        """Whether its turret is drawn over `missile`, one of its own (see
+        GroundTower)."""
         return False
 
     def get_blocking_position(self) -> tuple | None:

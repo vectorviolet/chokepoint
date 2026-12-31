@@ -17,6 +17,7 @@ from gameplay.combat.enemy_factory import create_enemy
 from gameplay.combat.projectile import Bomb, LostTarget, MuzzleFlash, Projectile
 from gameplay.combat.tank import TankBullet
 from gameplay.towers import TowerFactory
+from pygamine import angle_of_delta
 from util.constants import HALF_TILE, TICK_MS, TILE_SIZE
 
 RAPID, MISSILE, CANNON, PLANE = 1, 2, 3, 4
@@ -79,7 +80,17 @@ def tower(game, tower_type, cell, level=1, loaded=True):
     )
     built.last_reload_time = -NEVER if loaded else NEVER
     game.towers.append(built)
+    take_aim(game)
     return built
+
+
+def take_aim(game) -> None:
+    """Every ground tower already points at its nearest enemy, so a loaded one
+    fires on the next tick."""
+    for t in game.towers:
+        if game.enemies and not t.is_flying:
+            near = min(game.enemies, key=lambda e: t.position.distance_to(e.position))
+            t.barrel_angle = angle_of_delta(near.position - t.position)
 
 
 def enemy(game, enemy_id, enemy_type=SOLDIER, offset=0, hp=10**6):
@@ -96,6 +107,7 @@ def enemy(game, enemy_id, enemy_type=SOLDIER, offset=0, hp=10**6):
     made.rect.center = made.position
     made.hp = hp
     game.enemies.append(made)
+    take_aim(game)
     game.wave_manager._count_all_time = max(game.wave_manager._count_all_time, enemy_id)
     return made
 
@@ -730,4 +742,5 @@ def test_a_built_or_repaired_tower_is_still_ready_at_once(new_game, standing):
     missile = game.towers[0]
     missile.decrease_hp(missile.hp, game)
     missile.repair()
+    take_aim(game)  # it faces right again
     assert fire(game, 1)[Projectile] == [1]

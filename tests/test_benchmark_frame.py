@@ -56,6 +56,7 @@ def test_benchmark_times_every_scene_and_leaves_real_saves_unchanged(
         "select",
         "full",
         "full_out",
+        "launchers",
     ]
     assert all(r["mean"] > 0 and r["worst1"] >= r["mean"] for r in results)
     out = capsys.readouterr().out

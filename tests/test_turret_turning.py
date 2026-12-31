@@ -1,12 +1,13 @@
 """Smooth turret turning (issue #83): the drawn barrel eases toward its
-target at TURN_RATE_DEG_PER_S of game time, while aim, firing and damage
-stay exactly as before (the turn is cosmetic)."""
+target at its `turn_rate`, in game time, and a loaded tower fires once it
+points there (#305)."""
+
+import math
 
 import pytest
 from pygame.math import Vector2
 
 from domain.game_state import GameState
-from gameplay.combat.projectile import MuzzleFlash
 from gameplay import rotatable_object
 from gameplay.rotatable_object import (
     cached_rotation,
@@ -15,7 +16,12 @@ from gameplay.rotatable_object import (
     wrap_angle,
 )
 from gameplay.towers import TowerFactory
-from gameplay.towers.ground_tower import BARREL_FORWARD, TURN_RATE_DEG_PER_S
+from gameplay.towers.ground_tower import (
+    AIM_AHEAD_PX,
+    FIRING_TOLERANCE_DEG,
+)
+from gameplay.towers.turret_shape import turret_shape
+from util.config_loader import parse_turn_rate
 from util.constants import TICK_MS
 
 MAP_WIDTH = 3008
@@ -143,7 +149,7 @@ def test_barrel_turns_at_the_turn_rate_per_second_of_game_time(tower_config, ass
     for _ in range(ticks):
         tick(tower, gs, [enemy])
 
-    expected = TURN_RATE_DEG_PER_S * ticks * TICK_MS / 1000
+    expected = tower.turn_rate * ticks * TICK_MS / 1000
     assert tower.barrel_angle - start == pytest.approx(expected)
 
 
@@ -211,7 +217,7 @@ def test_a_tower_that_never_aimed_keeps_its_sprite(tower_config, assets):
 
 
 def test_the_drawn_sprite_keeps_its_center(tower_config, assets):
-    tower = make_tower(tower_config, assets)
+    tower = make_tower(tower_config, assets, tower_type=2)  # no forward shift
     for angle in range(-180, 180, 7):
         tower.rotate_to_angle_cached(angle)
         assert tower.rect.center == (int(tower.position.x), int(tower.position.y))
@@ -269,7 +275,7 @@ def test_a_tower_built_mid_run_turns_rather_than_snaps(tower_config, assets):
     gs = make_state()
     gs.time_ms = 400_000.0
     tick(tower, gs, [enemy])
-    one_tick = TURN_RATE_DEG_PER_S * TICK_MS / 1000
+    one_tick = tower.turn_rate * TICK_MS / 1000
     assert tower.barrel_angle == pytest.approx(one_tick)
 
 
@@ -279,8 +285,7 @@ def test_upgrade_keeps_the_barrel_angle(tower_config, assets):
     gs = make_state()
     for _ in range(200):
         tick(tower, gs, [enemy])
-    tower.level = 2
-    tower.load(assets.image_path("tower_2_lvl2"))  # as upgrade() does
+    tower.set_level(2)  # as upgrade() does
     assert tower.is_rotated is False
     tick(tower, gs, [enemy])
     assert tower.is_rotated is True
@@ -290,40 +295,173 @@ def test_upgrade_keeps_the_barrel_angle(tower_config, assets):
 # ── muzzle flashes and damage ────────────────────────────────────────────────
 
 
-def test_muzzle_flash_sits_at_the_drawn_barrel_tip(tower_config, assets):
+def test_muzzle_flash_starts_at_the_drawn_barrel_tip(tower_config, assets):
     tower = make_tower(tower_config, assets, tower_type=3)  # single barrel
     tower.barrel_angle = 0.0
     target = FakeEnemy(tower.position + Vector2(0, 100))  # below, not along +x
     tower._shoot(target)
     flash = tower.bullets[0]
-    assert flash.position.x == pytest.approx(tower.position.x + BARREL_FORWARD)
+    assert flash.position.x == pytest.approx(
+        tower.position.x + turret_shape(3, 1).flash_center
+    )
     assert flash.position.y == pytest.approx(tower.position.y)
     assert flash.target is target
 
 
-def test_firing_does_not_wait_for_the_barrel(tower_config, assets):
-    """The shot and damage sequence is the same whichever way the barrel is
-    drawn: a tower facing away fires on the same ticks, at the same
-    targets, for the same damage as one already facing its target."""
-    records = []
-    for start in (90.0, -90.0, 180.0):
-        tower = make_tower(tower_config, assets, tower_type=1)
-        tower.barrel_angle = start
-        a = FakeEnemy(tower.position + Vector2(0, 60))
-        b = FakeEnemy(tower.position + Vector2(-80, 0))
+def first_shot(tower, gs, enemies, ticks=200) -> int | None:
+    """The tick (1 is the first) on which `tower` fires, or None."""
+    for n in range(1, ticks + 1):
+        tick(tower, gs, enemies)
+        if tower.bullets:
+            return n
+    return None
+
+
+@pytest.mark.parametrize("tower_type", (1, 2, 3))
+@pytest.mark.parametrize("speed", (1, 4))
+def test_a_loaded_tower_fires_once_its_barrel_points_at_the_enemy(
+    tower_config, assets, tower_type, speed
+):
+    tower = make_tower(tower_config, assets, tower_type)
+    tower.last_reload_time = -(10**6)
+    enemy = FakeEnemy(tower.position + Vector2(-120, 0))  # right behind it
+    gs = make_state(speed)
+
+    fired = first_shot(tower, gs, [enemy])
+
+    step = tower.turn_rate * TICK_MS * speed / 1000
+    assert fired == math.ceil((180 - FIRING_TOLERANCE_DEG) / step)
+    off = abs(wrap_angle(tower.barrel_angle - 180))
+    assert off <= FIRING_TOLERANCE_DEG
+
+
+def test_a_tower_facing_its_enemy_fires_at_once(tower_config, assets):
+    tower = make_tower(tower_config, assets)
+    tower.last_reload_time = -(10**6)
+    tower.barrel_angle = 90.0 - FIRING_TOLERANCE_DEG
+    assert first_shot(tower, make_state(), [FakeEnemy(tower.position + (0, 50))]) == 1
+
+
+def test_the_reload_starts_at_the_shot_not_before(tower_config, assets):
+    """Waiting for the barrel saves up no shots."""
+    tower = make_tower(tower_config, assets)
+    tower.last_reload_time = -(10**6)
+    gs = make_state()
+    first_shot(tower, gs, [FakeEnemy(tower.position + Vector2(-50, 0))])
+    assert tower.last_reload_time == gs.time_ms
+
+
+def test_a_tower_turns_to_an_enemy_about_to_arrive_but_holds_fire(tower_config, assets):
+    tower = make_tower(tower_config, assets)
+    tower.last_reload_time = -(10**6)
+    gs = make_state()
+    enemy = FakeEnemy(tower.position + Vector2(0, tower.range + AIM_AHEAD_PX - 1))
+    assert first_shot(tower, gs, [enemy]) is None
+    assert tower.barrel_angle == pytest.approx(90)
+
+    enemy.position = tower.position + Vector2(0, tower.range)
+    assert first_shot(tower, gs, [enemy]) == 1  # no wait: it was tracked
+
+
+def test_a_tower_ignores_an_enemy_farther_out(tower_config, assets):
+    tower = make_tower(tower_config, assets)
+    enemy = FakeEnemy(tower.position + Vector2(0, tower.range + AIM_AHEAD_PX + 1))
+    assert first_shot(tower, make_state(), [enemy]) is None
+    assert tower.aim_angle is None
+
+
+def test_an_enemy_in_range_goes_before_a_nearer_one_in_no_range(tower_config, assets):
+    """The cannon's blind spot: what stands in it is not aimed at either."""
+    tower = make_tower(tower_config, assets, tower_type=3)
+    close = FakeEnemy(tower.position + Vector2(-40, 0))
+    arriving = FakeEnemy(tower.position + Vector2(0, tower.range + 10))
+    tick(tower, make_state(), [close, arriving])
+    assert tower.aim_angle == pytest.approx(90)
+
+
+@pytest.mark.parametrize("tower_type, level", ((1, 1), (3, 1), (3, 2)))
+def test_the_flash_stays_on_a_turning_barrel(tower_config, assets, tower_type, level):
+    tower = make_tower(tower_config, assets, tower_type)
+    tower.set_level(level)
+    tower.barrel_angle = 0.0
+    tower._shoot(FakeEnemy(tower.position + Vector2(120, 0)))
+    flashes = list(tower.bullets)
+
+    tower.barrel_angle = 50.0  # it turned to another enemy meanwhile
+    for flash in flashes:
+        flash._damage_dealt = True
+        flash.update(FakeCtx([]))
+
+    expected = [position for position, _ in tower._muzzle_positions()]
+    for flash, position in zip(flashes, expected, strict=True):
+        assert flash.position.distance_to(position) < 1e-6
+        assert flash._rotation_key[1] == -50
+        assert Vector2(flash.rect.center).distance_to(position) <= 1.5
+
+
+def test_a_shot_deals_the_same_damage_wherever_it_waited(tower_config, assets):
+    tower = make_tower(tower_config, assets)
+    enemy = FakeEnemy(tower.position + Vector2(-50, 0))
+    ctx = FakeCtx([enemy])
+    first_shot(tower, make_state(), [enemy])
+    for flash in list(tower.bullets):
+        flash.update(ctx)
+    assert enemy.hits == [tower.damage]
+
+
+@pytest.mark.parametrize("tower_type, level", ((1, 1), (2, 3), (3, 2)))
+@pytest.mark.parametrize("speed", (1, 4))
+def test_a_tower_between_two_lanes_keeps_firing(
+    tower_config, assets, tower_type, level, speed
+):
+    """The nearest enemy is on the other side every 0.15 s, faster than the
+    barrel turns: the tower settles on one instead of swinging back and forth."""
+    tower = make_tower(tower_config, assets, tower_type)
+    tower.set_level(level)
+    left = FakeEnemy(tower.position + Vector2(-120, 0))
+    right = FakeEnemy(tower.position + Vector2(120, 0))
+    gs = make_state(speed)
+    shots = 0
+    while gs.time_ms < 20_000:
+        near, far = (left, right) if int(gs.time_ms / 150) % 2 else (right, left)
+        near.position = (
+            tower.position + (near.position - tower.position).normalize() * 120
+        )
+        far.position = (
+            tower.position + (far.position - tower.position).normalize() * 121
+        )
+        tick(tower, gs, [left, right])
+        shots += len(tower.bullets)
+        tower.bullets.clear()
+    assert shots >= 0.9 * 20_000 / tower.speed
+
+
+def test_a_settled_tower_drops_an_enemy_that_dies_or_leaves(tower_config, assets):
+    for goes in ("dies", "leaves"):
+        tower = make_tower(tower_config, assets)
+        tower.last_reload_time = -(10**6)
         gs = make_state()
-        ctx = FakeCtx([a, b])
-        shots = []
-        for n in range(600):
-            if n == 300:
-                a.position = tower.position + Vector2(0, 150)  # b is now nearest
-            tick(tower, gs, [a, b])
-            ctx.time_ms = gs.time_ms
-            for flash in list(tower.bullets):
-                if isinstance(flash, MuzzleFlash) and not flash._damage_dealt:
-                    shots.append((n, flash.target is a))
-                flash.update(ctx)
-        records.append((shots, a.hits, b.hits))
-    assert records[0][0], "the tower fired"
-    assert {target for _, target in records[0][0]} == {True, False}
-    assert records[0] == records[1] == records[2]
+        first = FakeEnemy(tower.position + Vector2(-50, 0))
+        other = FakeEnemy(tower.position + Vector2(0, 80))
+        enemies = [first, other]
+        tick(tower, gs, enemies)
+        assert tower.bullets == []  # still turning to the first
+        if goes == "dies":
+            enemies.remove(first)
+        else:
+            first.position = tower.position + Vector2(-500, 0)
+        assert first_shot(tower, gs, enemies) is not None
+        assert tower.bullets[0].target is other
+
+
+def test_light_turrets_turn_faster_than_heavy_ones(tower_config, assets):
+    gun, missile, cannon = (make_tower(tower_config, assets, t) for t in (1, 2, 3))
+    assert gun.turn_rate > missile.turn_rate > cannon.turn_rate
+    # The slowest still follows the fastest enemy passing a tile away.
+    assert cannon.turn_rate > 240
+
+
+@pytest.mark.parametrize("rate", (None, 0, -90, "fast", True, 1.5))
+def test_a_bad_turn_rate_is_rejected(rate):
+    with pytest.raises(ValueError, match="turn_rate"):
+        parse_turn_rate({"type": 1, "turn_rate": rate})

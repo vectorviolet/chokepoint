@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from gameplay.towers.turret_picture import compose_turret, full_load
+
 ROOT = Path(__file__).resolve().parent.parent
 
 _spec = importlib.util.spec_from_file_location(
@@ -184,13 +186,19 @@ def test_ground_tower_picture_is_the_platform_with_the_turret_on_top(config, ass
     for tower_type in gen_stats.GROUND_TOWER_TYPES:
         for picture in config.tower_pictures[tower_type]:
             platform = raw(assets, f"tower_{tower_type}_platform")
-            turret = raw(assets, f"tower_{tower_type}_lvl{picture.first_level}")
-            # What GroundTower draws: platform, then the unrotated turret,
-            # both centered on the tower's position.
+            # What GroundTower draws: platform, then the unrotated turret, whose
+            # picture is centered on the tower too (a launcher's is full).
+            level = picture.first_level
+            loaded = full_load(tower_type, level)
+            turret = compose_turret(
+                lambda key: raw(assets, key), tower_type, level, loaded
+            )
             expected = pygame.Surface(picture.surface.get_size(), pygame.SRCALPHA)
             center = expected.get_rect().center
             expected.blit(platform, platform.get_rect(center=center))
             expected.blit(turret, turret.get_rect(center=center))
+            # Nothing is cut off.
+            assert picture.surface.get_width() == max(64, turret.get_width())
             assert gen_stats.pixels(picture.surface) == gen_stats.pixels(expected)
             assert gen_stats.pixels(picture.surface) != gen_stats.pixels(
                 gen_stats.compose([platform])

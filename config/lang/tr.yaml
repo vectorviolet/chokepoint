@@ -177,8 +177,8 @@ tower_1:
   weakness: "Kısa menzil, düşük hasar, geliştirilemez"
 tower_2:
   name: "Güdümlü füze"
-  strength: "Füzeler hedefi izler; hasar geliştirmelerle hızla artar"
-  weakness: "Yavaş dolar; tam güç pahalı geliştirmeler ister"
+  strength: "Füzeler hedefi izler; geliştirmelerle çok daha hızlı ateşler"
+  weakness: "1. seviyede yavaş; tam güç pahalı geliştirmeler ister"
 tower_3:
   name: "Ağır top"
   strength: "Uzun menzil, ağır vuruşlar, sağlam"

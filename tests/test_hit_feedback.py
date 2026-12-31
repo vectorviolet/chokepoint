@@ -246,7 +246,8 @@ def test_a_ground_tower_flashes_its_platform_and_turret(tower_config, assets):
 
     assert len(parts) == 2
     assert [image for image, _ in parts] == [tower.platform.image, tower.image]
-    assert all(center == tower.position for _, center in parts)
+    centers = [center - tower.position for _, center in parts]
+    assert centers == [Vector2(0, 0), Vector2(0, 0)]
 
 
 def test_a_tank_flashes_its_hull_and_turret(assets):

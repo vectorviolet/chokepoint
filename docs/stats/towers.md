@@ -4,13 +4,13 @@
 
 Generated from the game's config by [`scripts/gen_stats.py`](https://github.com/vectorviolet/chokepoint/blob/main/scripts/gen_stats.py); don't edit it by hand. [Back to the index](README.md).
 
-Per level. **Cost** is what reaching that level costs (the buy price at level 1, the upgrade price after); **Total spent** adds up every step; **Sell refund** is 70% of the total. A wreck (a tower out of HP) costs **Repair**, 50% of the total, to bring back, or sells for **Wreck refund**, 30%. **Range** and **Blind spot** are radii in px: a tower can target an enemy when blind spot < distance <= range. **Reload** is the time between shots; **DPS** is damage per second against one target (damage / reload). The game checks reloads once per tick (1/165 s), so a real reload can run up to one tick longer. **DPS per $** is DPS divided by the total spent. **HP** is how much tank fire the tower takes before it is a wreck.
+Per level. **Cost** is what reaching that level costs (the buy price at level 1, the upgrade price after); **Total spent** adds up every step; **Sell refund** is 70% of the total. A wreck (a tower out of HP) costs **Repair**, 50% of the total, to bring back, or sells for **Wreck refund**, 30%. **Range** and **Blind spot** are radii in px: a tower can target an enemy when blind spot < distance <= range. **Reload** is the time between shots; **DPS** is damage per second against one target (damage / reload). The game checks reloads once per tick (1/165 s), so a real reload can run up to one tick longer. **DPS per $** is DPS divided by the total spent. **HP** is how much tank fire the tower takes before it is a wreck. A tower fires once its turret points at the enemy.
 
 ## 1. Rapid gun
 
 ![Level 1](images/stats-tower-1-level-1.png)
 
-Cheap and fires fast. Short range, low damage, no upgrades.
+Cheap and fires fast. Short range, low damage, no upgrades. Its turret turns 720° per second.
 
 | Level | Cost | Total spent | Sell refund | Repair | Wreck refund | Range (px) | Blind spot (px) | Damage | Reload | Shots/s | DPS | DPS per $ | HP |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -20,19 +20,19 @@ Cheap and fires fast. Short range, low damage, no upgrades.
 
 ![Level 1](images/stats-tower-2-level-1.png) ![Level 2](images/stats-tower-2-level-2.png) ![Level 3](images/stats-tower-2-level-3.png)
 
-Missiles home in; damage grows fast with upgrades. Slow reload; full power needs costly upgrades.
+Missiles home in; fires much faster with upgrades. Slow at level 1; full power needs costly upgrades. Its turret turns 540° per second.
 
 | Level | Cost | Total spent | Sell refund | Repair | Wreck refund | Range (px) | Blind spot (px) | Damage | Reload | Shots/s | DPS | DPS per $ | HP |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | $160 | $160 | $112 | $80 | $48 | 192 (3 tiles) | - | 40 | 1,200 ms | 0.83 | 33.3 | 0.208 | 80 |
-| 2 | $340 | $500 | $350 | $250 | $150 | 224 (3.5 tiles) | - | 70 | 1,000 ms | 1.00 | 70.0 | 0.140 | 120 |
-| 3 | $600 | $1,100 | $770 | $550 | $330 | 256 (4 tiles) | - | 120 | 900 ms | 1.11 | 133.3 | 0.121 | 180 |
+| 2 | $340 | $500 | $350 | $250 | $150 | 224 (3.5 tiles) | - | 35 | 500 ms | 2.00 | 70.0 | 0.140 | 120 |
+| 3 | $600 | $1,100 | $770 | $550 | $330 | 256 (4 tiles) | - | 60 | 450 ms | 2.22 | 133.3 | 0.121 | 180 |
 
 ## 3. Heavy cannon
 
 ![Level 1](images/stats-tower-3-level-1.png) ![Level 2](images/stats-tower-3-level-2.png)
 
-Long range, heavy hits, sturdy. Slow to fire, expensive, can't hit enemies up close.
+Long range, heavy hits, sturdy. Slow to fire, expensive, can't hit enemies up close. Its turret turns 360° per second.
 
 | Level | Cost | Total spent | Sell refund | Repair | Wreck refund | Range (px) | Blind spot (px) | Damage | Reload | Shots/s | DPS | DPS per $ | HP |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|

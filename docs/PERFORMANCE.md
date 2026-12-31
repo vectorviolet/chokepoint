@@ -292,6 +292,7 @@ the mean of the slowest 1% of frames and the maximum:
 - `select`: the same with the whole map selected
 - `full`, `full_out`: a heavy cannon on every build tile (1,229), 30 enemies that never die, x4;
   at zoom 1 and zoomed out to fit (see [A map full of towers](#a-map-full-of-towers-issue-303))
+- `launchers`: as `full`, with level 3 missile launchers
 
 ```bash
 SDL_AUDIODRIVER=dummy uv run python scripts/benchmark_frame.py
@@ -412,7 +413,8 @@ before, 7.27 and 7.28 after).
 - **Kept between ticks.** The tanks' `TowerGrid` and the set of blocked tiles are built again only
   when the list holds other towers.
 - **Drawing.** `ui/tower_painter.py` skips towers out of view, scales a sprite once per zoom and
-  hands the sprites to pygame in one call per run of plain towers. The order is unchanged.
+  hands the sprites to pygame in one call per run of plain towers. The order is unchanged
+  (since #305: all platforms, then all turrets, then the shots' smoke and the shots).
 - **HP bars.** Towers at full HP are passed over before the bar's code is called.
 
 Memory: the scaled sprites are bounded at 32 MiB per battle (measured with cannons turned every

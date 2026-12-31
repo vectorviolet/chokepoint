@@ -8,7 +8,8 @@ from pygamine import AssetManager
 from test_contrast import LARGE, NORMAL, contrast
 
 from app import ui_steps
-from gameplay.area import BUY, CLEAR, REPAIR, SELL, UPGRADE, Area
+from gameplay.area import BUY, CLEAR, REPAIR, SELL, UPGRADE, Area, Contents
+from gameplay.bulk import Offer
 from ui import dark_widgets as dark
 from ui.area_menu import (
     AREA_MENU_OBJECTS,
@@ -18,7 +19,7 @@ from ui.area_menu import (
     SHORT_PRICE,
     Writer,
 )
-from ui.area_overlay import LABEL_FILL
+from ui.area_overlay import LABEL_FILL, AreaView
 from ui.game_cursor import HAND
 from ui.hud_slide import SLIDE_MS
 
@@ -178,6 +179,29 @@ def test_only_marks_in_view_are_drawn(player, game, monkeypatch):
     game.camera.center_on((0, 5000))
     game.area_overlay.draw(Canvas(), game.camera, game._area_view, game.game_area)
     assert counts[0] == 1 and counts[1] == 0
+
+
+@pytest.mark.parametrize("scale", [1, 2])
+@pytest.mark.parametrize("tower_type", BUY)
+def test_a_dragged_tower_is_previewed_where_a_single_one_is(
+    player, game, tower_type, scale
+):
+    """Both show the turret where it will stand once built (#305)."""
+    row, col = FIRST
+    game.camera.scale = scale
+    game.camera.center_on((col * 64, row * 64))
+    offer = Offer(targets=((row, col),), count=1, price=1, full_price=1)
+    view = AreaView(Area(FIRST, FIRST), Contents(), BUY[tower_type], offer)
+    dragged = pygame.Surface(game.size, pygame.SRCALPHA)
+    marks = game.area_overlay._make_marks(scale)
+    game.area_overlay._draw_marks(dragged, game.camera, view, marks, game.game_area)
+    single = pygame.Surface(game.size, pygame.SRCALPHA)
+    game.placement_overlay._draw_tile_preview(single, tower_type - 1, row, col, False)
+    want = single.get_bounding_rect(127)
+    assert want.width > 0
+    got = dragged.get_bounding_rect(127)
+    assert abs(got.left - want.left) <= 1 and abs(got.right - want.right) <= 1
+    assert abs(got.top - want.top) <= 1
 
 
 def test_the_label_stays_on_the_screen(player, game):

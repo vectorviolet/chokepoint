@@ -1,7 +1,7 @@
 """Frame-time benchmark (issue #188): does the game hold the refresh rate?
 
 Times the WHOLE real frame (`Application._frame()`: input, update, draw, mouse,
-notices, present) in seven scenes and prints one table row each, with the
+notices, present) in eight scenes and prints one table row each, with the
 average and the worst 1% in ms, against the budget of one 165 Hz frame
 (1000 / 165 = 6.06 ms):
 
@@ -13,6 +13,7 @@ average and the worst 1% in ms, against the budget of one 165 Hz frame
 - full:  a heavy cannon at max level on every build tile (over 1,000), 30
          enemies too tough to die, speed x4 (issue #303)
 - full_out: the same, zoomed out as far as it goes
+- launchers: as full, with missile launchers at max level (issue #305)
 
 Run from the repo root (headless; add --real-display on a desktop to include
 the cost of presenting to a real window: each size must then be the screen's
@@ -61,7 +62,7 @@ sys.path.insert(0, "src/pygamine")
 import pygame  # noqa: E402
 
 import benchmark_load  # noqa: E402
-from domain.game_state import CANNON_TYPE  # noqa: E402
+from domain.game_state import CANNON_TYPE, MISSILE_TYPE  # noqa: E402
 from gameplay.area import Area  # noqa: E402
 from smoke_test import REAL_SAVES, saves_redirected, snapshot  # noqa: E402
 from util.constants import TICK_MS  # noqa: E402
@@ -89,6 +90,7 @@ SCENES: dict[str, tuple[int, int | None] | None] = {
     "select": (300, 150),
     "full": (30, None),  # None: a tower on every build tile
     "full_out": (30, None),
+    "launchers": (30, None),
 }
 FULL_HP_SCALE = 10**6  # nothing dies: the count stays, every cannon keeps firing
 # The mouse hovers here while placing a tower (logical canvas, over the map).
@@ -124,7 +126,7 @@ def scene(
 def _build_scene(
     name: str, size: tuple[int, int], seed: int
 ) -> tuple[Game, Callable[[], None]]:
-    full = name in ("full", "full_out")
+    full = name in ("full", "full_out", "launchers")
     game = benchmark_load.build_game(
         speed=4 if full else 1, zoom="fit" if name == "full_out" else "1", size=size
     )
@@ -135,8 +137,9 @@ def _build_scene(
         game.panel_manager.current_panel = "main_menu"
         return game, lambda: None
     if full:
+        kind = MISSILE_TYPE if name == "launchers" else CANNON_TYPE
         scenario = benchmark_load.LoadScenario(
-            game, *load, seed, tower_types=(CANNON_TYPE,), hp_scale=FULL_HP_SCALE
+            game, *load, seed, tower_types=(kind,), hp_scale=FULL_HP_SCALE
         )
         # Loaded at random moments, or they would all fire in the same tick.
         rng = random.Random(seed)

@@ -24,12 +24,11 @@ ANGLE_STEP = 2
 # Rotated images shared by every object, least recently used dropped first:
 # (source surface, rotation step) -> the source rotated by that much. The
 # bound keeps it small whatever the sources are (shared load_image()
-# surfaces, or a scaled copy per object): a 64 px sprite rotates to at most
-# 91x91 px (33 KB), so 1536 entries hold at most about 50 MB. The turrets'
-# sprites need 8 x 180 steps in all. Measured in the heavy scene (300 enemies,
-# 150 towers, tanks included, #188): about 830 to 950 entries are in use (22 MB); at 512 one lookup in 24 missed and re-rotated (tens of
-# microseconds), at 1024 and up none did.
-MAX_CACHED_ROTATIONS = 1536
+# surfaces, or a scaled copy per object). The turrets (a launcher has a picture
+# per set of loaded slots) and the missiles need 16 x 180 steps, 33 MiB in all
+# (at most 20 KB each), the tanks' turrets 2 x 180, the muzzle flashes 3 x 180.
+# The bound is above that, so in a long battle nothing is rotated twice.
+MAX_CACHED_ROTATIONS = 4096
 _rotation_cache: OrderedDict[tuple[pygame.Surface, int], pygame.Surface] = OrderedDict()
 
 
@@ -55,19 +54,73 @@ def quantise_angle(angle: float) -> int:
     return int(wrap_angle(math.floor(angle / ANGLE_STEP + 0.5) * ANGLE_STEP))
 
 
+def rotate_around_center(source: pygame.Surface, rotation: float) -> pygame.Surface:
+    """pygame.transform.rotate(), but the point `source` turns around is always the
+    middle of the middle pixel, so a turning sprite doesn't wobble.
+
+    pygame's own result has that point there, or up to half a pixel off (a whole
+    one between two steps), depending on whether its width and height are odd. So
+    the source gets the few empty pixels around it that make the width odd, and an
+    even result loses its top row, which is empty: the point is below its middle.
+    Turned by a multiple of 90 degrees, where pygame only swaps pixels, the point
+    stays between the middle pixels."""
+    if rotation % 90 == 0:
+        return pygame.transform.rotate(source, rotation)
+    width, height = source.get_size()
+    radians = math.radians(rotation)
+    cos, sin = abs(math.cos(radians)), abs(math.sin(radians))
+    pad = 0
+    # The width pygame gives the result, for a source with `pad` pixels around it.
+    while int(cos * (width + 2 * pad) + sin * (height + 2 * pad)) % 2 == 0:
+        pad += 1
+    if pad:
+        source = _padded(source, pad)
+    rotated = pygame.transform.rotate(source, rotation)
+    if rotated.get_height() % 2 == 0:
+        width, height = rotated.get_size()
+        rotated = rotated.subsurface((0, 1, width, height - 1))
+    return cut_around_center(rotated)
+
+
+_scratch: list[pygame.Surface] = []  # what _padded() draws on, kept
+
+
+def _padded(source: pygame.Surface, pad: int) -> pygame.Surface:
+    """`source` with `pad` empty pixels around it, valid until the next call."""
+    width, height = source.get_width() + 2 * pad, source.get_height() + 2 * pad
+    if not _scratch or not _scratch[0].get_rect().contains((0, 0, width, height)):
+        size = max(width, height)
+        _scratch[:] = [pygame.Surface((size, size), pygame.SRCALPHA)]
+    padded = _scratch[0].subsurface((0, 0, width, height))
+    padded.fill((0, 0, 0, 0))
+    # Copied as it is, the transparent pixels' colors too: no blending.
+    padded.blit(source, (pad, pad), special_flags=pygame.BLEND_RGBA_MAX)
+    return padded
+
+
 def cached_rotation(source: pygame.Surface, rotation: int) -> pygame.Surface:
     """`source` rotated by `rotation` degrees (counter-clockwise, as
     pygame.transform.rotate), from the shared LRU cache."""
     key = (source, rotation)
     rotated = _rotation_cache.get(key)
     if rotated is None:
-        rotated = pygame.transform.rotate(source, rotation)
+        rotated = rotate_around_center(source, rotation)
         _rotation_cache[key] = rotated
         if len(_rotation_cache) > MAX_CACHED_ROTATIONS:
             _rotation_cache.popitem(last=False)
     else:
         _rotation_cache.move_to_end(key)
     return rotated
+
+
+def cut_around_center(image: pygame.Surface) -> pygame.Surface:
+    """`image` without what is empty around it, its center still in the middle: it
+    turns around the same point, and its turned pictures are smaller."""
+    seen = image.get_bounding_rect()
+    width, height = image.get_size()
+    left = min(seen.left, width - seen.right)
+    top = min(seen.top, height - seen.bottom)
+    return image.subsurface(image.get_rect().inflate(-2 * left, -2 * top)).copy()
 
 
 class RotatableObject(StateObject):

@@ -54,6 +54,7 @@ from gameplay.towers.base_tower import (  # noqa: E402
     WRECK_SELL_REFUND,
 )
 from gameplay.towers.plane_tower import BOMB_DROP_INTERVAL_MS  # noqa: E402
+from gameplay.towers.turret_picture import compose_turret, full_load  # noqa: E402
 from pygamine import AssetManager  # noqa: E402
 from util.config_loader import (  # noqa: E402
     EnemyStats,
@@ -177,8 +178,8 @@ def load_sprite(assets: AssetManager, key: str) -> pygame.Surface:
 
 def compose(parts: list[pygame.Surface]) -> pygame.Surface:
     """`parts` drawn back to front, each centered on the same point, the way
-    the game draws a tower's platform and turret (both centered on the
-    tower's position, camera scale 1). The canvas is at least one tile."""
+    the game draws a tower's platform and turret (camera scale 1). The canvas is
+    at least one tile."""
     width = max([TILE_SIZE, *(p.get_width() for p in parts)])
     height = max([TILE_SIZE, *(p.get_height() for p in parts)])
     canvas = pygame.Surface((width, height), pygame.SRCALPHA)
@@ -217,19 +218,24 @@ def tower_pictures(
                 runs.append((level, level, key))
             previous_path = path
 
-        def draw(key: str, tower_type: int = tower_type, platform=platform):
-            sprite = load_sprite(assets, key)
+        def draw(key: str, level: int, tower_type: int = tower_type, platform=platform):
             if tower_type in GROUND_TOWER_TYPES:
                 # At rest the barrel is the sprite's own orientation: the
-                # turret is drawn unrotated.
-                return compose([platform(), sprite])
-            return compose([sprite])
+                # turret is drawn unrotated, a launcher with all its missiles.
+                turret = compose_turret(
+                    lambda key: load_sprite(assets, key),
+                    tower_type,
+                    level,
+                    full_load(tower_type, level),
+                )
+                return compose([platform(), turret])
+            return compose([load_sprite(assets, key)])
 
         pictures[tower_type] = [
             Picture(
                 f"{IMAGE_PREFIX}tower-{tower_type}-level-{first}.png",
                 f"Level {first}" if first == last else f"Levels {first}-{last}",
-                lambda key=key, draw=draw: draw(key),
+                lambda key=key, draw=draw, level=first: draw(key, level),
                 first,
                 last,
             )
@@ -459,7 +465,8 @@ def towers_page(cfg: Config, link: Link) -> str:
         "per second against one target (damage / reload). The game checks reloads "
         f"once per tick (1/{TICKS_PER_SECOND} s), so a real reload can run up to one "
         "tick longer. **DPS per $** is DPS divided by the total spent. **HP** is "
-        "how much tank fire the tower takes before it is a wreck.",
+        "how much tank fire the tower takes before it is a wreck. A tower fires once "
+        "its turret points at the enemy.",
         "",
     ]
     for tower_type in GROUND_TOWER_TYPES:
@@ -467,7 +474,8 @@ def towers_page(cfg: Config, link: Link) -> str:
         lines += [f"## {tower_type}. {names[tower_type].name}", ""]
         lines += [picture_line(cfg.tower_pictures[tower_type]), ""]
         lines += [
-            f"{names[tower_type].strength}. {names[tower_type].weakness}.",
+            f"{names[tower_type].strength}. {names[tower_type].weakness}. "
+            f"Its turret turns {config.turn_rate(tower_type)}° per second.",
             "",
         ]
         rows = []

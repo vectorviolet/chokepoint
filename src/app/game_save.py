@@ -216,6 +216,7 @@ class GameSaveMixin:
         self.bomb_impacts.clear()
         self.hit_feedback.clear()
         self.death_feedback.clear()
+        self.shot_smoke.clear()
         self.life_lost_feedback.clear()
         self.path_arrows.reset()
         self._sync_game_ui()

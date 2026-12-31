@@ -1,6 +1,6 @@
-"""The ground towers' painter (ui.tower_painter, issue #303) draws exactly the
-picture that drawing each tower by itself gives, at every zoom and scroll, and
-keeps nothing it shouldn't."""
+"""The ground towers' painter (ui.tower_painter, issue #303) draws each platform
+and turret exactly as the tower's own draw() does, at every zoom and scroll, all
+platforms under all turrets (#305), and keeps nothing it shouldn't."""
 
 import gc
 import random
@@ -11,7 +11,7 @@ import pygame
 import pytest
 from pygame.math import Vector2
 
-from gameplay.battle import BattleSimulation
+from gameplay.battle import BattleSimulation, world_in_view
 from gameplay.combat.projectile import MuzzleFlash, Projectile
 from gameplay.menu_demo import MenuDemo
 from gameplay.tilemap import Tilemap
@@ -56,6 +56,8 @@ def crowd(tower_config, assets, rng):
             tower = make_tower(tower_config, assets, tower_type, row, col, level)
             if rng.random() < 0.8:
                 turn(tower, rng.uniform(-180, 180))
+            if tower_type == 2 and rng.random() < 0.7:  # some of its missiles gone
+                launch(tower, enemy, rng)
             if rng.random() < 0.1:
                 tower.hp = 0
             if rng.random() < 0.1:
@@ -66,6 +68,16 @@ def crowd(tower_config, assets, rng):
             towers.append(tower)
         towers.append(make_tower(tower_config, assets, PLANE_TYPE, row, 0))
     return towers
+
+
+def launch(launcher, enemy, rng):
+    """One or both missiles launched, some still leaving, some further off."""
+    for _ in range(rng.randint(1, 2)):
+        launcher._launch_missile(enemy)
+        missile = launcher.bullets[-1]
+        along = Vector2(1, 0).rotate(launcher.barrel_angle)
+        missile.position += along * rng.uniform(0, 120)
+        missile.rect.center = missile.position
 
 
 def turn(tower, angle):
@@ -93,11 +105,45 @@ def canvas() -> pygame.Surface:
 
 
 def one_by_one(battle, camera) -> bytes:
-    """The picture as it was drawn before the painter."""
+    """The picture drawn plainly: each sprite through the camera, layer by
+    layer, each from the top left."""
     surface = canvas()
+    ground = [t for t in battle.towers if not t.is_flying]
+    ground.sort(key=lambda t: (t.row, t.col))
+    standing = [t for t in ground if not t.is_destroyed()]
+    selected = battle.game_state.selected_tower
+    for tower in ground:
+        camera.draw(surface, tower.platform)
+    if any(t is selected for t in standing):
+        selected.draw_range(surface, camera)
+    for tower in ground:
+        if not tower.is_destroyed():
+            camera.draw(surface, tower)
+        if battle.hit_feedback is not None:
+            battle.hit_feedback.draw_flash(surface, camera, tower)
+    seen = world_in_view(surface, camera)
+    under = {
+        id(shot)
+        for tower in ground
+        for shot in tower.bullets
+        if tower.tower_type == 2 and tower.is_covering(shot)
+    }
+    for tower in battle.towers:  # a launcher over its own missiles
+        leaving = [
+            shot
+            for shot in tower.bullets
+            if id(shot) in under and seen.colliderect(shot.rect)
+        ]
+        for shot in leaving:
+            camera.draw(surface, shot)
+        if leaving:
+            camera.draw(surface, tower)
+            if battle.hit_feedback is not None:
+                battle.hit_feedback.draw_flash(surface, camera, tower, turret_only=True)
     for tower in battle.towers:
-        if not tower.is_flying:
-            battle._draw_tower(tower, surface, camera)
+        for shot in tower.bullets:
+            if id(shot) not in under:
+                camera.draw(surface, shot)
     return pygame.image.tobytes(surface, "RGB")
 
 
@@ -121,6 +167,61 @@ def test_the_picture_is_the_one_drawn_tower_by_tower(battle, zoom):
         assert picture == painted(battle, camera)  # the second time from what is kept
         seen.add(picture)
     assert len(seen) > 1  # it did scroll
+
+
+@pytest.mark.parametrize("zoom", ZOOMS)
+def test_a_tower_looks_as_its_own_draw_shows_it(battle, zoom):
+    """Towers far enough apart that none reaches another."""
+    battle.towers[:] = [
+        t for t in battle.towers if not t.is_flying and t.row % 3 == t.col % 3 == 1
+    ]
+    for tower in battle.towers:
+        tower.bullets.clear()
+    for center in ((400, 300), (701, 533)):
+        camera = camera_at(zoom, center)
+        surface = canvas()
+        for tower in battle.towers:
+            tower.draw(battle.game_state, camera, surface)
+        assert painted(battle, camera) == pygame.image.tobytes(surface, "RGB")
+
+
+def test_a_selected_towers_ring_is_under_its_turret(tower_config, assets):
+    tower = make_tower(tower_config, assets, 3, 5, 5, level=2)
+    turn(tower, 50)
+    battle = Battle([tower])
+    battle.game_state.selected_tower = tower
+    camera = camera_at(1.0, tower.position)
+    surface = canvas()
+    tower.draw(battle.game_state, camera, surface)
+    assert painted(battle, camera) == pygame.image.tobytes(surface, "RGB")
+
+
+def test_a_later_neighbor_covers_neither_barrel_nor_flash(tower_config, assets):
+    cannon = make_tower(tower_config, assets, 3, 5, 5, level=2)
+    turn(cannon, 0)
+    flash = MuzzleFlash(
+        SimpleNamespace(id=1, position=Vector2(700, 352)),
+        cannon,
+        cannon._muzzle_positions()[0][0],
+        angle=0.0,
+    )
+    cannon.bullets.append(flash)
+    neighbor = make_tower(tower_config, assets, 1, 5, 6)
+    neighbor.hp = 0  # a wreck: the platform alone
+    camera = camera_at(1.0, cannon.position)
+    alone = Battle([cannon])
+    both = Battle([cannon, neighbor])
+    pictures = []
+    for battle in (alone, both):
+        surface = canvas()
+        battle._draw_ground_towers(surface, camera)
+        pictures.append(surface)
+    at = camera.world_to_screen
+    barrel = at(cannon.position + Vector2(35, 6))  # past the tile's edge (32)
+    fire = at(flash.position)
+    for x, y in (barrel, fire):
+        point = (int(x), int(y))
+        assert pictures[0].get_at(point) == pictures[1].get_at(point)
 
 
 def test_the_picture_follows_every_change_to_the_towers(battle, tower_config, assets):
@@ -177,8 +278,10 @@ def test_no_tower_sprite_reaches_past_the_margin(tower_config, assets):
     for tower_type in GROUND_TOWER_TYPES:
         for level in range(1, tower_config.max_level(tower_type) + 1):
             tower = make_tower(tower_config, assets, tower_type, 0, 0, level)
-            for image in (tower.image, tower.platform.image):
-                assert Vector2(image.get_size()).length() / 2 < SPRITE_REACH
+            for sprite in (tower, tower.platform):
+                reach = Vector2(sprite.image.get_size()).length() / 2
+                reach += (sprite.rect.center - tower.position).length()
+                assert reach < SPRITE_REACH
 
 
 # ── what it keeps ────────────────────────────────────────────────────────────

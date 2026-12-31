@@ -3,6 +3,9 @@
 # min_ranges = optional blind spot per level: enemies this close or closer
 #   can't be targeted (targetable: min_range < distance <= range). Omit for
 #   none (0). Must be below the range.
+# turn_rate = how fast the turret turns, in degrees per second of game time. A tower
+#   fires only once it points at its target. The fastest enemy passing a tile away
+#   sweeps about 240, and a cannon at 270 or less lost many shots between two lanes.
 # shoot_sound = key into config/assets.yaml sounds; omit for silent towers (e.g. plane).
 # The tower's name and its buy-tooltip lines are in the language files
 #   (config/lang/<code>.yaml, keys tower_<type>.*), not here.
@@ -24,15 +27,17 @@ towers:
     damages:     [12]
     speeds:      [600]      # DPS = 20.0
     hps:         [50]
+    turn_rate:   720
     shoot_sound: tower_1_shoot
 
   - type: 2  # Homing missile — medium range, upgrades scale DPS up
     prices:      [160, 340, 600]
     max_level:   3
     ranges:      [192, 224, 256]
-    damages:     [40, 70, 120]
-    speeds:      [1200, 1000, 900]   # DPS = 33.3 / 70.0 / 133.3
+    damages:     [40, 35, 60]       # per missile; levels 2 and 3 launch two in turn
+    speeds:      [1200, 500, 450]    # DPS = 33.3 / 70.0 / 133.3
     hps:         [80, 120, 180]
+    turn_rate:   540
     shoot_sound: tower_2_shoot
 
   - type: 3  # Heavy cannon — long range artillery, slow heavy hits
@@ -43,4 +48,5 @@ towers:
     damages:     [90, 170]
     speeds:      [2200, 1800]        # DPS = 40.9 / 94.4
     hps:         [120, 200]
+    turn_rate:   360
     shoot_sound: tower_3_shoot
