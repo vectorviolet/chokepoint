@@ -108,7 +108,7 @@ never waited for the turning ([#83](2026-11-02-smooth-turret-turning.md)).
   brings the bot back to 6.0 lives, with no stats changed.
 - In whole simulated runs a shot now waits 1 to 7 ms on average (up to 40 ms for the few launchers in
   one of them). Four builds with three seeds each were lost in the same wave as without the waiting,
-  except one, a wave earlier.
+  except two of the 12 runs, a wave earlier.
 
 ## Result
 
