@@ -1,0 +1,604 @@
+"""Enemy planes (#19): when they come, how they fly, which towers hit them and
+how hard, how they are drawn, picked and saved, and the arrows that announce them."""
+
+import json
+import random
+
+import pygame
+import pytest
+from pygame.math import Vector2
+
+import gameplay.combat.targeting as targeting
+from app.game import Game
+from domain.game_state import CANNON_TYPE, GUN_TYPE, MISSILE_TYPE, PLANE_TYPE
+from gameplay.combat.enemy_factory import create_enemy, flies
+from gameplay.combat.enemy_plane import EnemyPlane
+from gameplay.combat.projectile import Bomb
+from gameplay.combat.wave_manager import PLANE_WAVES, WAVE_COMPOSITIONS, WaveManager
+from gameplay.menu_demo import MenuDemo
+from gameplay.towers import TowerFactory
+from gameplay.towers.ground_tower import AIM_AHEAD_PX
+from ui.debug_borders import entity_box, extra_boxes, label_for
+from ui.path_arrows import FLIGHT_COLOR
+from util.config_loader import (
+    load_air_strike_config,
+    load_enemy_stats,
+    load_plane_waves,
+    load_tower_config,
+    parse_air_share,
+    parse_plane_waves,
+)
+from util.constants import TICK_MS
+
+AIR = 7
+GRUNT, HEAVY = 1, 4
+SPOT = Vector2(800, 800)  # away from the map's edges
+
+
+@pytest.fixture
+def game(monkeypatch, fake_ticks) -> Game:
+    """A run without a wave of its own: only what a test puts in it."""
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (400, 300))
+    g = Game()
+    g._start_new_game()
+    g.wave_manager._current_level = 1  # its queue stays empty
+    g.game_state.is_started = True
+    g.game_state.time_ms = 50_000.0
+    return g
+
+
+def add_enemy(game, enemy_type, at, hp=None):
+    route = game.tilemap.route_for(flying=flies(enemy_type))
+    enemy = create_enemy(len(game.enemies) + 1, enemy_type, 1, route, game.assets)
+    enemy.position = Vector2(at)
+    enemy.rect.center = enemy.position
+    enemy.mov_speed = 0
+    if hp is not None:
+        enemy.hp = enemy.max_hp = hp
+    game.enemies.append(enemy)
+    return enemy
+
+
+def add_tower(game, tower_type, at=SPOT, level=1):
+    tower = TowerFactory.create(
+        tower_type,
+        int(at[1] // 64),
+        int(at[0] // 64),
+        game.tower_config,
+        game.assets,
+        game.audio,
+        game.tilemap.map_width,
+        level=level,
+    )
+    game.towers.append(tower)
+    return tower
+
+
+def ticks(game, count):
+    for _ in range(count):
+        game._tick()
+
+
+# ── the waves ────────────────────────────────────────────────────────────────
+
+
+def queue_of(level, waypoints=None):
+    manager = WaveManager(waypoints or [Vector2(), Vector2(10, 0)], None)
+    manager._build_queue(level)
+    return manager._spawn_queue
+
+
+@pytest.mark.parametrize(
+    "wave,planes",
+    [(1, 0), (15, 0), (16, 2), (17, 2), (18, 3), (25, 6), (30, 9), (31, 9), (40, 14)],
+)
+def test_two_planes_in_wave_16_and_one_more_every_second_wave(wave, planes):
+    assert queue_of(wave).count(AIR) == planes
+
+
+@pytest.mark.parametrize("wave", [16, 19, 25, 36])
+def test_they_are_spread_evenly_over_the_second_half_of_the_wave(wave):
+    queue = queue_of(wave)
+    walking = [t for t in queue if t != AIR]
+    before = [sum(t != AIR for t in queue[:i]) for i, t in enumerate(queue) if t == AIR]
+    half = len(walking) // 2
+    gaps = [b - a for a, b in zip([half, *before], [*before, len(walking)])]
+
+    assert min(gaps) > 0  # none before the middle, none last
+    assert max(gaps) - min(gaps) <= 1
+    if wave in WAVE_COMPOSITIONS:  # the rest of the wave stays as it was
+        groups = WAVE_COMPOSITIONS[wave].groups
+        assert walking == [t for t, count in groups for _ in range(count)]
+
+
+def test_the_numbers_are_the_owners():
+    stats = load_enemy_stats()[AIR]
+    assert (stats.hp, stats.speed, stats.kill_money, stats.damage) == (70, 1.2, 12, 1)
+    assert stats.flies
+    planes = load_plane_waves()
+    assert (planes.first_wave, planes.count, planes.one_more_every) == (16, 2, 2)
+    assert planes.after == 0.5
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"type": 1},
+        {"type": 99},
+        {"first_wave": 1},
+        {"count": 0},
+        {"one_more_every": 0},
+        {"count": 1.5},
+        {"after": 1.5},
+        {"after": None},
+    ],
+)
+def test_a_bad_planes_entry_is_refused(change):
+    good = dict(type=AIR, first_wave=16, count=2, one_more_every=2, after=0.5)
+    parse_plane_waves(good, load_enemy_stats())
+    with pytest.raises(ValueError):
+        parse_plane_waves({**good, **change}, load_enemy_stats())
+
+
+def test_the_menu_demo_has_none(assets, tower_config, game):
+    demo = MenuDemo(game.tilemap, assets, tower_config, (640, 360), random.Random(1))
+    manager = demo.wave_manager
+    for wave in range(8, 30):
+        manager._build_queue(wave)
+        assert manager._spawn_queue
+        assert AIR not in manager._spawn_queue
+
+
+# ── the flight ───────────────────────────────────────────────────────────────
+
+
+def test_it_flies_straight_to_the_exit_and_costs_one_life(game):
+    path = game.tilemap.waypoints
+    game.wave_manager._spawn_queue = [AIR]
+    ticks(game, 1)
+    (plane,) = game.enemies
+    assert isinstance(plane, EnemyPlane)
+    assert plane.position.distance_to(path[0]) < 2
+    line = path[-1] - path[0]
+    lives = game.game_state.lives
+
+    flown = 0
+    while game.enemies:
+        off = abs((plane.position - path[0]).cross(line.normalize()))
+        assert off < 0.01
+        ticks(game, 1)
+        flown += 1
+        assert flown < 2000
+
+    assert flown == pytest.approx(line.length() / 1.2, abs=3)
+    assert game.game_state.lives == lives - 1
+    assert not hasattr(plane, "bullets")  # it has no gun
+
+
+def test_the_map_gives_the_flight_line(game, assets):
+    path = game.tilemap.waypoints
+    assert game.tilemap.route_for(flying=True) == [path[0], path[-1]]
+    assert game.tilemap.route_for(flying=False) is path
+    other = [Vector2(0, 5), Vector2(50, 5), Vector2(50, 90)]
+    manager = WaveManager(path, assets, other)
+    manager._current_level = 1
+    manager._spawn_queue = [AIR, GRUNT]
+    state = game.game_state
+    for _ in range(2):
+        state.time_ms += 2000
+        manager.update(game.enemies, state)
+    assert game.enemies[0].waypoints is other
+    assert game.enemies[1].waypoints is path
+
+
+# ── who hits them ────────────────────────────────────────────────────────────
+
+
+def test_the_shares_are_in_the_towers_config():
+    config = load_tower_config()
+    shares = [config.air_share(t) for t in (GUN_TYPE, MISSILE_TYPE, CANNON_TYPE)]
+    assert shares == [0.5, 1, 0]
+    assert config.air_share(PLANE_TYPE) == 0
+
+
+@pytest.mark.parametrize("share", [None, -0.1, 1.1, "half", float("nan")])
+def test_a_bad_air_share_is_refused(share):
+    with pytest.raises(ValueError, match="tower 3"):
+        parse_air_share({"type": 3, "air_share": share})
+
+
+@pytest.mark.parametrize(
+    "tower_type,damage,taken",
+    [
+        (GUN_TYPE, 12, 6),
+        (GUN_TYPE, 13, 6),
+        (GUN_TYPE, 1, 1),
+        (MISSILE_TYPE, 40, 40),
+        (CANNON_TYPE, 90, 0),
+        (PLANE_TYPE, 200, 0),
+    ],
+)
+def test_a_plane_takes_each_towers_share(game, tower_type, damage, taken):
+    plane = add_enemy(game, AIR, SPOT, hp=1000)
+    tower = add_tower(game, tower_type)
+
+    plane.decrease_hp(damage, game, tower)
+
+    assert plane.hp == 1000 - taken
+    assert tower.damage_dealt == taken
+    assert game.hit_feedback.is_flashing(plane) is (taken > 0)
+
+
+@pytest.mark.parametrize("tower_type,taken", [(GUN_TYPE, 6), (MISSILE_TYPE, 40)])
+def test_guns_and_launchers_shoot_planes_down(game, tower_type, taken):
+    plane = add_enemy(game, AIR, SPOT + (100, 0), hp=taken)
+    tower = add_tower(game, tower_type)
+    money = game.game_state.money
+
+    ticks(game, 400)
+
+    assert game.enemies == []
+    assert tower.kills == 1
+    assert game.game_state.money == money + plane.kill_money
+
+
+def test_a_bomb_hits_the_enemies_under_a_plane_but_not_the_plane(game):
+    plane = add_enemy(game, AIR, SPOT)
+    grunt = add_enemy(game, HEAVY, SPOT, hp=1000)
+    bomb = Bomb(add_tower(game, PLANE_TYPE), Vector2())
+    bomb.position = Vector2(SPOT)
+
+    bomb._detonate(game)
+
+    assert plane.hp == plane.max_hp
+    assert grunt.hp == 1000 - bomb.damage
+
+
+# ── cannons ──────────────────────────────────────────────────────────────────
+
+
+def test_a_cannon_does_not_even_turn_to_a_plane(game):
+    cannon = add_tower(game, CANNON_TYPE)
+    add_enemy(game, AIR, cannon.position + (0, 150))
+    add_enemy(game, AIR, cannon.position + (0, cannon.range + AIM_AHEAD_PX / 2))
+
+    ticks(game, 600)
+
+    assert cannon.aim_angle is None
+    assert cannon.barrel_angle == 0
+    assert not cannon.bullets
+
+
+def test_a_cannon_shoots_the_enemy_behind_a_nearer_plane(game):
+    cannon = add_tower(game, CANNON_TYPE)
+    plane = add_enemy(game, AIR, cannon.position + (0, 120))
+    heavy = add_enemy(game, HEAVY, cannon.position + (200, 0), hp=10_000)
+
+    ticks(game, 800)
+
+    assert cannon.aim_angle == 0
+    assert heavy.hp < 10_000
+    assert plane.hp == plane.max_hp
+
+
+def test_a_cannon_follows_the_enemy_about_to_arrive_not_the_plane(game):
+    cannon = add_tower(game, CANNON_TYPE)
+    add_enemy(game, AIR, cannon.position + (0, 120))
+    add_enemy(game, HEAVY, cannon.position + (cannon.range + AIM_AHEAD_PX / 2, 0))
+
+    ticks(game, 200)
+
+    assert cannon.aim_angle == 0
+    assert not cannon.bullets
+
+
+def test_a_cannon_keeps_the_enemy_it_settled_on_as_a_plane_passes(game):
+    cannon = add_tower(game, CANNON_TYPE)
+    heavy = add_enemy(game, HEAVY, cannon.position + (200, 0), hp=10_000)
+    ticks(game, 1)
+    assert cannon._settled_on is heavy or heavy.hp < 10_000
+    add_enemy(game, AIR, cannon.position + (0, 120))
+
+    ticks(game, 5)
+
+    assert cannon._settled_on in (heavy, None)
+    assert cannon.aim_angle == 0
+
+
+def test_the_cannons_share_one_grid_of_the_ground_enemies(game, monkeypatch):
+    made = []
+
+    class Counted(targeting.EnemyGrid):
+        def __init__(self, enemies):
+            made.append(len(enemies))
+            super().__init__(enemies)
+
+    monkeypatch.setattr(targeting, "EnemyGrid", Counted)
+    monkeypatch.setattr("gameplay.battle.EnemyGrid", Counted)
+    for i in range(12):
+        add_tower(game, CANNON_TYPE, SPOT + (64 * i, 0))
+    add_enemy(game, HEAVY, SPOT + (0, 200), hp=10**6)
+
+    ticks(game, 1)
+    assert made == [1]  # no planes: nothing extra
+
+    made.clear()
+    add_enemy(game, AIR, SPOT + (0, 100))
+    ticks(game, 1)
+    assert made == [2, 1]
+
+
+def test_the_ground_grid_follows_kills(game):
+    plane = add_enemy(game, AIR, SPOT)
+    first = add_enemy(game, HEAVY, SPOT + (10, 0))
+    second = add_enemy(game, HEAVY, SPOT + (20, 0))
+    grid = targeting.EnemyGrid(game.enemies)
+    assert grid.ground.nearest_in_range(SPOT, 100)[0] is first
+
+    kept = grid.ground
+    game.enemies.remove(plane)
+    assert grid.ground is kept
+    game.enemies.remove(first)
+    assert grid.ground.nearest_in_range(SPOT, 100)[0] is second
+
+
+# ── drawing and picking ──────────────────────────────────────────────────────
+
+
+def recorded(game, monkeypatch) -> list:
+    drawn: list = []
+    real = game.camera.draw
+    monkeypatch.setattr(
+        game.camera, "draw", lambda s, o, *a: drawn.append(o) or real(s, o, *a)
+    )
+    shadow = EnemyPlane.draw_shadow
+    monkeypatch.setattr(
+        EnemyPlane,
+        "draw_shadow",
+        lambda self, *a: drawn.append(("shadow", self)) or shadow(self, *a),
+    )
+    for owner, name in (
+        (game.death_feedback, "draw_blasts"),
+        (game.flight_arrows, "draw"),
+        (game.hit_feedback, "draw_air_sparks"),
+    ):
+        real_draw = getattr(owner, name)
+        monkeypatch.setattr(
+            owner, name, lambda *a, n=name, f=real_draw: drawn.append(n) or f(*a)
+        )
+    game.camera.center_on(SPOT)
+    game._draw_battle(pygame.Surface(game.size), game.camera)
+    return drawn
+
+
+def test_planes_are_drawn_over_the_battle_and_under_the_air_strike(game, monkeypatch):
+    plane = add_enemy(game, AIR, SPOT)
+    grunt = add_enemy(game, GRUNT, SPOT)  # later in the list, still under it
+    other = add_enemy(game, AIR, SPOT + (30, 0))
+    ours = add_tower(game, PLANE_TYPE)
+    ours.place(SPOT)
+
+    drawn = recorded(game, monkeypatch)
+
+    order = [
+        grunt,
+        "draw_blasts",
+        "draw",  # the arrows
+        ("shadow", plane),
+        ("shadow", other),
+        plane,
+        other,
+        "draw_air_sparks",
+        ours,
+    ]
+    assert [x for x in drawn if x in order] == order
+
+
+def test_ours_and_an_enemy_plane_on_one_spot_both_show(game):
+    """Each changes the picture that the other one leaves."""
+    plane = add_enemy(game, AIR, SPOT)
+    ours = add_tower(game, PLANE_TYPE)
+    ours.place(SPOT)
+    game.camera.center_on(SPOT)
+
+    def picture(enemies, towers):
+        game.enemies[:], game.towers[:] = enemies, towers
+        surface = pygame.Surface(game.size)
+        game._draw_battle(surface, game.camera)
+        return pygame.surfarray.array3d(surface)
+
+    both = picture([plane], [ours])
+    assert (both != picture([], [ours])).any(axis=2).sum() > 300
+    assert (both != picture([plane], [])).any(axis=2).sum() > 300
+
+
+def test_a_hit_on_a_plane_sparks_over_it(game):
+    plane = add_enemy(game, AIR, SPOT)
+    grunt = add_enemy(game, GRUNT, SPOT + (200, 0))
+    game.camera.center_on(SPOT)
+
+    def sparks(draw):
+        surface = pygame.Surface(game.size, pygame.SRCALPHA)
+        draw(surface, game.camera)
+        return surface.get_bounding_rect().size != (0, 0)
+
+    game.hit_feedback.target_hit(plane, SPOT + (50, 0))
+    game.hit_feedback.update(20)
+    assert sparks(game.hit_feedback.draw_air_sparks)
+    assert not sparks(game.hit_feedback.draw_sparks)
+    game.hit_feedback.clear()
+    game.hit_feedback.target_hit(grunt, SPOT)
+    game.hit_feedback.update(20)
+    assert sparks(game.hit_feedback.draw_sparks)
+    assert not sparks(game.hit_feedback.draw_air_sparks)
+
+
+def test_a_click_picks_the_plane_over_a_walking_enemy(game):
+    plane = add_enemy(game, AIR, SPOT)
+    grunt = add_enemy(game, GRUNT, SPOT)
+    game.camera.center_on(SPOT)
+    at = tuple(game.camera.world_to_screen(SPOT))
+
+    assert game.tower_controller.object_at(at) is plane
+    game.enemies.remove(plane)
+    assert game.tower_controller.object_at(at) is grunt
+
+
+def test_f2_outlines_the_plane_and_its_shadow_where_they_are_drawn(game):
+    plane = add_enemy(game, AIR, SPOT)
+    game.camera.center_on(SPOT)
+    boxes = [entity_box(game.camera, plane), *extra_boxes(game.camera, plane)]
+    draws = (
+        lambda s: game.camera.draw(s, plane),
+        lambda s: plane.draw_shadow(s, game.camera),
+    )
+    images = (plane.image, plane.shadow_image)
+    assert len(boxes) == 2
+    for box, draw, image in zip(boxes, draws, images):
+        surface = pygame.Surface(game.size, pygame.SRCALPHA)
+        draw(surface)
+        seen = image.get_bounding_rect().move(box.topleft)
+        assert surface.get_bounding_rect() == seen
+    assert label_for(plane) == "Enemy plane HP 70/70"
+
+
+def test_a_killed_plane_explodes(game):
+    plane = add_enemy(game, AIR, SPOT, hp=1)
+    plane.decrease_hp(5, game)
+    surface = pygame.Surface(game.size, pygame.SRCALPHA)
+    game.camera.center_on(SPOT)
+    game.death_feedback.update(50)
+    game.death_feedback.draw_blasts(surface, game.camera)
+    assert surface.get_bounding_rect().collidepoint(
+        game.camera.world_to_screen(SPOT)  # the blast is where it was hit
+    )
+
+
+def test_the_air_strike_never_flies_the_enemys_gray_plane(assets):
+    config = load_air_strike_config()
+    gray = assets.image_path(f"enemy_{AIR}")
+    ours = {assets.image_path(f"tower_4_lvl{n}") for n in config.sprites}
+    assert len(ours) == 1 and gray not in ours
+    assert config.scales == sorted(set(config.scales))  # still growing
+
+
+# ── saves ────────────────────────────────────────────────────────────────────
+
+
+def test_a_plane_saved_mid_flight_flies_on_the_same(game):
+    game.wave_manager._current_level = 1
+    game.wave_manager._spawn_queue = [AIR]
+    ticks(game, 701)
+    game.enemies[0].hp = 33
+    game._save_game()
+    loaded = Game()
+    loaded.save_store = game.save_store
+    loaded._load_game()
+
+    (a,), (b,) = game.enemies, loaded.enemies
+    assert type(b) is EnemyPlane
+    for one, other in ((a.image, b.image), (a.shadow_image, b.shadow_image)):
+        assert pygame.image.tobytes(one, "RGBA") == pygame.image.tobytes(other, "RGBA")
+    lives = game.game_state.lives
+    while game.enemies:
+        assert (a.position, a.hp, a.rect) == (b.position, b.hp, b.rect)
+        ticks(game, 1)
+        ticks(loaded, 1)
+    assert not loaded.enemies
+    assert game.game_state.lives == loaded.game_state.lives == lives - 1
+
+
+def test_a_plane_adds_no_keys_to_the_save(game):
+    grunt = add_enemy(game, GRUNT, SPOT).to_save()
+    plane = add_enemy(game, AIR, SPOT).to_save()
+    assert list(plane) == list(grunt)
+    assert json.loads(json.dumps(plane)) == plane
+
+
+# ── the route, shown ahead ───────────────────────────────────────────────────
+
+
+def in_wave(game, wave, spawned=1, queue=None):
+    game.game_state.level = wave
+    manager = game.wave_manager
+    manager._current_level = wave
+    manager._build_queue(wave)
+    if queue is not None:
+        manager._spawn_queue = queue
+    manager._queue_index = spawned
+    return manager
+
+
+def arrows_drawn(game) -> bool:
+    surface = pygame.Surface(game.size, pygame.SRCALPHA)
+    game.camera.center_on(game.tilemap.waypoints[0])
+    game.flight_arrows.clock_ms = 500
+    game.flight_arrows.draw(surface, game.camera)
+    seen = surface.get_bounding_rect().size != (0, 0)
+    if seen:
+        reds = pygame.mask.from_threshold(surface, FLIGHT_COLOR, (30, 30, 30, 40))
+        assert reds.count() > 50
+    return seen
+
+
+def test_the_arrows_show_from_the_wave_before_until_the_first_plane(game):
+    first = PLANE_WAVES.first_wave
+    in_wave(game, first - 2, 0)
+    assert not arrows_drawn(game)
+    manager = in_wave(game, first - 1, 0)
+    assert arrows_drawn(game)
+    manager._queue_index = manager.wave_size  # through to its end
+    assert arrows_drawn(game)
+    manager = in_wave(game, first, 0)
+    at = manager._spawn_queue.index(AIR)
+    manager._queue_index = at
+    assert arrows_drawn(game)
+    manager._queue_index = at + 1
+    assert not arrows_drawn(game)
+    manager._queue_index = manager.wave_size
+    assert not arrows_drawn(game)
+    in_wave(game, first + 1, 0)
+    assert not arrows_drawn(game)
+
+
+def test_a_new_run_has_no_arrows(game):
+    in_wave(game, 15)
+    game._start_new_game()
+    assert not arrows_drawn(game)
+
+
+@pytest.mark.parametrize("wave,shown", [(14, False), (15, True), (16, True)])
+def test_a_loaded_run_shows_them_too(game, wave, shown):
+    in_wave(game, wave)
+    game._save_game()
+    loaded = Game()
+    loaded.save_store = game.save_store
+    loaded._load_game()
+    assert arrows_drawn(loaded) is shown
+
+
+def test_an_older_saves_later_wave_without_planes_shows_the_next_ones(game):
+    in_wave(game, 20, queue=[GRUNT, HEAVY])
+    assert arrows_drawn(game)
+    in_wave(game, 21)
+    assert not arrows_drawn(game)
+
+
+def test_the_arrows_fly_the_planes_line_and_heed_reduce_flashing(game):
+    assert [r.points for r in game.flight_arrows.routes] == [
+        game.tilemap.route_for(flying=True)
+    ]
+    game.set_reduce_flashing(False)
+    assert game.flight_arrows.pulses()
+    game.set_reduce_flashing(True)
+    assert not game.flight_arrows.pulses()
+
+
+def test_the_arrows_move_only_while_they_show(game):
+    in_wave(game, 15)
+    game.flight_arrows.reset()
+    game.flight_arrows.update(100)
+    assert game.flight_arrows.clock_ms == 100
+    in_wave(game, 17)
+    game.flight_arrows.update(TICK_MS)
+    assert game.flight_arrows.clock_ms == 100

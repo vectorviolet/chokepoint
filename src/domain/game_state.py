@@ -32,6 +32,36 @@ class WaveDef:
     spawn_interval_ms: int | None = None
 
 
+@dataclass(frozen=True)
+class PlaneWaves:
+    """The enemy planes that join the waves (`planes` in config/waves.yaml)."""
+
+    enemy_type: int
+    first_wave: int
+    count: int  # in the first wave
+    one_more_every: int  # waves
+    after: float  # the share of a wave's other enemies that come before them
+
+    def count_in(self, wave: int) -> int:
+        if wave < self.first_wave:
+            return 0
+        return self.count + (wave - self.first_wave) // self.one_more_every
+
+    def add_to(self, queue: list[int], wave: int) -> list[int]:
+        """`queue` (enemy types in spawn order) with the planes of `wave`, spread
+        evenly over its part past `after`."""
+        planes = self.count_in(wave)
+        start = int(len(queue) * self.after)
+        rest = len(queue) - start
+        out = queue[:start]
+        done = start
+        for i in range(1, planes + 1):
+            at = start + i * rest // (planes + 1)
+            out += [*queue[done:at], self.enemy_type]
+            done = at
+        return out + queue[done:]
+
+
 @dataclass
 class TowerConfig:
     """All per-type, per-level tower data.
@@ -54,6 +84,9 @@ class TowerConfig:
     min_ranges: list[list[int]] = field(default_factory=list)
     # How fast each ground tower's turret turns, in degrees per second.
     turn_rates: list[int] = field(default_factory=list)
+    # The share of each type's damage that an enemy plane takes; 0 = it can't
+    # target planes, or its bombs don't hit them (the air strike).
+    air_shares: list[float] = field(default_factory=list)
 
     # The lookups below take the 1-based tower type and level the rest of the
     # game uses, and do the `- 1` for the lists above.
@@ -85,6 +118,9 @@ class TowerConfig:
 
     def turn_rate(self, tower_type: int) -> int:
         return self.turn_rates[tower_type - 1]
+
+    def air_share(self, tower_type: int) -> float:
+        return self.air_shares[tower_type - 1]
 
     def damage_at(self, tower_type: int, level: int) -> int:
         return self.damages[tower_type - 1][level - 1]

@@ -69,6 +69,8 @@ class _DemoWaves(WaveManager):
     """The real waves, packed tighter (see WAVE_SIZE_FACTOR)."""
 
     LEVEL_END_DELAY_MS = WAVE_GAP_MS
+    # Its towers stand along the road: nothing would shoot at a plane.
+    sends_planes = False
 
     def _build_queue(self, level: int) -> None:
         super()._build_queue(level)

@@ -158,6 +158,8 @@ class GroundTower(BaseTower):
         tick's grid of `enemies`, shared by all towers; without one, a grid is
         built just for this call.
 
+        A tower with an `air_share` of 0 sees no planes in all of this.
+
         With no target, it aims at the nearest enemy that is at most
         AIM_AHEAD_PX out of range, and holds its fire.
 
@@ -224,7 +226,9 @@ class GroundTower(BaseTower):
 
     def _pick_target(self, grid: EnemyGrid) -> "tuple[Enemy | None, Vector2 | None]":
         """The enemy to fire at, or None, and the way to aim: at it, or at one
-        about to come into range."""
+        about to come into range. For a tower that can't hit planes they aren't there."""
+        if not self.air_share and grid.has_planes:
+            grid = grid.ground
         settled = self._settled_on
         if settled is not None:
             delta = grid.delta_in_range(

@@ -46,7 +46,11 @@ from domain.air_strike import AirStrikeConfig  # noqa: E402
 from domain.game_state import TowerConfig, WaveDef  # noqa: E402
 from gameplay.combat.enemy import Enemy  # noqa: E402
 from gameplay.combat.tank import tank_weapon  # noqa: E402
-from gameplay.combat.wave_manager import TANK_TYPES, WaveManager  # noqa: E402
+from gameplay.combat.wave_manager import (  # noqa: E402
+    PLANE_WAVES,
+    TANK_TYPES,
+    WaveManager,
+)
 from gameplay.towers import GROUND_TOWER_TYPES, PLANE_TYPE  # noqa: E402
 from gameplay.towers.base_tower import (  # noqa: E402
     REPAIR_SHARE,
@@ -86,6 +90,7 @@ ENEMY_NAMES = {
     4: "Heavy",
     5: "Tank",
     6: "Siege tank",
+    7: "Plane",
 }
 
 # Page file in docs/stats/ -> page name in the wiki.
@@ -386,8 +391,11 @@ def all_waves(
     waves = {}
     for wave in range(1, last + 1):
         wave_def = authored.get(wave) or manager._wave_for(wave)
+        groups = list(wave_def.groups)
+        if planes := PLANE_WAVES.count_in(wave):
+            groups.append((PLANE_WAVES.enemy_type, planes))
         waves[wave] = (
-            list(wave_def.groups),
+            groups,
             manager._interval_of(wave_def),
             wave in authored,
         )
@@ -475,7 +483,8 @@ def towers_page(cfg: Config, link: Link) -> str:
         lines += [picture_line(cfg.tower_pictures[tower_type]), ""]
         lines += [
             f"{names[tower_type].strength}. {names[tower_type].weakness}. "
-            f"Its turret turns {config.turn_rate(tower_type)}° per second.",
+            f"Its turret turns {config.turn_rate(tower_type)}° per second. "
+            f"{against_planes(config.air_share(tower_type))}",
             "",
         ]
         rows = []
@@ -532,6 +541,14 @@ def towers_page(cfg: Config, link: Link) -> str:
     return "\n".join(lines) + "\n"
 
 
+def against_planes(share: float) -> str:
+    if not share:
+        return "It can't target enemy planes."
+    if share == 1:
+        return "It hits enemy planes with its full damage."
+    return f"Enemy planes take {share:.0%} of its damage (at least 1)."
+
+
 def picture_line(pictures: list[Picture]) -> str:
     return " ".join(p.markdown() for p in pictures)
 
@@ -554,8 +571,8 @@ def strike_section(
         f"the other at {speed:g} px/tick ({speed * TICKS_PER_SECOND:,g} px/s), "
         f"each dropping a bomb every {BOMB_DROP_INTERVAL_MS} ms "
         f"({num(bombs_per_s, 1)} a second). A bomb deals its damage to every "
-        "enemy inside its splash radius where it lands. Planes have no HP. The "
-        "cooldown runs on game time from the launch. A squadron flies in "
+        "enemy inside its splash radius where it lands. Planes have no HP, and their "
+        "bombs do nothing to enemy planes. The cooldown runs on game time from the launch. A squadron flies in "
         "formation; planes in a second row bomb the same lanes again.",
         "",
         "### Bombs",
@@ -616,7 +633,9 @@ def enemies_page(config: Config, link: Link, last_wave: int) -> str:
         "## Base stats",
         "",
         "Before wave scaling. **Speed** is the walking speed along the path. "
-        "**Lives lost** is what an enemy costs when it reaches the exit.",
+        "**Lives lost** is what an enemy costs when it reaches the exit. A plane flies "
+        "straight from the entrance of the path to its exit, over everything; which "
+        f"towers can hit it is on the [Towers]({link('towers.md')}) page.",
         "",
     ]
     rows = []
@@ -649,7 +668,7 @@ def enemies_page(config: Config, link: Link, last_wave: int) -> str:
         "## Tanks",
         "",
         "Tanks fire at the nearest working ground tower in range, chipping its HP "
-        "until it is a wreck. Planes can't be hit.",
+        "until it is a wreck. The air strike's planes can't be hit.",
         "",
     ]
     rows = []
@@ -707,7 +726,8 @@ def waves_page(config: Config, link: Link, last_wave: int) -> str:
     start_money = config.start_money
     lines = header("Waves", link)
     lines += [
-        "What each wave sends, in spawn order. **Interval** is the time between two "
+        "What each wave sends, in spawn order; the planes are spread over its last "
+        f"{1 - PLANE_WAVES.after:.0%}. **Interval** is the time between two "
         "spawns. **Total HP** and **Kill money** add up every enemy of the wave at "
         f"that wave's scaling (see [Enemies]({link('enemies.md')})). **Lives at "
         "stake** is what the wave costs if every enemy escapes. **Money if all "

@@ -55,9 +55,9 @@ def test_plane_has_no_hp_ground_towers_do():
         assert len(cfg.hps[i]) == cfg.max_levels[i]
 
 
-def test_enemy_stats_cover_grunt_through_siege_tank():
+def test_enemy_stats_cover_grunt_through_plane():
     stats = load_enemy_stats()
-    assert set(stats.keys()) == {1, 2, 3, 4, 5, 6}
+    assert set(stats.keys()) == {1, 2, 3, 4, 5, 6, 7}
     for enemy_type, s in stats.items():
         assert s.hp > 0
         assert s.speed > 0

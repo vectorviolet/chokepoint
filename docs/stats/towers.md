@@ -10,7 +10,7 @@ Per level. **Cost** is what reaching that level costs (the buy price at level 1,
 
 ![Level 1](images/stats-tower-1-level-1.png)
 
-Cheap and fires fast. Short range, low damage, no upgrades. Its turret turns 720° per second.
+Cheap and fires fast. Short range, low damage (half on planes), no upgrades. Its turret turns 720° per second. Enemy planes take 50% of its damage (at least 1).
 
 | Level | Cost | Total spent | Sell refund | Repair | Wreck refund | Range (px) | Blind spot (px) | Damage | Reload | Shots/s | DPS | DPS per $ | HP |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -20,7 +20,7 @@ Cheap and fires fast. Short range, low damage, no upgrades. Its turret turns 720
 
 ![Level 1](images/stats-tower-2-level-1.png) ![Level 2](images/stats-tower-2-level-2.png) ![Level 3](images/stats-tower-2-level-3.png)
 
-Missiles home in; fires much faster with upgrades. Slow at level 1; full power needs costly upgrades. Its turret turns 540° per second.
+Homes in, also on planes; much faster with upgrades. Slow at level 1; full power needs costly upgrades. Its turret turns 540° per second. It hits enemy planes with its full damage.
 
 | Level | Cost | Total spent | Sell refund | Repair | Wreck refund | Range (px) | Blind spot (px) | Damage | Reload | Shots/s | DPS | DPS per $ | HP |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -32,7 +32,7 @@ Missiles home in; fires much faster with upgrades. Slow at level 1; full power n
 
 ![Level 1](images/stats-tower-3-level-1.png) ![Level 2](images/stats-tower-3-level-2.png)
 
-Long range, heavy hits, sturdy. Slow to fire, expensive, can't hit enemies up close. Its turret turns 360° per second.
+Long range, heavy hits, sturdy. Slow, expensive, can't hit planes or enemies up close. Its turret turns 360° per second. It can't target enemy planes.
 
 | Level | Cost | Total spent | Sell refund | Repair | Wreck refund | Range (px) | Blind spot (px) | Damage | Reload | Shots/s | DPS | DPS per $ | HP |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -41,9 +41,9 @@ Long range, heavy hits, sturdy. Slow to fire, expensive, can't hit enemies up cl
 
 ## Air strike
 
-![Levels 1-2](images/stats-tower-4-level-1.png) ![Levels 3-4](images/stats-tower-4-level-3.png)
+![Levels 1-4](images/stats-tower-4-level-1.png)
 
-A skill, not a tower: it is unlocked once per run for $600, then free to use whenever its cooldown is over. You pick the line; the planes enter at one edge of the map and leave at the other at 2 px/tick (330 px/s), each dropping a bomb every 500 ms (2.0 a second). A bomb deals its damage to every enemy inside its splash radius where it lands. Planes have no HP. The cooldown runs on game time from the launch. A squadron flies in formation; planes in a second row bomb the same lanes again.
+A skill, not a tower: it is unlocked once per run for $600, then free to use whenever its cooldown is over. You pick the line; the planes enter at one edge of the map and leave at the other at 2 px/tick (330 px/s), each dropping a bomb every 500 ms (2.0 a second). A bomb deals its damage to every enemy inside its splash radius where it lands. Planes have no HP, and their bombs do nothing to enemy planes. The cooldown runs on game time from the launch. A squadron flies in formation; planes in a second row bomb the same lanes again.
 
 ### Bombs
 

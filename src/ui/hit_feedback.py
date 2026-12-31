@@ -195,9 +195,18 @@ class HitFeedback:
             surface.blit(scaled, scaled.get_rect(center=(int(screen.x), int(screen.y))))
 
     def draw_sparks(self, surface: pygame.Surface, camera) -> None:
-        """Every spark still playing, through the camera."""
+        """Every spark still playing, through the camera, but those on planes."""
+        self._draw_sparks(surface, camera, on_planes=False)
+
+    def draw_air_sparks(self, surface: pygame.Surface, camera) -> None:
+        """The sparks on enemy planes, to be drawn over the planes."""
+        self._draw_sparks(surface, camera, on_planes=True)
+
+    def _draw_sparks(self, surface: pygame.Surface, camera, on_planes: bool) -> None:
         now_ms = self.now_ms
         for hit in self._hits.values():
+            if getattr(hit.target, "is_flying", False) != on_planes:
+                continue
             t = clamp01((now_ms - hit.born_ms) / SPARK_LIFE_MS)
             if t >= 1:
                 continue

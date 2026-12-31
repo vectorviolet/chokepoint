@@ -186,15 +186,15 @@ buy_tooltip:
 tower_1:
   name: "Rapid gun"
   strength: "Cheap and fires fast"
-  weakness: "Short range, low damage, no upgrades"
+  weakness: "Short range, low damage (half on planes), no upgrades"
 tower_2:
   name: "Homing missile"
-  strength: "Missiles home in; fires much faster with upgrades"
+  strength: "Homes in, also on planes; much faster with upgrades"
   weakness: "Slow at level 1; full power needs costly upgrades"
 tower_3:
   name: "Heavy cannon"
   strength: "Long range, heavy hits, sturdy"
-  weakness: "Slow to fire, expensive, can't hit enemies up close"
+  weakness: "Slow, expensive, can't hit planes or enemies up close"
 pause:
   resume: "RESUME"
   title: "PAUSED"

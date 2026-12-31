@@ -33,6 +33,9 @@ near (issue #303). Once enough towers with one range have asked, the
 ``EnemyGrid`` notes for every cell which occupied cells that range can reach
 from it, so the towers in all the other cells are answered by one lookup.
 
+Towers that can't target planes ask ``EnemyGrid.ground``, a second grid of the other
+enemies, made only while planes are on the map.
+
 Towers with HP never move, so the battle keeps one ``TowerGrid`` from tick to
 tick and calls ``refresh()`` before each phase that queries it: it is built
 again only when the towers themselves changed.
@@ -87,6 +90,24 @@ class EnemyGrid:
         self._asked: dict[float, int] = {}
         self._near: dict[float, dict[tuple[int, int], list]] = {}
         self._ids: set[int] | None = None  # of the enemies, once asked for
+        # Whether planes are among them (none can join while the grid is in use).
+        self.has_planes = True in [enemy.is_flying for enemy in enemies]
+        self._ground: EnemyGrid | None = None
+        self._ground_count = -1
+
+    @property
+    def ground(self) -> EnemyGrid:
+        """The grid of the same enemies without the planes, for the towers that can't
+        target them: one that they all share, itself when there are no planes."""
+        if not self.has_planes:
+            return self
+        if len(self.enemies) != self._ground_count:
+            self._ground_count = len(self.enemies)
+            walking = [enemy for enemy in self.enemies if not enemy.is_flying]
+            if self._ground is None or len(walking) != len(self._ground.enemies):
+                self._ground = EnemyGrid(walking)
+        assert self._ground is not None
+        return self._ground
 
     def _sync(self) -> None:
         if len(self.enemies) == self._count:

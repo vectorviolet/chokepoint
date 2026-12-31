@@ -3,14 +3,15 @@ from typing import TYPE_CHECKING
 
 from pygame.math import Vector2
 
-from util.config_loader import load_wave_compositions
-from gameplay.combat.enemy_factory import TANK_TYPES, create_enemy
+from util.config_loader import load_plane_waves, load_wave_compositions
+from gameplay.combat.enemy_factory import TANK_TYPES, create_enemy, flies
 from domain.game_state import GameState, WaveDef
 
 if TYPE_CHECKING:
     from gameplay.combat.enemy import Enemy
 
 WAVE_COMPOSITIONS: dict[int, WaveDef] = load_wave_compositions()
+PLANE_WAVES = load_plane_waves()
 
 
 class WaveManager:
@@ -19,11 +20,20 @@ class WaveManager:
     SPAWN_INTERVAL_MS = 1000
     LEVEL_END_DELAY_MS = 5000
     MIN_ENDLESS_INTERVAL_MS = 400
+    sends_planes = True  # the menu demo's waves have none
 
-    def __init__(self, waypoints: list[Vector2], assets) -> None:
+    def __init__(
+        self,
+        waypoints: list[Vector2],
+        assets,
+        flight_line: list[Vector2] | None = None,
+    ) -> None:
+        """`flight_line`: what the enemy planes fly along; None: straight from the
+        first waypoint to the last."""
         if not waypoints:
             raise ValueError("WaveManager needs a non-empty waypoints list")
         self._waypoints = waypoints
+        self._flight_line = flight_line or [waypoints[0], waypoints[-1]]
         self._assets = assets
         self._count_all_time: int = 0
         self._last_spawn_time: float = 0
@@ -52,6 +62,20 @@ class WaveManager:
     def wave_size(self) -> int:
         """Enemies in the current wave (0 before its first update)."""
         return len(self._spawn_queue)
+
+    @property
+    def first_planes_due(self) -> bool:
+        """From the start of the wave before the first enemy planes until the first
+        of them spawns: the time to show their route. A run saved by an older version
+        in one of the later waves has a queue without planes, so for it the next
+        wave's are the first."""
+        level = self._current_level
+        if not self.sends_planes or level < PLANE_WAVES.first_wave - 1:
+            return False
+        plane = PLANE_WAVES.enemy_type
+        if level > PLANE_WAVES.first_wave:
+            return plane not in self._spawn_queue
+        return plane not in self._spawn_queue[: self._queue_index]
 
     def to_save(self) -> dict:
         """What a save file keeps of the wave in progress (the `wave_manager`
@@ -92,6 +116,8 @@ class WaveManager:
         self._spawn_queue = [
             enemy_type for enemy_type, count in wave.groups for _ in range(count)
         ]
+        if self.sends_planes:
+            self._spawn_queue = PLANE_WAVES.add_to(self._spawn_queue, level)
         self._spawn_interval_ms = self._interval_of(wave)
         self._queue_index = 0
         self._level_finish_time = None
@@ -151,7 +177,7 @@ class WaveManager:
                 self._count_all_time,
                 enemy_type,
                 game_state.level,
-                self._waypoints,
+                self._flight_line if flies(enemy_type) else self._waypoints,
                 self._assets,
             )
         )

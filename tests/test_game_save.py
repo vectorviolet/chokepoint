@@ -110,6 +110,7 @@ class FakeGame(GameSaveMixin):
             map_width=MAP_WIDTH,
             map_height=MAP_WIDTH,
             waypoints=WAYPOINTS,
+            route_for=lambda flying: WAYPOINTS,
             buildable_grid=buildable_grid,
             # no obstacles, so nothing is ever cleared
             cleared_to_save=lambda: [],
@@ -152,6 +153,9 @@ class FakeGame(GameSaveMixin):
         )
         self.path_arrows = SimpleNamespace(
             reset=lambda: self.calls.append("path_arrows.reset")
+        )
+        self.flight_arrows = SimpleNamespace(
+            reset=lambda: self.calls.append("flight_arrows.reset")
         )
 
     def _init_wave_manager(self) -> None:
@@ -410,6 +414,7 @@ def test_load_and_new_game_share_the_start_of_a_run_in_the_same_order(
         "shot_smoke.clear",
         "life_lost_feedback.clear",
         "path_arrows.reset",
+        "flight_arrows.reset",
     ]
     for start in ("_load_game", "_start_new_game"):
         game = FakeGame(

@@ -906,7 +906,7 @@ def test_the_button_shows_the_plane_of_the_bombs_level(game, new_game):
 
 def test_the_plane_grows_with_every_bombs_level(game):
     config = game.strike_config
-    assert config.sprites == [1, 1, 2, 2]
+    assert config.sprites == [2, 2, 2, 2]
     assert config.scales == sorted(set(config.scales))
     assert max(config.scales) <= 1.0
 

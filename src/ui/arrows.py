@@ -1,5 +1,5 @@
 """The "this way" arrow, drawn over the map: the air strike's aiming line
-(ui.strike_aim) and the enemies' path before the first round (ui.path_arrows)."""
+(ui.strike_aim) and the enemies' ways (ui.path_arrows)."""
 
 import pygame
 from pygame.math import Vector2
@@ -15,6 +15,7 @@ def arrow_image(
     size: float,
     edge: tuple[int, int, int, int] | None = None,
     edge_width: int = 1,
+    color: tuple[int, int, int, int] = ARROW_COLOR,
 ) -> pygame.Surface:
     """One arrow `size` px long pointing along the unit vector `heading`, in the
     middle of a surface of its own. `edge`: the color of a line around it, for
@@ -26,7 +27,7 @@ def arrow_image(
     tip = Vector2(side_px / 2, side_px / 2) + along / 2
     tail = tip - along
     corners = [tip, tail - side, tail + along * 0.35, tail + side]
-    pygame.draw.polygon(image, ARROW_COLOR, corners)
+    pygame.draw.polygon(image, color, corners)
     if edge is not None:
         pygame.draw.polygon(image, edge, corners, edge_width)
     return image

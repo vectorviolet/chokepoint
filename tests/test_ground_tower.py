@@ -9,6 +9,8 @@ MAP_WIDTH = 3008
 
 
 class FakeEnemy:
+    is_flying = False
+
     def __init__(self, position):
         self.position = Vector2(position)
 

@@ -30,6 +30,7 @@ import pygame
 
 from gameplay.battle import BattleSimulation
 from gameplay.combat.enemy import Enemy
+from gameplay.combat.enemy_plane import EnemyPlane
 from gameplay.combat.projectile import Bomb, Projectile
 from gameplay.combat.tank import Tank, TankBullet
 from gameplay.combat.tower_placement import click_rect, tile_rect
@@ -105,6 +106,11 @@ def extra_boxes(camera: Camera, entity) -> list[pygame.Rect]:
         box = pygame.Rect((0, 0), scaled_size(camera, entity.muzzle_image.get_size()))
         box.center = entity.muzzle_screen_center(camera)
         return [box]
+    if isinstance(entity, EnemyPlane):
+        size = scaled_size(camera, entity.shadow_image.get_size())
+        box = pygame.Rect((0, 0), size)
+        box.center = entity.shadow_screen_center(camera)
+        return [box]
     return []
 
 
@@ -139,6 +145,8 @@ def label_for(entity) -> str:
     if isinstance(entity, BaseTower):
         kind = "Wreck" if entity.is_destroyed() else "Tower"
         return f"{kind} {entity.tower_type} lvl {entity.level} HP {entity.hp}/{entity.max_hp}"
+    if isinstance(entity, EnemyPlane):
+        return f"Enemy plane HP {entity.hp}/{entity.max_hp}"
     kind = "Tank" if isinstance(entity, Tank) else "Enemy"
     return f"{kind} {entity.enemy_type} HP {entity.hp}/{entity.max_hp}"
 

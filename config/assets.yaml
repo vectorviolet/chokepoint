@@ -97,6 +97,8 @@ images:
   enemy_4:           {folder: enemies, name: E4}
   enemy_5:           {folder: enemies, name: E5}
   enemy_6:           {folder: enemies, name: E6}
+  enemy_7:           {folder: towers, name: tower4L1}
+  enemy_7_shadow:    {folder: towers, name: tower4shadow1}
   enemy_5_muzzle:    {folder: enemies, name: E5_Muzzle}
   enemy_6_muzzle:    {folder: enemies, name: E6_Muzzle}
   tank_bullet:       {folder: effects/projectiles, name: Tank_Bullet}

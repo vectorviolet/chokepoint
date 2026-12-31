@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, cast
 from app.game_events import SPEED_BUTTON_STATES
 from app.save_slots import SAVED_AT_KEY, SlotState, timestamp
 from app.shot_save import restore_shots, shots_to_save
-from gameplay.combat.enemy_factory import create_enemy
+from gameplay.combat.enemy_factory import create_enemy, flies
 from gameplay.combat.tank import Tank
 from gameplay.towers import PlaneTower, TowerFactory
 
@@ -164,7 +164,7 @@ class GameSaveMixin:
                 e["id"],
                 e["enemy_type"],
                 self.game_state.level,
-                self.tilemap.waypoints,
+                self.tilemap.route_for(flying=flies(e["enemy_type"])),
                 self.assets,
             )
             enemy.restore(e)
@@ -219,6 +219,7 @@ class GameSaveMixin:
         self.shot_smoke.clear()
         self.life_lost_feedback.clear()
         self.path_arrows.reset()
+        self.flight_arrows.reset()
         self._sync_game_ui()
         self._show_path_entrance()
         self.panel_manager.current_panel = "game"

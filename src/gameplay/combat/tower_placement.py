@@ -168,15 +168,14 @@ class TowerPlacementController:
         """The enemy under `mouse_pos` (screen), or None. An enemy is hit
         when the click is inside its sprite rect grown by
         ENEMY_CLICK_PADDING on every side; of several hit, the one drawn on
-        top (the latest in the enemy list) wins."""
+        top (a plane, else the latest in the enemy list) wins."""
         if not self._game_area.collidepoint(mouse_pos):
             return None
         world = self._camera.screen_to_world(mouse_pos)
         point = (int(world.x), int(world.y))
-        for enemy in reversed(self._enemies):
-            if click_rect(enemy.rect).collidepoint(point):
-                return enemy
-        return None
+        hit = [e for e in self._enemies if click_rect(e.rect).collidepoint(point)]
+        planes = [e for e in hit if e.is_flying]
+        return (planes or hit or [None])[-1]
 
     def get_clicked_plane(self, mouse_pos: tuple) -> BaseTower | None:
         """The flying tower (plane) under `mouse_pos` (screen), or None. Hit
