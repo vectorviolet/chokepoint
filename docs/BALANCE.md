@@ -250,6 +250,19 @@ In seed 72 one boss tank got through in wave 30 (8 lives). A build that never an
 lost three waves after they first come, and two upgraded launchers beside their line, built in the wave
 that shows it, are enough of an answer to start with.
 
+The strategies that existed before don't defend against planes, so in the current report every one of them
+that gets that far is lost in wave 19. Seed 70, 40 waves, the wave each is lost in:
+
+| | gun_spam | gun_cannon | missile | air_strike | mixed | new_late |
+|---|---:|---:|---:|---:|---:|---:|
+| the last report (before #306) | 23 | 36 | 37 | 24 | 39 | 23 |
+| `main` with #306, no planes | 23 | 36 | 36 | 25 | 39 | 15 |
+| with planes | 19 | 19 | 19 | 19 | 19 | 15 |
+
+Up to wave 15 every one of the nine plays exactly as without planes: `new_late`'s fall from 23 to 15 comes
+from #306, where towers turn to their enemy before they fire. With launchers on the line, `cannons_aa` is
+lost in wave 32 and `mixed_aa` in wave 38.
+
 ## Reading the per-wave tables
 
 `docs/balance/report.md` and the CSVs have one row per wave: lives at the end and lost in the
