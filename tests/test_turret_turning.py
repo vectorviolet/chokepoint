@@ -1,5 +1,5 @@
 """Smooth turret turning (issue #83): the drawn barrel eases toward its
-target at TURN_RATE_DEG_PER_S of game time, and a loaded tower fires once it
+target at its `turn_rate`, in game time, and a loaded tower fires once it
 points there (#305)."""
 
 import math
@@ -19,9 +19,9 @@ from gameplay.towers import TowerFactory
 from gameplay.towers.ground_tower import (
     AIM_AHEAD_PX,
     FIRING_TOLERANCE_DEG,
-    TURN_RATE_DEG_PER_S,
 )
 from gameplay.towers.turret_shape import turret_shape
+from util.config_loader import parse_turn_rate
 from util.constants import TICK_MS
 
 MAP_WIDTH = 3008
@@ -149,7 +149,7 @@ def test_barrel_turns_at_the_turn_rate_per_second_of_game_time(tower_config, ass
     for _ in range(ticks):
         tick(tower, gs, [enemy])
 
-    expected = TURN_RATE_DEG_PER_S * ticks * TICK_MS / 1000
+    expected = tower.turn_rate * ticks * TICK_MS / 1000
     assert tower.barrel_angle - start == pytest.approx(expected)
 
 
@@ -275,7 +275,7 @@ def test_a_tower_built_mid_run_turns_rather_than_snaps(tower_config, assets):
     gs = make_state()
     gs.time_ms = 400_000.0
     tick(tower, gs, [enemy])
-    one_tick = TURN_RATE_DEG_PER_S * TICK_MS / 1000
+    one_tick = tower.turn_rate * TICK_MS / 1000
     assert tower.barrel_angle == pytest.approx(one_tick)
 
 
@@ -329,7 +329,7 @@ def test_a_loaded_tower_fires_once_its_barrel_points_at_the_enemy(
 
     fired = first_shot(tower, gs, [enemy])
 
-    step = TURN_RATE_DEG_PER_S * TICK_MS * speed / 1000
+    step = tower.turn_rate * TICK_MS * speed / 1000
     assert fired == math.ceil((180 - FIRING_TOLERANCE_DEG) / step)
     off = abs(wrap_angle(tower.barrel_angle - 180))
     assert off <= FIRING_TOLERANCE_DEG
@@ -452,3 +452,16 @@ def test_a_settled_tower_drops_an_enemy_that_dies_or_leaves(tower_config, assets
             first.position = tower.position + Vector2(-500, 0)
         assert first_shot(tower, gs, enemies) is not None
         assert tower.bullets[0].target is other
+
+
+def test_light_turrets_turn_faster_than_heavy_ones(tower_config, assets):
+    gun, missile, cannon = (make_tower(tower_config, assets, t) for t in (1, 2, 3))
+    assert gun.turn_rate > missile.turn_rate > cannon.turn_rate
+    # The slowest still follows the fastest enemy passing a tile away.
+    assert cannon.turn_rate > 240
+
+
+@pytest.mark.parametrize("rate", (None, 0, -90, "fast", True, 1.5))
+def test_a_bad_turn_rate_is_rejected(rate):
+    with pytest.raises(ValueError, match="turn_rate"):
+        parse_turn_rate({"type": 1, "turn_rate": rate})

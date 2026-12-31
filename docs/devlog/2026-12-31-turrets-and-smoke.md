@@ -109,11 +109,28 @@ never waited for the turning ([#83](2026-11-02-smooth-turret-turning.md)).
 - The code review found that a tower between two lanes could swing back and forth, as the nearest enemy kept
   changing sides, and hardly fire: down to a fifth of its shots in a test with dense waves on both
   sides. So a tower settles on its target a third of a second before it is loaded, the time half a turn
-  takes, and keeps it until the shot, unless it dies or leaves the range. In that test towers now fire
+  took, and keeps it until the shot, unless it dies or leaves the range. In that test towers now fire
   at least 88% of their shots, 93 to 100% on average.
 - In whole simulated runs a shot now waits 1 to 2 ms on average (58 ms for the few launchers in
   one of them). Four builds with three seeds each were lost in the same wave as without the waiting,
   except two of the 12 runs, a wave earlier.
+
+## Turning speeds
+
+The owner asked whether all turrets should turn equally fast (540 degrees per second). Now a light gun
+snaps around and a heavy cannon swings:
+
+| Tower | Degrees per second | Half a turn |
+|---|---:|---:|
+| Gun | 720 | 0.25 s |
+| Missile launcher | 540 | 0.33 s |
+| Cannon | 360 | 0.5 s |
+
+Slower cannons were rejected: at 270 a level 1 cannon between two lanes lost over half of its shots in
+the worst case. At these speeds the gun fires 98% of its shots there on average, launchers 96 to 100%
+and cannons 94 to 97% (worst case 82%). A tower settles on its target half a turn before it is loaded,
+at its own speed. The simulated runs were lost in the same waves as with one speed, and the new
+player's bot kept as many lives. The speeds are `turn_rate` in `config/towers.yaml`.
 
 ## Sounds
 

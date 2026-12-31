@@ -149,7 +149,19 @@ def load_tower_config() -> TowerConfig:
         hps=[parse_hps(t) for t in towers] + [None],
         shoot_sounds=[t.get("shoot_sound") for t in towers] + [None],
         min_ranges=[parse_min_ranges(t) for t in towers] + [[0] * levels],
+        turn_rates=[parse_turn_rate(t) for t in towers],
     )
+
+
+def parse_turn_rate(tower: dict) -> int:
+    """A tower's `turn_rate`, a whole number of degrees per second above 0."""
+    rate = tower.get("turn_rate")
+    if not isinstance(rate, int) or isinstance(rate, bool) or rate <= 0:
+        raise ValueError(
+            f"config/towers.yaml: tower {tower.get('type')} needs a turn_rate "
+            f"above 0 (degrees per second), got {rate!r}"
+        )
+    return rate
 
 
 def parse_min_ranges(tower: dict) -> list[int]:

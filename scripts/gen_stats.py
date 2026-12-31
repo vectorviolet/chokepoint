@@ -465,7 +465,8 @@ def towers_page(cfg: Config, link: Link) -> str:
         "per second against one target (damage / reload). The game checks reloads "
         f"once per tick (1/{TICKS_PER_SECOND} s), so a real reload can run up to one "
         "tick longer. **DPS per $** is DPS divided by the total spent. **HP** is "
-        "how much tank fire the tower takes before it is a wreck.",
+        "how much tank fire the tower takes before it is a wreck. A tower fires once "
+        "its turret points at the enemy.",
         "",
     ]
     for tower_type in GROUND_TOWER_TYPES:
@@ -473,7 +474,8 @@ def towers_page(cfg: Config, link: Link) -> str:
         lines += [f"## {tower_type}. {names[tower_type].name}", ""]
         lines += [picture_line(cfg.tower_pictures[tower_type]), ""]
         lines += [
-            f"{names[tower_type].strength}. {names[tower_type].weakness}.",
+            f"{names[tower_type].strength}. {names[tower_type].weakness}. "
+            f"Its turret turns {config.turn_rate(tower_type)}° per second.",
             "",
         ]
         rows = []

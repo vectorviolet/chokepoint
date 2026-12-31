@@ -18,7 +18,6 @@ from gameplay.combat.targeting import CELL_SIZE, EnemyGrid, TowerGrid
 from gameplay.rotatable_object import turn_toward
 from domain.game_state import CANNON_TYPE
 from gameplay.towers.ground_tower import (
-    TURN_RATE_DEG_PER_S,
     GroundTower,
 )
 
@@ -521,7 +520,7 @@ def _turn_every_tick(self, elapsed_ms):
     """GroundTower._turn_barrel before it skipped a barrel at rest."""
     if self.aim_angle is None:
         return
-    max_step = TURN_RATE_DEG_PER_S * elapsed_ms / 1000
+    max_step = self.turn_rate * elapsed_ms / 1000
     self.barrel_angle = turn_toward(self.barrel_angle, self.aim_angle, max_step)
     self.rotate_to_angle_cached(self.barrel_angle)
 

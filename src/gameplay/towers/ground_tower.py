@@ -19,25 +19,12 @@ if TYPE_CHECKING:
     from gameplay.combat.enemy import Enemy
     from pygamine.ui_widgets.menu_controller import SfxPlayer
 
-# How fast the drawn barrel turns toward its target, in degrees per second of
-# game time (so pause freezes it and x2/x4 speed it up). A tower fires only once
-# its barrel points at the target, so this is gameplay: it decides how long a
-# shot at a new target waits (90 degrees in about 0.17 s, half a circle in a
-# third of a second). The fastest enemy (speed 1.6 px/tick, 264 px/s) passing a
-# tower a tile away sweeps about 240 deg/s, so the barrel keeps up with it.
-TURN_RATE_DEG_PER_S = 540
-
 # How far off its target, in degrees, a barrel may point and still fire.
 FIRING_TOLERANCE_DEG = 5
 
 # With nothing in range, the barrel follows the nearest enemy up to this many px
 # outside it, so the first shot at an arriving enemy rarely has to wait.
 AIM_AHEAD_PX = TILE_SIZE
-
-# A tower settles on its target this long before it is loaded (the time half a
-# circle takes) and keeps it until the shot. Following the nearest enemy to the
-# last moment, one between two lanes would swing from side to side and hardly fire.
-SETTLE_MS = 180 / TURN_RATE_DEG_PER_S * 1000
 
 
 class GroundTower(BaseTower):
@@ -69,7 +56,15 @@ class GroundTower(BaseTower):
         # while it reloads (a load starts the reload anew).
         self.barrel_angle: float = float(self.sprite_orientation)
         self.aim_angle: float | None = None
-        # The enemy the next shot is for, once settled on (see SETTLE_MS).
+        # How fast the barrel turns, in degrees per second of game time (so pause
+        # freezes it and x2/x4 speed it up).
+        self.turn_rate = config.turn_rate(tower_type)
+        # A tower settles on its target this long before it is loaded (the time
+        # half a circle takes) and keeps it until the shot. Following the nearest
+        # enemy to the last moment, one between two lanes would swing from side to
+        # side and hardly fire.
+        self.settle_ms = 180 / self.turn_rate * 1000
+        # The enemy the next shot is for, once settled on.
         self._settled_on: Enemy | None = None
         # The (aim, barrel) angles at which the barrel was found resting on its
         # aim: until one changes there is nothing to turn.
@@ -157,7 +152,7 @@ class GroundTower(BaseTower):
         """Aim at the nearest enemy within range and outside the blind spot
         (min_range < distance <= range; the first one in `enemies` on a
         tie) and fire when reloaded and pointing at it. The choice is made
-        afresh every tick until SETTLE_MS before the tower is loaded, then kept
+        afresh every tick until `settle_ms` before the tower is loaded, then kept
         until the shot; an enemy that dies, leaves the range or walks into the
         blind spot is dropped for the next nearest one. `enemy_grid` is this
         tick's grid of `enemies`, shared by all towers; without one, a grid is
@@ -166,7 +161,7 @@ class GroundTower(BaseTower):
         With no target, it aims at the nearest enemy that is at most
         AIM_AHEAD_PX out of range, and holds its fire.
 
-        The barrel first turns toward the aim by at most TURN_RATE_DEG_PER_S
+        The barrel first turns toward the aim by at most `turn_rate`
         over `elapsed_ms` of game time (it keeps turning toward the last aim
         when no enemy is near). A loaded tower holds its shot until the
         barrel is there."""
@@ -202,7 +197,7 @@ class GroundTower(BaseTower):
         before = self.barrel_angle
         if elapsed_ms > 0 and self.is_rotated and self._rested_at == (aim, before):
             return
-        max_step = TURN_RATE_DEG_PER_S * elapsed_ms / 1000
+        max_step = self.turn_rate * elapsed_ms / 1000
         self.barrel_angle = turn_toward(before, aim, max_step)
         self.rotate_to_angle_cached(self.barrel_angle)  # no-op if the step is unchanged
         rests = elapsed_ms > 0 and self.barrel_angle == before == wrap_angle(aim)
@@ -244,7 +239,7 @@ class GroundTower(BaseTower):
         )
         if nearest is None or delta.length() > self.range:
             return None, delta
-        if self.now - self.last_reload_time > self.speed - SETTLE_MS:
+        if self.now - self.last_reload_time > self.speed - self.settle_ms:
             self._settled_on = nearest
         return nearest, delta
 

@@ -52,6 +52,8 @@ class TowerConfig:
     # Blind spot radius per level: enemies at this distance or closer can't
     # be targeted. 0 = none (every tower but the heavy cannon).
     min_ranges: list[list[int]] = field(default_factory=list)
+    # How fast each ground tower's turret turns, in degrees per second.
+    turn_rates: list[int] = field(default_factory=list)
 
     # The lookups below take the 1-based tower type and level the rest of the
     # game uses, and do the `- 1` for the lists above.
@@ -80,6 +82,9 @@ class TowerConfig:
         if tower_type - 1 < len(self.min_ranges):
             return self.min_ranges[tower_type - 1][level - 1]
         return 0
+
+    def turn_rate(self, tower_type: int) -> int:
+        return self.turn_rates[tower_type - 1]
 
     def damage_at(self, tower_type: int, level: int) -> int:
         return self.damages[tower_type - 1][level - 1]
