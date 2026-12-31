@@ -21,6 +21,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 ### Changed
 
 - Gentler first waves for new players: a run starts with $300 instead of $200, waves 3 to 10 send more grunts and fewer fast runners and bruisers, and waves 11 to 13 climb in even steps, with the first heavy in wave 13 ([#301](https://github.com/vectorviolet/chokepoint/pull/301), [devlog](docs/devlog/2026-12-29-gentler-first-waves.md)).
+- Turrets sit centered on their platforms, muzzle flashes start at the barrels' tips, and firing cannons and flying missiles leave a little smoke ([#306](https://github.com/vectorviolet/chokepoint/pull/306), [devlog](docs/devlog/2026-12-31-turrets-and-smoke.md)).
 
 ### Fixed
 
