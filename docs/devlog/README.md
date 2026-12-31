@@ -85,6 +85,7 @@ PR. "Owner" is the project owner; "Claude" is the Claude Code session that imple
 | 2026-12-28 | [Keys for the selected tower: upgrade, repair, sell](2026-12-28-tower-keys.md) | Controls, UI | #272, PR #280 |
 | 2026-12-29 | [Select an area and act on everything in it](2026-12-29-area-select.md) | Controls, UI design | #294, #140, PR #298, PR #300 |
 | 2026-12-29 | [Gentler first waves for new players](2026-12-29-gentler-first-waves.md) | Gameplay, balance | #299, PR #301 |
+| 2026-12-31 | [Enemy planes that only guns and missiles can hit](2026-12-31-enemy-planes.md) | Gameplay, balance | #19, PR #307 |
 | 2026-12-31 | [A map full of towers at full speed](2026-12-31-full-map-speed.md) | Performance | #303, PR #304 |
 | 2026-12-31 | [Turrets, muzzle flashes and smoke as in Kenney's sample](2026-12-31-turrets-and-smoke.md) | Feel | #305, PR #306 |
 <!-- index:end -->

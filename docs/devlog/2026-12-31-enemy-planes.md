@@ -1,7 +1,7 @@
 # Enemy planes that only guns and missiles can hit
-<!-- index | refs: #19, PR #PRNUM | area: Gameplay, balance -->
+<!-- index | refs: #19, PR #307 | area: Gameplay, balance -->
 
-**Date:** 2026-12-31 · **Area:** Gameplay, balance · **Issue:** [#19](https://github.com/vectorviolet/chokepoint/issues/19) · **PR:** [#PRNUM](https://github.com/vectorviolet/chokepoint/pull/PRNUM)
+**Date:** 2026-12-31 · **Area:** Gameplay, balance · **Issue:** [#19](https://github.com/vectorviolet/chokepoint/issues/19) · **PR:** [#307](https://github.com/vectorviolet/chokepoint/pull/307)
 
 ## Context
 
