@@ -106,7 +106,7 @@ never waited for the turning ([#83](2026-11-02-smooth-turret-turning.md)).
   after wave 10 instead of 6.1 (mean of 20 runs), and lost one run. Turning up to twice as fast didn't
   help. So a tower with nothing in range now follows the nearest enemy up to one tile outside it. That
   brought the bot back to 6.0 lives, with no stats changed (6.2 with the next point).
-- The code review found that a tower between two lanes could swing to and fro, as the nearest enemy kept
+- The code review found that a tower between two lanes could swing back and forth, as the nearest enemy kept
   changing sides, and hardly fire: down to a fifth of its shots in a test with dense waves on both
   sides. So a tower settles on its target a third of a second before it is loaded, the time half a turn
   takes, and keeps it until the shot, unless it dies or leaves the range. In that test towers now fire

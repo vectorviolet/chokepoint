@@ -415,7 +415,7 @@ def test_a_tower_between_two_lanes_keeps_firing(
     tower_config, assets, tower_type, level, speed
 ):
     """The nearest enemy is on the other side every 0.15 s, faster than the
-    barrel turns: the tower settles on one instead of swinging to and fro."""
+    barrel turns: the tower settles on one instead of swinging back and forth."""
     tower = make_tower(tower_config, assets, tower_type)
     tower.set_level(level)
     left = FakeEnemy(tower.position + Vector2(-120, 0))
