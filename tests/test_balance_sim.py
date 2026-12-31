@@ -432,6 +432,8 @@ def test_watched_run_matches_headless_and_shows_its_summary(sim, monkeypatch):
 
 
 def test_the_strike_is_not_aimed_at_planes(sim):
+    from balance_strike import best_line
+
     from gameplay.combat.enemy_factory import create_enemy
 
     game, s = _new_sim(sim)
@@ -443,9 +445,12 @@ def test_the_strike_is_not_aimed_at_planes(sim):
         game.enemies.append(plane)
     s.use_strike()
     assert not s.bought
+    assert best_line(game, game.enemies) is None
 
     walker = create_enemy(9, 1, 1, game.tilemap.waypoints, game.assets)
     game.enemies.append(walker)
+    hits, _, _ = best_line(game, game.enemies)
+    assert hits == 1
     s.use_strike()  # one enemy is left to hit: every one there is
     assert len(s.bought) == 1
 
