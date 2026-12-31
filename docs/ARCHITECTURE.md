@@ -100,7 +100,7 @@ every glyph.
 
 `BaseTower` is abstract; `GroundTower` covers the gun, missile and cannon, and `PlaneTower`
 the plane. `TowerFactory.create()` returns the right subclass, and stats come from
-`config/towers.yaml` through `TowerConfig`. Missiles are homing `Projectile`s, guns and cannons
+`config/towers.yaml` through `TowerConfig`. Missiles are homing `Projectile`s that start from their place on the launcher (`MissileRack`), guns and cannons
 hit instantly with a `MuzzleFlash`, and planes drop `Bomb`s with splash damage. Shots already in
 flight keep flying, and credit their source, after the tower that fired them is sold or
 destroyed.

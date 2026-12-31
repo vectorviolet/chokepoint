@@ -45,12 +45,55 @@ Chosen while building it:
 - **No randomness.** The smoke's looks come in a fixed order, so it can't change a run.
 - "Reduce flashing" leaves the smoke: it is faint and doesn't flash.
 
+## After the play-test
+
+The owner played this version and asked for two things.
+
+**The turrets wobbled as they turned.** The shifted place was rounded to whole pixels at every step,
+and the zoom enlarged that. The shift is now part of the picture, so the turret turns around the
+picture's center. Measuring the drawn pixels showed that the game had always wobbled a little: pygame's
+rotation puts the turning point half a pixel off for some sizes. That is corrected too. Mean jump of
+the turret's body from one 2 degree step to the next, in screen pixels:
+
+| Zoom | Before #305 | Now |
+|---|---:|---:|
+| 1 | 0.26 | 0.06 to 0.08 |
+| 1.5 | 0.61 | 0.27 to 0.44 |
+| 2 | 0.51 | 0.06 to 0.10 |
+
+**Missiles should leave from the launcher**, which then shows them gone, and levels 2 and 3 should
+launch their two in turn.
+
+| Option | Verdict |
+|---|---|
+| Missiles start at the tower's center, the launcher always looks full | Rejected: it was so, and looked wrong |
+| Both missiles of levels 2 and 3 at once | Rejected by the owner: they should be released in order |
+| In turn, twice as often, each with the full damage | Rejected: twice the damage per second |
+| In turn, twice as often, each with half the damage | **Chosen** by the owner |
+
+- A missile starts exactly where it lay, along the barrel as drawn, and then flies as before. Only its
+  picture turns to the way it flies bit by bit, so there is no jump.
+- A slot stays empty for 70% of its own reload. New, upgraded, repaired and loaded launchers are full.
+- Levels 1 and 2 have the missiles on top. Level 3 has them underneath: they slide out from under the
+  launcher but over the neighbors. (Drawing them under every turret was rejected: they would jump above
+  a neighbor's turret on the way.)
+- Damage per missile went from 40 / 70 / 120 to 40 / 35 / 60 and the time between launches from
+  1,200 / 1,000 / 900 ms to 1,200 / 500 / 450 ms, so damage per second is the same (33.3 / 70 / 133.3).
+- The empty launchers are from the same Kenney pack.
+
+![Levels 1 to 3 launching and reloading, and a turning cannon](img/305-launchers.gif)
+
+The balance simulation (three seeds each, before and after) moved by at most one wave: the
+missile-only build lost in wave 37, 37 and 37 before and 36, 37 and 36 now, the mixed build in 39, 39
+and 39 before and 39, 40 and 39 now. Nothing was tuned for it.
+
 ## Result
 
 ![Cannons firing and missiles flying, with smoke](img/305-smoke.gif)
 
-Only the picture changed: runs of the old and the new code, compared tick by tick at x1, x2 and x4,
-had the same targets, damage, money and shots, and wrote the same saves. The numbers per turret are in
+Apart from the missiles only the picture changed: runs without missile towers of the old and the new
+code, compared tick by tick at x1, x2 and x4, had the same targets, damage, money and shots, and wrote
+the same saves. The numbers per turret are in
 `src/gameplay/towers/turret_shape.py`, the smoke in `src/ui/shot_smoke.py`. A map full of cannons
 draws as fast as before: the list of sprites is now kept from frame to frame, which pays for the
 smoke and the second layer.
