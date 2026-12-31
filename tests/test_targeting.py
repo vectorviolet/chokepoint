@@ -17,7 +17,11 @@ from gameplay.combat.tank import Tank
 from gameplay.combat.targeting import CELL_SIZE, EnemyGrid, TowerGrid
 from gameplay.rotatable_object import turn_toward
 from domain.game_state import CANNON_TYPE
-from gameplay.towers.ground_tower import TURN_RATE_DEG_PER_S, GroundTower
+from gameplay.towers.ground_tower import (
+    AIM_AHEAD_PX,
+    TURN_RATE_DEG_PER_S,
+    GroundTower,
+)
 from pygamine import angle_of_delta
 
 RANGES = (160, 192, 224, 256, 288)  # every ground tower range in towers.yaml
@@ -405,17 +409,22 @@ def test_planes_alone_are_no_target():
 
 def _reference_work(self, enemies, is_started, enemy_grid=None, elapsed_ms=0.0):
     """The old full-scan targeting. It sets the aim the way the old code
-    did, straight from the target's direction, then turns the drawn barrel, as
-    a missile starts from its place on the turned launcher."""
-    index = None
+    did, straight from the target's direction, then turns the barrel, which
+    has to point at the target before the tower fires."""
+    index = aim = None
     if is_started and enemies:
-        index = reference_enemy(enemies, self.position, self.range, self.min_range)
-    if index is not None:
-        delta = enemies[index].position - self.position
+        index = aim = reference_enemy(
+            enemies, self.position, self.range, self.min_range
+        )
+        if index is None:  # an enemy about to arrive
+            reach = self.range + AIM_AHEAD_PX
+            aim = reference_enemy(enemies, self.position, reach, self.min_range)
+    if aim is not None:
+        delta = enemies[aim].position - self.position
         if delta.length_squared() != 0:
             self.aim_angle = angle_of_delta(delta)
     self._turn_barrel(elapsed_ms)
-    if index is not None and self._is_attack_ready():
+    if index is not None and self._is_attack_ready() and self._is_on_target():
         self._shoot(enemies[index])
 
 

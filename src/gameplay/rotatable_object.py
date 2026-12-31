@@ -26,9 +26,9 @@ ANGLE_STEP = 2
 # bound keeps it small whatever the sources are (shared load_image()
 # surfaces, or a scaled copy per object). The turrets (a launcher has a picture
 # per set of loaded slots) and the missiles need 16 x 180 steps, 33 MiB in all
-# (at most 20 KB each), the tanks' turrets 2 x 180. The bound is above that, so
-# in a long battle nothing is rotated twice.
-MAX_CACHED_ROTATIONS = 3584
+# (at most 20 KB each), the tanks' turrets 2 x 180, the muzzle flashes 3 x 180.
+# The bound is above that, so in a long battle nothing is rotated twice.
+MAX_CACHED_ROTATIONS = 4096
 _rotation_cache: OrderedDict[tuple[pygame.Surface, int], pygame.Surface] = OrderedDict()
 
 

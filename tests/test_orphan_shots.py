@@ -18,7 +18,7 @@ from gameplay.combat.projectile import MuzzleFlash, Projectile
 from gameplay.combat.tank import Tank, TankBullet
 from gameplay.menu_demo import MenuDemo
 from gameplay.towers import TowerFactory
-from pygamine import SaveStore
+from pygamine import SaveStore, angle_of_delta
 
 MISSILE, RAPID = 2, 1
 TANK = 5
@@ -57,6 +57,8 @@ def stand(enemy, battle, position, hp):
     enemy.move = lambda game_speed: None
     enemy.hp = enemy.max_hp = hp
     battle.enemies.append(enemy)
+    for tower in battle.towers:  # loaded ones fire on the next tick
+        tower.barrel_angle = angle_of_delta(enemy.position - tower.position)
     return enemy
 
 

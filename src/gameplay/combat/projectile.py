@@ -197,7 +197,8 @@ class MuzzleFlash(RotatableObject):
     Positioned at the barrel tip (pos). Deals damage on the first update tick
     if deals_damage=True (set False for the second barrel of a twin-gun tower).
     Removes itself after FLASH_DURATION_MS. `angle` is the barrel's drawn
-    angle to point the flash along; None points it at the target.
+    angle to point the flash along: the flash then stays on the barrel, turning
+    with it. None points it at the target, where it stays.
     """
 
     FLASH_DURATION_MS = 120
@@ -221,9 +222,14 @@ class MuzzleFlash(RotatableObject):
         self.damage = tower.damage
         self._created_at = tower.now
         self._damage_dealt = not deals_damage
+        # Its place as seen from the tower with the barrel pointing right.
+        self._on_barrel: Vector2 | None = None
         if angle is None:
             angle = angle_between_points(pos, target.position)
-        self.rotate_to_angle(angle)
+        else:
+            self._on_barrel = (self.position - tower.position).rotate(-angle)
+        self._angle = angle
+        self.rotate_to_angle_cached(angle)
 
     # Takes the battle's state, unlike GameObject.update() (mypy: override).
     def update(self, ctx: "IGameContext") -> None:  # type: ignore[override]
@@ -240,8 +246,19 @@ class MuzzleFlash(RotatableObject):
             if self.tower.tower_type == CANNON_TYPE:
                 ctx.cannon_fired(self.tower)  # cosmetic: smoke, once per shot
 
+        self._follow_barrel()
         if ctx.time_ms - self._created_at > self.FLASH_DURATION_MS:
             discard_shot(self.tower.bullets, self)
+
+    def _follow_barrel(self) -> None:
+        """Stays at the barrel's tip while the turret turns (after its shot it may
+        already turn to the next enemy)."""
+        if self._on_barrel is None or self.tower.barrel_angle == self._angle:
+            return
+        self._angle = self.tower.barrel_angle
+        self.position = self.tower.position + self._on_barrel.rotate(self._angle)
+        self.rotate_to_angle_cached(self._angle)
+        self.rect.center = self.position  # moved, even within one rotation step
 
 
 class Bomb(RotatableObject):

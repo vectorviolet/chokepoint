@@ -84,4 +84,5 @@ position, and that a tower fires the same shots for the same damage whichever wa
 ## Revisit if
 
 - Players find the turn too slow or too fast: tune `TURN_RATE_DEG_PER_S`, or make it per type.
-- Towers ever have to face their target to fire (that would be a balance change).
+- Towers ever have to face their target to fire (that would be a balance change). They do since
+  [#305](2026-12-31-turrets-and-smoke.md#towers-turn-before-they-fire).

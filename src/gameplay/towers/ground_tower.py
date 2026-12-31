@@ -13,20 +13,25 @@ from gameplay.towers.base_tower import BaseTower
 from gameplay.towers.missile_rack import MissileRack
 from gameplay.towers.turret_picture import turret_picture
 from gameplay.towers.turret_shape import turret_shape
-from util.constants import TICK_MS
+from util.constants import TICK_MS, TILE_SIZE
 
 if TYPE_CHECKING:
     from pygamine.ui_widgets.menu_controller import SfxPlayer
 
 # How fast the drawn barrel turns toward its target, in degrees per second of
-# game time (so pause freezes it and x2/x4 speed it up). Aim, firing and damage
-# don't wait for it; a shot fired mid-turn flashes at the barrel as drawn, and
-# a missile leaves from its place on the launcher as drawn. The fastest enemy
-# (speed 1.6 px/tick, 264 px/s) passing a tower a tile away sweeps about 240
-# deg/s, so this keeps up with it with room to spare; a retarget still shows as
-# a turn (90 degrees in about 0.17 s, half a circle in a third of a second)
-# while the barrel lags its shots only briefly.
+# game time (so pause freezes it and x2/x4 speed it up). A tower fires only once
+# its barrel points at the target, so this is gameplay: it decides how long a
+# shot at a new target waits (90 degrees in about 0.17 s, half a circle in a
+# third of a second). The fastest enemy (speed 1.6 px/tick, 264 px/s) passing a
+# tower a tile away sweeps about 240 deg/s, so the barrel keeps up with it.
 TURN_RATE_DEG_PER_S = 540
+
+# How far off its target, in degrees, a barrel may point and still fire.
+FIRING_TOLERANCE_DEG = 5
+
+# With nothing in range, the barrel follows the nearest enemy up to this many px
+# outside it, so the first shot at an arriving enemy rarely has to wait.
+AIM_AHEAD_PX = TILE_SIZE
 
 
 class GroundTower(BaseTower):
@@ -52,9 +57,10 @@ class GroundTower(BaseTower):
             self.position,
         )
         # The angle the barrel is drawn at (atan2 convention, degrees) and
-        # the one it is turning toward: the last target's direction, None
-        # until the tower first aims. Neither is saved; a loaded tower
-        # faces its sprite's default way until it aims again.
+        # the one it is turning toward: the last target's (or
+        # arriving enemy's) direction, None until the tower first aims. Neither
+        # is saved: a loaded tower faces its sprite's default way, and turns
+        # while it reloads (a load starts the reload anew).
         self.barrel_angle: float = float(self.sprite_orientation)
         self.aim_angle: float | None = None
         # The (aim, barrel) angles at which the barrel was found resting on its
@@ -141,29 +147,37 @@ class GroundTower(BaseTower):
     ) -> None:
         """Aim at the nearest enemy within range and outside the blind spot
         (min_range < distance <= range; the first one in `enemies` on a
-        tie) and fire when reloaded. The choice is made afresh every tick,
-        so an enemy that walks into the blind spot is dropped for the next
-        nearest one outside it. `enemy_grid` is this tick's grid
-        of `enemies`, shared by all towers; without one, a grid is built
-        just for this call.
+        tie) and fire when reloaded and pointing at it. The choice is made
+        afresh every tick, so an enemy that walks into the blind spot is
+        dropped for the next nearest one outside it. `enemy_grid` is this
+        tick's grid of `enemies`, shared by all towers; without one, a grid is
+        built just for this call.
 
-        The drawn barrel then turns toward the aim by at most
-        TURN_RATE_DEG_PER_S over `elapsed_ms` of game time (it keeps turning
-        toward the last aim when no enemy is in range). A shot fires on reload
-        whichever way the barrel is drawn; only a missile's start follows it."""
+        With no target, it aims at the nearest enemy that is at most
+        AIM_AHEAD_PX out of range, and holds its fire.
+
+        The barrel first turns toward the aim by at most TURN_RATE_DEG_PER_S
+        over `elapsed_ms` of game time (it keeps turning toward the last aim
+        when no enemy is near). A loaded tower holds its shot until the
+        barrel is there."""
         target = None
         if is_started and enemies:
             if enemy_grid is None or enemy_grid.enemies is not enemies:
                 enemy_grid = EnemyGrid(enemies)
-            target, delta = enemy_grid.nearest_in_range(
-                self.position, self.range, self.min_range
+            # One lookup for both: the nearest enemy, if in range, is the target.
+            nearest, delta = enemy_grid.nearest_in_range(
+                self.position, self.range + AIM_AHEAD_PX, self.min_range
             )
-            if target is not None and delta.length_squared() != 0:
-                self.aim_angle = angle_of_delta(delta)
+            if nearest is not None:
+                distance = delta.length()
+                if distance != 0:
+                    self.aim_angle = angle_of_delta(delta)
+                if distance <= self.range:
+                    target = nearest
 
         self._turn_barrel(elapsed_ms)
 
-        if target is not None and self._is_attack_ready():
+        if target is not None and self._is_attack_ready() and self._is_on_target():
             self._shoot(target)
 
     def flash_parts(self) -> list[tuple[pygame.Surface, Vector2]]:
@@ -209,6 +223,14 @@ class GroundTower(BaseTower):
 
     def _is_attack_ready(self) -> bool:
         return self.now - self.last_reload_time > self.speed
+
+    def _is_on_target(self) -> bool:
+        """Whether the barrel points the way the tower aims, near enough to fire
+        (with no aim there is nothing to turn to: the enemy is on the tower)."""
+        if self.aim_angle is None:
+            return True
+        off = wrap_angle(self.aim_angle - self.barrel_angle)
+        return abs(off) <= FIRING_TOLERANCE_DEG
 
     def _shoot(self, target) -> None:
         if self.tower_type in MUZZLE_FLASH_TYPES:

@@ -124,6 +124,7 @@ def test_the_cannon_skips_a_nearer_enemy_in_its_blind_spot(tower_config, assets)
     tower = make_tower(tower_config, assets)
     close = FakeEnemy(tower.position + Vector2(40, 0))
     far = FakeEnemy(tower.position + Vector2(0, 200))
+    tower.barrel_angle = 90.0  # already pointing down, at it
 
     tower._aim_and_fire([close, far], is_started=True)
 
@@ -143,6 +144,7 @@ def test_the_cannon_retargets_when_its_target_walks_into_the_blind_spot(
     walker.position = tower.position + Vector2(MIN_RANGE - 10, 0)
     tower.bullets.clear()
     tower.now += tower.speed + 1  # reloaded again
+    tower.barrel_angle = -90.0  # and turned
     tower._aim_and_fire([walker, other], is_started=True)
 
     assert tower.bullets and tower.bullets[-1].target is other

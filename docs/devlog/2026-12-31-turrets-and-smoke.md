@@ -87,13 +87,36 @@ The balance simulation (three seeds each, before and after) moved by at most one
 missile-only build lost in wave 37, 37 and 37 before and 36, 37 and 36 now, the mixed build in 39, 39
 and 39 before and 39, 40 and 39 now. Nothing was tuned for it.
 
+## Towers turn before they fire
+
+In the next play-test the owner saw flashes that came too early: a new tower faces right, and when an
+enemy arrived on its left it flashed to the right at once and turned afterwards. Until now firing
+never waited for the turning ([#83](2026-11-02-smooth-turret-turning.md)).
+
+![Before and now: an enemy arrives on the left of a gun and a cannon that face right](img/305-wait.gif)
+
+| Option | Verdict |
+|---|---|
+| Snap the barrel to the enemy at the shot | Rejected: no change in timing, but the turret jumps |
+| Only the gun and the cannon wait | Rejected by the owner: all towers should |
+| Every tower fires once its barrel points at the enemy | **Chosen** by the owner |
+
+- "Points at" is within 5 degrees. A flash stays on its barrel if the turret turns on meanwhile.
+- Waiting alone cost a new player lives: the bot that builds on random tiles had 4.6 of its 10 left
+  after wave 10 instead of 6.1 (mean of 20 runs), and lost one run. Turning up to twice as fast didn't
+  help. So a tower with nothing in range now follows the nearest enemy up to one tile outside it. That
+  brings the bot back to 6.0 lives, with no stats changed.
+- In whole simulated runs a shot now waits 1 to 7 ms on average (up to 40 ms for the few launchers in
+  one of them). Four builds with three seeds each were lost in the same wave as without the waiting,
+  except one, a wave earlier.
+
 ## Result
 
 ![Cannons firing and missiles flying, with smoke](img/305-smoke.gif)
 
-Apart from the missiles only the picture changed: runs without missile towers of the old and the new
+Up to the missile change only the picture had changed: runs without missile towers of the old and the new
 code, compared tick by tick at x1, x2 and x4, had the same targets, damage, money and shots, and wrote
 the same saves. The numbers per turret are in
 `src/gameplay/towers/turret_shape.py`, the smoke in `src/ui/shot_smoke.py`. A map full of cannons
-draws as fast as before: the list of sprites is now kept from frame to frame, which pays for the
+draws at least as fast as before #305: the list of sprites is now kept from frame to frame, which pays for the
 smoke and the second layer.
