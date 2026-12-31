@@ -189,8 +189,8 @@ tower_1:
   weakness: "Short range, low damage, no upgrades"
 tower_2:
   name: "Homing missile"
-  strength: "Missiles home in; damage grows fast with upgrades"
-  weakness: "Slow reload; full power needs costly upgrades"
+  strength: "Missiles home in; fires much faster with upgrades"
+  weakness: "Slow at level 1; full power needs costly upgrades"
 tower_3:
   name: "Heavy cannon"
   strength: "Long range, heavy hits, sturdy"

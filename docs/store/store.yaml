@@ -164,7 +164,7 @@ description:
     blocks:
       - ul:
           - "**Rapid gun:** a cheap starter that fires fast, but with short range and light damage."
-          - "**Homing missile:** tracks its target; its damage grows fast with upgrades."
+          - "**Homing missile:** tracks its target; it fires much faster with upgrades."
           - "**Heavy cannon:** long range and heavy hits, but it can't hit enemies up close."
       - p: "Six enemy types march in, from the basic grunt to the siege tank. Every number (prices, ranges, damage, enemy HP and each wave's contents) is on the [stats wiki]({{repo}}/wiki/Stats)."
   - heading: Controls

@@ -77,7 +77,7 @@ The game keeps a log of each session (the last 10), with the traceback if it cra
 | Tower | Role |
 |---|---|
 | Rapid gun | Cheap starter that fires fast but short and light |
-| Homing missile | Tracks its target; damage grows fast with upgrades |
+| Homing missile | Tracks its target; fires much faster with upgrades |
 | Heavy cannon | Long range and heavy hits, but can't hit enemies up close |
 
 Six enemy types march in, from the basic grunt to the siege tank. The two tank types are armed:

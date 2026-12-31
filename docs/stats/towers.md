@@ -20,7 +20,7 @@ Cheap and fires fast. Short range, low damage, no upgrades.
 
 ![Level 1](images/stats-tower-2-level-1.png) ![Level 2](images/stats-tower-2-level-2.png) ![Level 3](images/stats-tower-2-level-3.png)
 
-Missiles home in; damage grows fast with upgrades. Slow reload; full power needs costly upgrades.
+Missiles home in; fires much faster with upgrades. Slow at level 1; full power needs costly upgrades.
 
 | Level | Cost | Total spent | Sell refund | Repair | Wreck refund | Range (px) | Blind spot (px) | Damage | Reload | Shots/s | DPS | DPS per $ | HP |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
