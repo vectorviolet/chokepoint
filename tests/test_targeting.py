@@ -18,11 +18,9 @@ from gameplay.combat.targeting import CELL_SIZE, EnemyGrid, TowerGrid
 from gameplay.rotatable_object import turn_toward
 from domain.game_state import CANNON_TYPE
 from gameplay.towers.ground_tower import (
-    AIM_AHEAD_PX,
     TURN_RATE_DEG_PER_S,
     GroundTower,
 )
-from pygamine import angle_of_delta
 
 RANGES = (160, 192, 224, 256, 288)  # every ground tower range in towers.yaml
 
@@ -407,25 +405,21 @@ def test_planes_alone_are_no_target():
 # ── the whole battle ──────────────────────────────────────────────────────────
 
 
-def _reference_work(self, enemies, is_started, enemy_grid=None, elapsed_ms=0.0):
-    """The old full-scan targeting. It sets the aim the way the old code
-    did, straight from the target's direction, then turns the barrel, which
-    has to point at the target before the tower fires."""
-    index = aim = None
-    if is_started and enemies:
-        index = aim = reference_enemy(
-            enemies, self.position, self.range, self.min_range
-        )
-        if index is None:  # an enemy about to arrive
-            reach = self.range + AIM_AHEAD_PX
-            aim = reference_enemy(enemies, self.position, reach, self.min_range)
-    if aim is not None:
-        delta = enemies[aim].position - self.position
-        if delta.length_squared() != 0:
-            self.aim_angle = angle_of_delta(delta)
-    self._turn_barrel(elapsed_ms)
-    if index is not None and self._is_attack_ready() and self._is_on_target():
-        self._shoot(enemies[index])
+def _full_scan(self, position, radius, min_radius=0):
+    """The old targeting: every enemy, every time."""
+    index = reference_enemy(self.enemies, position, radius, min_radius)
+    if index is None:
+        return None, None
+    return self.enemies[index], self.enemies[index].position - position
+
+
+def _full_scan_of_one(self, enemy, position, radius, min_radius=0):
+    """The same for the enemy a tower has settled on."""
+    if not any(e is enemy for e in self.enemies):
+        return None
+    if reference_enemy([enemy], position, radius, min_radius) is None:
+        return None
+    return enemy.position - position
 
 
 def _reference_nearest_tower(self, ctx):
@@ -508,9 +502,9 @@ def test_a_whole_battle_plays_out_exactly_as_before(
     tilemap = Tilemap("assets/maps/tiled_tilemap.tmx")
     with_grid = _run_demo(tilemap, assets, tower_config, seed, 1500)
 
-    monkeypatch.setattr(GroundTower, "_aim_and_fire", _reference_work)
     monkeypatch.setattr(Tank, "_nearest_tower", _reference_nearest_tower)
-    monkeypatch.setattr(targeting.EnemyGrid, "nearest_in_range", None)
+    monkeypatch.setattr(targeting.EnemyGrid, "nearest_in_range", _full_scan)
+    monkeypatch.setattr(targeting.EnemyGrid, "delta_in_range", _full_scan_of_one)
     monkeypatch.setattr(targeting.TowerGrid, "nearest", None)
     before = _run_demo(tilemap, assets, tower_config, seed, 1500)
 
@@ -521,13 +515,6 @@ def test_a_whole_battle_plays_out_exactly_as_before(
 
 
 # ── a crowded battle (issue #303) ────────────────────────────────────────────
-
-
-def _full_scan(self, position, radius, min_radius=0):
-    index = reference_enemy(self.enemies, position, radius, min_radius)
-    if index is None:
-        return None, None
-    return self.enemies[index], self.enemies[index].position - position
 
 
 def _turn_every_tick(self, elapsed_ms):
@@ -607,6 +594,7 @@ def test_a_crowded_battle_plays_out_exactly_as_before(
     now = _run_crowd(tilemap, assets, tower_config, 700)
 
     monkeypatch.setattr(targeting.EnemyGrid, "nearest_in_range", _full_scan)
+    monkeypatch.setattr(targeting.EnemyGrid, "delta_in_range", _full_scan_of_one)
     monkeypatch.setattr(targeting.TowerGrid, "nearest", None)
     monkeypatch.setattr(Tank, "_nearest_tower", _reference_nearest_tower)
     monkeypatch.setattr(GroundTower, "_turn_barrel", _turn_every_tick)

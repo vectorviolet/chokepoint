@@ -86,12 +86,14 @@ class EnemyGrid:
         # each cell's occupied cells in reach (a cell without any is absent).
         self._asked: dict[float, int] = {}
         self._near: dict[float, dict[tuple[int, int], list]] = {}
+        self._ids: set[int] | None = None  # of the enemies, once asked for
 
     def _sync(self) -> None:
         if len(self.enemies) == self._count:
             return
         self._asked = {}
         self._near = {}
+        self._ids = None
         cells: dict[tuple[int, int], list] = {}
         for i, enemy in enumerate(self.enemies):
             x, y = enemy.position
@@ -140,6 +142,23 @@ class EnemyGrid:
                 ):
                     best, best_delta, best_len, best_i = enemy, delta, length, i
         return best, best_delta
+
+    def delta_in_range(
+        self, enemy, position: Vector2, radius: float, min_radius: float = 0
+    ) -> Vector2 | None:
+        """enemy.position - position if `enemy` is still in the battle and in the
+        range nearest_in_range() goes by, else None."""
+        if len(self.enemies) != self._count:
+            self._sync()
+        if self._ids is None:
+            self._ids = {id(e) for e in self.enemies}
+        if id(enemy) not in self._ids:
+            return None
+        delta = enemy.position - position
+        length = delta.length()
+        if length > radius or (min_radius > 0 and length <= min_radius):
+            return None
+        return delta
 
     def _buckets_around(self, px: float, py: float, radius: float) -> list:
         """The occupied cells that a circle of `radius` around (px, py) may

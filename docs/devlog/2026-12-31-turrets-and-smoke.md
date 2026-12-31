@@ -105,8 +105,13 @@ never waited for the turning ([#83](2026-11-02-smooth-turret-turning.md)).
 - Waiting alone cost a new player lives: the bot that builds on random tiles had 4.6 of its 10 left
   after wave 10 instead of 6.1 (mean of 20 runs), and lost one run. Turning up to twice as fast didn't
   help. So a tower with nothing in range now follows the nearest enemy up to one tile outside it. That
-  brings the bot back to 6.0 lives, with no stats changed.
-- In whole simulated runs a shot now waits 1 to 7 ms on average (up to 40 ms for the few launchers in
+  brought the bot back to 6.0 lives, with no stats changed (6.2 with the next point).
+- The code review found that a tower between two lanes could swing to and fro, as the nearest enemy kept
+  changing sides, and hardly fire: down to a fifth of its shots in a test with dense waves on both
+  sides. So a tower settles on its target a third of a second before it is loaded, the time half a turn
+  takes, and keeps it until the shot, unless it dies or leaves the range. In that test towers now fire
+  at least 88% of their shots, 93 to 100% on average.
+- In whole simulated runs a shot now waits 1 to 2 ms on average (58 ms for the few launchers in
   one of them). Four builds with three seeds each were lost in the same wave as without the waiting,
   except two of the 12 runs, a wave earlier.
 

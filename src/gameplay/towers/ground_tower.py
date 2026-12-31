@@ -16,6 +16,7 @@ from gameplay.towers.turret_shape import turret_shape
 from util.constants import TICK_MS, TILE_SIZE
 
 if TYPE_CHECKING:
+    from gameplay.combat.enemy import Enemy
     from pygamine.ui_widgets.menu_controller import SfxPlayer
 
 # How fast the drawn barrel turns toward its target, in degrees per second of
@@ -32,6 +33,11 @@ FIRING_TOLERANCE_DEG = 5
 # With nothing in range, the barrel follows the nearest enemy up to this many px
 # outside it, so the first shot at an arriving enemy rarely has to wait.
 AIM_AHEAD_PX = TILE_SIZE
+
+# A tower settles on its target this long before it is loaded (the time half a
+# circle takes) and keeps it until the shot. Following the nearest enemy to the
+# last moment, one between two lanes would swing from side to side and hardly fire.
+SETTLE_MS = 180 / TURN_RATE_DEG_PER_S * 1000
 
 
 class GroundTower(BaseTower):
@@ -63,6 +69,8 @@ class GroundTower(BaseTower):
         # while it reloads (a load starts the reload anew).
         self.barrel_angle: float = float(self.sprite_orientation)
         self.aim_angle: float | None = None
+        # The enemy the next shot is for, once settled on (see SETTLE_MS).
+        self._settled_on: Enemy | None = None
         # The (aim, barrel) angles at which the barrel was found resting on its
         # aim: until one changes there is nothing to turn.
         self._rested_at: tuple[float, float] | None = None
@@ -101,6 +109,7 @@ class GroundTower(BaseTower):
         super().repair()  # reloads the sprite, unrotated
         self.barrel_angle = float(self.sprite_orientation)
         self.aim_angle = None
+        self._settled_on = None
         self.last_reload_time = 0
 
     # Takes the battle's state, unlike GameObject.update() (mypy: override).
@@ -148,8 +157,9 @@ class GroundTower(BaseTower):
         """Aim at the nearest enemy within range and outside the blind spot
         (min_range < distance <= range; the first one in `enemies` on a
         tie) and fire when reloaded and pointing at it. The choice is made
-        afresh every tick, so an enemy that walks into the blind spot is
-        dropped for the next nearest one outside it. `enemy_grid` is this
+        afresh every tick until SETTLE_MS before the tower is loaded, then kept
+        until the shot; an enemy that dies, leaves the range or walks into the
+        blind spot is dropped for the next nearest one. `enemy_grid` is this
         tick's grid of `enemies`, shared by all towers; without one, a grid is
         built just for this call.
 
@@ -164,16 +174,9 @@ class GroundTower(BaseTower):
         if is_started and enemies:
             if enemy_grid is None or enemy_grid.enemies is not enemies:
                 enemy_grid = EnemyGrid(enemies)
-            # One lookup for both: the nearest enemy, if in range, is the target.
-            nearest, delta = enemy_grid.nearest_in_range(
-                self.position, self.range + AIM_AHEAD_PX, self.min_range
-            )
-            if nearest is not None:
-                distance = delta.length()
-                if distance != 0:
-                    self.aim_angle = angle_of_delta(delta)
-                if distance <= self.range:
-                    target = nearest
+            target, delta = self._pick_target(enemy_grid)
+            if delta is not None and delta.length_squared() != 0:
+                self.aim_angle = angle_of_delta(delta)
 
         self._turn_barrel(elapsed_ms)
 
@@ -224,6 +227,27 @@ class GroundTower(BaseTower):
     def _is_attack_ready(self) -> bool:
         return self.now - self.last_reload_time > self.speed
 
+    def _pick_target(self, grid: EnemyGrid) -> "tuple[Enemy | None, Vector2 | None]":
+        """The enemy to fire at, or None, and the way to aim: at it, or at one
+        about to come into range."""
+        settled = self._settled_on
+        if settled is not None:
+            delta = grid.delta_in_range(
+                settled, self.position, self.range, self.min_range
+            )
+            if delta is not None:
+                return settled, delta
+            self._settled_on = None
+        # One lookup for both: the nearest enemy, if in range, is the target.
+        nearest, delta = grid.nearest_in_range(
+            self.position, self.range + AIM_AHEAD_PX, self.min_range
+        )
+        if nearest is None or delta.length() > self.range:
+            return None, delta
+        if self.now - self.last_reload_time > self.speed - SETTLE_MS:
+            self._settled_on = nearest
+        return nearest, delta
+
     def _is_on_target(self) -> bool:
         """Whether the barrel points the way the tower aims, near enough to fire
         (with no aim there is nothing to turn to: the enemy is on the tower)."""
@@ -243,6 +267,7 @@ class GroundTower(BaseTower):
         if self.shoot_sound is not None:
             self.audio.play_sfx(str(self.assets.sound_path(self.shoot_sound)))
         self.last_reload_time = self.now
+        self._settled_on = None
 
     def _launch_missile(self, target) -> None:
         """The missile whose turn it is flies off from its place on the launcher

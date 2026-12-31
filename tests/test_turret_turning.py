@@ -407,3 +407,48 @@ def test_a_shot_deals_the_same_damage_wherever_it_waited(tower_config, assets):
     for flash in list(tower.bullets):
         flash.update(ctx)
     assert enemy.hits == [tower.damage]
+
+
+@pytest.mark.parametrize("tower_type, level", ((1, 1), (2, 3), (3, 2)))
+@pytest.mark.parametrize("speed", (1, 4))
+def test_a_tower_between_two_lanes_keeps_firing(
+    tower_config, assets, tower_type, level, speed
+):
+    """The nearest enemy is on the other side every 0.15 s, faster than the
+    barrel turns: the tower settles on one instead of swinging to and fro."""
+    tower = make_tower(tower_config, assets, tower_type)
+    tower.set_level(level)
+    left = FakeEnemy(tower.position + Vector2(-120, 0))
+    right = FakeEnemy(tower.position + Vector2(120, 0))
+    gs = make_state(speed)
+    shots = 0
+    while gs.time_ms < 20_000:
+        near, far = (left, right) if int(gs.time_ms / 150) % 2 else (right, left)
+        near.position = (
+            tower.position + (near.position - tower.position).normalize() * 120
+        )
+        far.position = (
+            tower.position + (far.position - tower.position).normalize() * 121
+        )
+        tick(tower, gs, [left, right])
+        shots += len(tower.bullets)
+        tower.bullets.clear()
+    assert shots >= 0.9 * 20_000 / tower.speed
+
+
+def test_a_settled_tower_drops_an_enemy_that_dies_or_leaves(tower_config, assets):
+    for goes in ("dies", "leaves"):
+        tower = make_tower(tower_config, assets)
+        tower.last_reload_time = -(10**6)
+        gs = make_state()
+        first = FakeEnemy(tower.position + Vector2(-50, 0))
+        other = FakeEnemy(tower.position + Vector2(0, 80))
+        enemies = [first, other]
+        tick(tower, gs, enemies)
+        assert tower.bullets == []  # still turning to the first
+        if goes == "dies":
+            enemies.remove(first)
+        else:
+            first.position = tower.position + Vector2(-500, 0)
+        assert first_shot(tower, gs, enemies) is not None
+        assert tower.bullets[0].target is other
