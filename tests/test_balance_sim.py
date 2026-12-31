@@ -429,3 +429,41 @@ def test_watched_run_matches_headless_and_shows_its_summary(sim, monkeypatch):
     lines = sim.watch_summary(watcher.run)
     assert lines[0] == "gun_spam: cleared 1 of 1"
     assert "Waves cleared: 1" in lines
+
+
+def test_the_strike_is_not_aimed_at_planes(sim):
+    from gameplay.combat.enemy_factory import create_enemy
+
+    game, s = _new_sim(sim)
+    game.game_state.air_strike.unlocked = True
+    line = game.tilemap.route_for(flying=True)
+    for i in range(6):
+        plane = create_enemy(i, 7, 1, line, game.assets)
+        plane.position = line[0].lerp(line[1], i / 20)
+        game.enemies.append(plane)
+    s.use_strike()
+    assert not s.bought
+
+    walker = create_enemy(9, 1, 1, game.tilemap.waypoints, game.assets)
+    game.enemies.append(walker)
+    s.use_strike()  # one enemy is left to hit: every one there is
+    assert len(s.bought) == 1
+
+
+def test_the_air_ring_is_beside_the_planes_line(sim):
+    import balance_bots as bots
+    from pygame.math import Vector2
+
+    from gameplay.path_geometry import distance_to_path
+
+    game, s = _new_sim(sim)
+    ring = s.tiles[(bots.MISSILE, "air")]
+    line = game.tilemap.route_for(flying=True)
+    reach = game.tower_config.range_at(bots.MISSILE, 1)
+    away = [distance_to_path(Vector2(c * 64 + 32, r * 64 + 32), line) for r, c in ring]
+    assert len(ring) > 20
+    assert max(away) <= reach
+    assert max(away[:5]) < reach / 2
+    game.game_state.money = 10_000
+    assert s.apply(bots.Place(bots.MISSILE, "air")) == bots.DONE
+    assert (game.towers[0].row, game.towers[0].col) == ring[0]

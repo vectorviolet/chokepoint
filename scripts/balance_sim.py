@@ -236,7 +236,7 @@ class Sim:
         strike = self.game.strike
         if not strike.state.is_ready:
             return
-        enemies = self.game.enemies
+        enemies = [e for e in self.game.enemies if not e.is_flying]
         line = best_line(
             strike,
             enemies,
