@@ -154,6 +154,7 @@ description:
           - "**Clear the ground:** pay to remove a bush, a plant or a rock and build on its tile."
           - "**Manage many at once:** drag over the map to upgrade, repair, clear, buy or sell everything in the area."
           - "**Enemies that fight back:** armed tanks shoot your towers and can knock them out. A wreck keeps its place: repair it or sell it."
+          - "**Enemy planes** from round 16: they fly straight for the exit, and only guns and missiles can hit them."
           - "**25 rounds, then endless mode.** Three save slots, so you can quit and continue later."
           - "**Your pace:** x1, x2 and x4 speed, auto-pause between rounds, and continuous placement."
           - "**Click anything to inspect it:** a tower's kills, earnings and upgrade preview, or an enemy's HP."
@@ -163,10 +164,10 @@ description:
   - heading: Towers and enemies
     blocks:
       - ul:
-          - "**Rapid gun:** a cheap starter that fires fast, but with short range and light damage."
-          - "**Homing missile:** tracks its target; it fires much faster with upgrades."
-          - "**Heavy cannon:** long range and heavy hits, but it can't hit enemies up close."
-      - p: "Six enemy types march in, from the basic grunt to the siege tank. Every number (prices, ranges, damage, enemy HP and each wave's contents) is on the [stats wiki]({{repo}}/wiki/Stats)."
+          - "**Rapid gun:** a cheap starter that fires fast, but with short range and light damage (half on planes)."
+          - "**Homing missile:** tracks its target, planes too; it fires much faster with upgrades."
+          - "**Heavy cannon:** long range and heavy hits, but it can't hit planes or enemies up close."
+      - p: "Six enemy types march in, from the basic grunt to the siege tank, and gray planes fly over them. Every number (prices, ranges, damage, enemy HP and each wave's contents) is on the [stats wiki]({{repo}}/wiki/Stats)."
   - heading: Controls
     blocks:
       - p: "These are the default keys; you can change them in Settings > KEYS."
