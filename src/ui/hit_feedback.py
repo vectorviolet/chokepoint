@@ -166,6 +166,15 @@ class HitFeedback:
             and self.now_ms - hit.born_ms < FLASH_MS
         )
 
+    def flashing_ids(self) -> set[int]:
+        """The id() of every target draw_flash() would draw something on now."""
+        if self.reduce_flashing or not self._hits:
+            return set()
+        now_ms = self.now_ms
+        return {
+            key for key, hit in self._hits.items() if now_ms - hit.born_ms < FLASH_MS
+        }
+
     def draw_flash(self, surface: pygame.Surface, camera, target: Flashable) -> None:
         """Right after `target` is drawn: its white silhouette while it's
         flashing, through the camera (follows zoom and scroll)."""

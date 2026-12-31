@@ -9,6 +9,7 @@ import pytest
 
 from app.game import Game
 from gameplay.towers import TowerFactory
+from ui.tower_painter import TowerPainter
 
 KEY = "show_tower_ranges_while_placing"
 OLD_KEY = "keep_selection_while_buying"
@@ -34,9 +35,8 @@ def game(make_game):
 @pytest.fixture
 def events(monkeypatch, game):
     """What a frame draws, in order: ("area", [towers]) for the merged range
-    area and ("tower", tower) for each ground tower."""
+    area and ("towers", [towers]) for the towers on the map."""
     log: list[tuple[str, object]] = []
-    from gameplay.towers import ground_tower
 
     original_area = game.range_area.draw
 
@@ -45,13 +45,13 @@ def events(monkeypatch, game):
         original_area(surface, camera, towers)
 
     monkeypatch.setattr(game.range_area, "draw", draw_area)
-    original = ground_tower.GroundTower.draw
+    original = TowerPainter.draw
 
-    def draw(self, game_state, camera, surface):
-        log.append(("tower", self))
-        original(self, game_state, camera, surface)
+    def draw(self, surface, camera, towers, **kwargs):
+        log.append(("towers", list(towers)))
+        original(self, surface, camera, towers, **kwargs)
 
-    monkeypatch.setattr(ground_tower.GroundTower, "draw", draw)
+    monkeypatch.setattr(TowerPainter, "draw", draw)
     return log
 
 
@@ -185,14 +185,13 @@ def test_on_but_not_placing_draws_no_area(game, events):
 
 
 def test_the_area_is_drawn_before_every_tower(game, events):
-    for i in range(3):
-        add_tower(game, 1 + i, 5 + i, 5 + i)
+    towers = [add_tower(game, 1 + i, 5 + i, 5 + i) for i in range(3)]
     game.set_toggle(KEY, True)
     press(game, pygame.K_1)
 
     draw_frame(game)
 
-    assert [kind for kind, _ in events] == ["area"] + ["tower"] * 3
+    assert events == [("area", towers), ("towers", towers)]
 
 
 def test_a_plane_is_left_out_of_the_area(game, events):

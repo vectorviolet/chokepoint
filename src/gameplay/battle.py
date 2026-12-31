@@ -43,6 +43,7 @@ import pygame
 from domain.protocols import is_armed
 from gameplay.combat.targeting import EnemyGrid, TowerGrid
 from ui import hp_bar
+from ui.tower_painter import TowerPainter
 
 if TYPE_CHECKING:
     from domain.game_state import GameState
@@ -111,6 +112,13 @@ class BattleSimulation:
     # This tick's grid of the towers while enemies update, for tanks
     # (IGameContext is free to lack it); None the rest of the time.
     tower_grid: TowerGrid | None = None
+    # Kept from tick to tick and frame to frame, each made on first use: the
+    # grid behind `tower_grid`, the towers the tiles in `_blocked` were read
+    # from, and what draws the ground towers.
+    _kept_tower_grid: TowerGrid | None = None
+    _blocked_by: list | None = None
+    _blocked: frozenset[tuple] = frozenset()
+    _tower_painter: TowerPainter | None = None
     # OrphanShots whose shooter was removed: towers' shots in update order
     # (see _tower_removed), and tanks' shells. Always replaced, never
     # mutated in place, so the empty class defaults are safe to share.
@@ -235,6 +243,8 @@ class BattleSimulation:
     def _remove_gone_towers(self) -> None:
         """Drops the towers that should go (a plane that left the map) from
         `towers`, reporting each one. A wreck stays."""
+        if not any([tower.should_remove() for tower in self.towers]):
+            return
         kept: list[BaseTower] = []
         for tower in self.towers:
             if tower.should_remove():
@@ -252,21 +262,27 @@ class BattleSimulation:
         """Updates every tower and, while `started`, its bullets, with each
         tower's orphan `groups` right after it. Returns the positions the
         towers block."""
-        positions: set[tuple] = set()
         # Enemies don't move while towers update, and kills only remove
         # them, which the grid notices: one grid serves the whole loop.
         enemy_grid = EnemyGrid(self.enemies)
         for tower in self.towers:
             tower.update(self.game_state, self.enemies, enemy_grid)
-            pos = tower.get_blocking_position()
-            if pos:
-                positions.add(pos)
-            if started:
+            if started and tower.bullets:
                 for bullet in list(tower.bullets):  # copy: a landing bomb leaves
                     bullet.update(self)
             if groups:
                 _update_orphans(groups.pop(id(tower), ()), self, landed)
-        return positions
+        return self._blocked_positions()
+
+    def _blocked_positions(self) -> set[tuple]:
+        """The build tiles the towers occupy, as a set of the caller's own. A
+        tower never changes its tile, so they are read again only when the
+        list holds other towers."""
+        if self._blocked_by != self.towers:
+            self._blocked_by = list(self.towers)
+            positions = (tower.get_blocking_position() for tower in self.towers)
+            self._blocked = frozenset(pos for pos in positions if pos)
+        return set(self._blocked)
 
     # ── orphan shots ──────────────────────────────────────────────────────────
 
@@ -373,7 +389,11 @@ class BattleSimulation:
         if self.wave_manager:
             self.wave_manager.update(self.enemies, self.game_state)
         # Towers don't move or get removed while enemies update.
-        self.tower_grid = TowerGrid(self.towers)
+        grid = self._kept_tower_grid
+        if grid is None or grid.towers is not self.towers:
+            grid = self._kept_tower_grid = TowerGrid(self.towers)
+        grid.refresh()
+        self.tower_grid = grid
         try:
             for enemy in list(self.enemies):  # copy: reaching the end removes it
                 self._step_enemy(enemy)
@@ -480,9 +500,20 @@ class BattleSimulation:
             )
 
     def _draw_ground_towers(self, surface: pygame.Surface, camera) -> None:
-        for tower in self.towers:
-            if not tower.is_flying:  # planes come after the explosions
-                self._draw_tower(tower, surface, camera)
+        """The planes come after the explosions. The selected tower (its range
+        ring), one that flashes and one with shots are drawn by _draw_tower();
+        the painter draws all others, in the same order."""
+        if self._tower_painter is None:
+            self._tower_painter = TowerPainter()
+        hits = self.hit_feedback
+        self._tower_painter.draw(
+            surface,
+            camera,
+            self.towers,
+            selected=self.game_state.selected_tower,
+            flashing=hits.flashing_ids() if hits is not None else set(),
+            draw_alone=self._draw_tower,
+        )
 
     def _draw_enemies(self, surface: pygame.Surface, camera) -> None:
         for enemy in self.enemies:
@@ -510,16 +541,21 @@ class BattleSimulation:
                 self._draw_tower(tower, surface, camera)
 
     def _draw_hp_bars(self, surface: pygame.Surface, camera) -> None:
+        selected = self.game_state.selected_tower
         for tower in self.towers:
-            if tower.is_destroyed():
+            hp = tower.hp
+            if hp is None or tower.is_destroyed():
                 continue  # a wreck has no HP bar, selected or not
+            max_hp = tower.max_hp
+            if hp == max_hp and tower is not selected:
+                continue  # most towers: hp_bar.draw() shows nothing at full HP
             hp_bar.draw(
                 surface,
                 camera,
                 tower.position,
-                tower.hp,
-                tower.max_hp,
-                force=tower is self.game_state.selected_tower,
+                hp,
+                max_hp,
+                force=tower is selected,
             )
         for enemy in self.enemies:
             hp_bar.draw(

@@ -108,7 +108,8 @@ destroyed.
 Targeting uses per-tick spatial grids (`src/gameplay/combat/targeting.py`): an `EnemyGrid` for
 towers looking for the nearest enemy and a `TowerGrid` for armed tanks looking for a tower. They
 must pick exactly what a full scan would, which `tests/test_targeting.py` checks against the
-straightforward algorithms. Projectiles never import `Game`: they talk to it through the
+straightforward algorithms. `ui/tower_painter.py` draws the ground towers in batches, with the
+picture that drawing them one by one would give. Projectiles never import `Game`: they talk to it through the
 `IGameContext` protocol.
 
 ## Config files

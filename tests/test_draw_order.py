@@ -75,9 +75,23 @@ def stage(battle, tower_config, assets):
     return tower, plane, bomb, enemy
 
 
+class SpySurface(pygame.Surface):
+    """Notes the ground towers whose turrets the painter hands it, which is not
+    through the camera (ui.tower_painter)."""
+
+    def __init__(self, size, drawn, towers):
+        super().__init__(size)
+        self.drawn, self.towers = drawn, towers
+
+    def fblits(self, blits, *args):
+        for sprite, _ in blits:
+            self.drawn += [t for t in self.towers if sprite is t.image]
+        return super().fblits(blits, *args)
+
+
 def record_layers(battle, camera, monkeypatch):
     """Draw the battle once; return what was drawn, in order: entities
-    drawn through the camera, "explosions", "blasts",
+    drawn through the camera or by the tower painter, "explosions", "blasts",
     ("flash", target) per hit flash, "sparks", and ("hp", position) per
     bar."""
     drawn = []
@@ -124,7 +138,9 @@ def record_layers(battle, camera, monkeypatch):
     monkeypatch.setattr(camera, "draw", spy_camera_draw)
     monkeypatch.setattr(type(battle.bomb_impacts), "draw", spy_impacts_draw)
     monkeypatch.setattr(hp_bar, "draw", spy_bar_draw)
-    battle._draw_battle(pygame.Surface((1280, 720)), camera)
+    camera.center_on((700, 700))  # towers out of view aren't drawn
+    assert camera.scale == 1  # so that the painter blits the sprites themselves
+    battle._draw_battle(SpySurface((1280, 720), drawn, battle.towers), camera)
     return drawn
 
 
