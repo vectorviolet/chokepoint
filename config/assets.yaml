@@ -40,6 +40,10 @@ images:
   tower_1_lvl1:      {folder: towers, name: tower1L1}
   tower_2_lvl1:      {folder: towers, name: tower2L1}
   tower_3_lvl1:      {folder: towers, name: tower3L1}
+  # Launchers without their missiles, which gameplay/towers/turret_picture.py adds
+  tower_2_lvl1_empty: {folder: towers, name: tower2L1empty}
+  tower_2_lvl2_empty: {folder: towers, name: tower2L2empty}
+  tower_2_lvl3_empty: {folder: towers, name: tower2L3empty}
   tower_4_lvl1:      {folder: towers, name: tower4L1}
   tower_4_lvl2:      {folder: towers, name: tower4L2}
 

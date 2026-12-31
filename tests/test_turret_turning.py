@@ -280,8 +280,7 @@ def test_upgrade_keeps_the_barrel_angle(tower_config, assets):
     gs = make_state()
     for _ in range(200):
         tick(tower, gs, [enemy])
-    tower.level = 2
-    tower.load(assets.image_path("tower_2_lvl2"))  # as upgrade() does
+    tower.set_level(2)  # as upgrade() does
     assert tower.is_rotated is False
     tick(tower, gs, [enemy])
     assert tower.is_rotated is True

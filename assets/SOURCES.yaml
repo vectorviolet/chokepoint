@@ -351,13 +351,25 @@ files:
     source: kenney-tower-defense-top-down
     original: "PNG/Default size/towerDefense_tile206.png"
     modified: "rotated 270 degrees (the game faces right); otherwise pixel-identical"
+  "images/towers/tower2L1empty.png":
+    source: kenney-tower-defense-top-down
+    original: "PNG/Default size/towerDefense_tile229.png"
+    modified: "rotated 270 degrees (the game faces right); otherwise pixel-identical"
   "images/towers/tower2L2.png":
     source: kenney-tower-defense-top-down
     original: "PNG/Default size/towerDefense_tile205.png"
     modified: "rotated 270 degrees (the game faces right); otherwise pixel-identical"
+  "images/towers/tower2L2empty.png":
+    source: kenney-tower-defense-top-down
+    original: "PNG/Default size/towerDefense_tile228.png"
+    modified: "rotated 270 degrees (the game faces right); otherwise pixel-identical"
   "images/towers/tower2L3.png":
     source: kenney-tower-defense-top-down
     original: "PNG/Default size/towerDefense_tile204.png"
+    modified: "rotated 270 degrees (the game faces right); otherwise pixel-identical"
+  "images/towers/tower2L3empty.png":
+    source: kenney-tower-defense-top-down
+    original: "PNG/Default size/towerDefense_tile227.png"
     modified: "rotated 270 degrees (the game faces right); otherwise pixel-identical"
   "images/towers/tower2platform1.png":
     source: kenney-tower-defense-top-down

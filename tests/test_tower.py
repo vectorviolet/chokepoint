@@ -1,10 +1,7 @@
-import pygame
-from pygame.math import Vector2
-
 from domain.game_state import GameState
-from gameplay.rotatable_object import RotatableObject
 from gameplay.towers import TowerFactory
 from gameplay.towers import PLANE_TYPE
+from gameplay.towers.turret_picture import turret_picture
 
 GROUND_TYPE = 1
 MAP_WIDTH = 3008
@@ -183,12 +180,8 @@ def test_set_level_sets_the_level_the_sprite_and_refills_the_hp(tower_config, as
 
     assert tower.level == 2
     assert tower.hp == tower.max_hp == tower_config.hps[2 - 1][1]
-    sprite = RotatableObject(
-        assets.image_path("tower_2_lvl2"), Vector2()
-    ).require_image()
-    assert pygame.image.tobytes(tower.require_image(), "RGBA") == pygame.image.tobytes(
-        sprite, "RGBA"
-    )
+    assert tower.image is turret_picture(assets, 2, 2)
+    assert tower.image is not turret_picture(assets, 2, 1)
 
 
 def test_set_level_on_a_plane_leaves_its_hp_none(tower_config, assets):

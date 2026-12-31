@@ -2,6 +2,8 @@
 platform's center, the flash at its barrel's tip. Measured on the drawn pixels,
 the barrel pointing right."""
 
+import itertools
+
 import pygame
 import pytest
 from pygame.math import Vector2
@@ -53,37 +55,74 @@ def bounds(mask) -> pygame.Rect:
     return rects[0].unionall(rects[1:])
 
 
+def center_of_mass(image) -> Vector2:
+    """Of what shows, from the picture's top left corner."""
+    width = image.get_width()
+    alphas = pygame.image.tobytes(image, "RGBA")[3::4]
+    total, x, y = 0, 0.0, 0.0
+    for i, alpha in enumerate(alphas):
+        if alpha:
+            total += alpha
+            x += alpha * (i % width + 0.5)
+            y += alpha * (i // width + 0.5)
+    return Vector2(x, y) / total
+
+
 @pytest.mark.parametrize("kind", SHIFTS)
-def test_the_turret_is_drawn_forward_of_a_position_that_stays(
+def test_the_picture_is_the_sprite_drawn_forward_of_the_towers_center(
     tower_config, assets, kind
 ):
     tower = make_tower(tower_config, assets, *kind)
+    picture = tower.image
+    sprite = assets.get_image("tower_{}_lvl{}".format(*kind))
+    seen = sprite.get_bounding_rect()
+    want = seen.move(-32 + SHIFTS[kind], -32)  # from the tower's center
+    middle = Vector2(picture.get_size()) / 2
+    got = picture.get_bounding_rect()
+    assert got.move(-middle).topleft == want.topleft
+    assert got.size == want.size
+
+
+@pytest.mark.parametrize("kind", SHIFTS)
+def test_position_and_rect_stay_however_it_turns(tower_config, assets, kind):
+    tower = make_tower(tower_config, assets, *kind)
     center = Vector2(5 * 64 + 32, 5 * 64 + 32)
-    assert tower.position == center
-    assert tower.rect.center == center + Vector2(SHIFTS[kind], 0)  # not yet aimed
     for angle in range(-180, 180, 14):
-        tower.rotate_to_angle_cached(angle)
-        want = center + Vector2(SHIFTS[kind], 0).rotate(angle)
-        assert (tower.rect.center - want).length() <= 0.71  # whole pixels
+        turn(tower, angle)
         assert tower.position == center
+        assert tower.rect.center == center
         assert tower.platform.rect.center == center
 
 
-def test_the_shift_follows_upgrade_repair_and_load(tower_config, assets):
-    tower = make_tower(tower_config, assets, MISSILE, 2)
-    tower.rotate_to_angle_cached(90)
-    tower.upgrade()
-    assert tower.rect.center == tower.position + Vector2(12, 0)  # unrotated again
-    tower.rotate_to_angle_cached(90)
-    assert tower.rect.center == tower.position + Vector2(0, 12)
-    saved = tower.to_save()
-    assert saved["position"] == [tower.position.x, tower.position.y]
-    tower.hp = 0
-    tower.repair()
-    assert tower.rect.center == tower.position + Vector2(12, 0)
-    loaded = make_tower(tower_config, assets, MISSILE, 3)
-    loaded.restore(saved)
-    assert loaded.rect.center == loaded.position + Vector2(12, 0)
+def turn(tower, angle) -> None:
+    tower.barrel_angle = angle
+    tower.rotate_to_angle_cached(angle)
+
+
+# Mean px on the screen that a turret's drawn body may be off from one 2 degree
+# step to the next. Turned by pygame alone, a 64 px sprite with no shift had
+# 0.26, 0.61 and 0.51 at these zooms (the shifted pictures of the first version
+# up to twice as much). At 1.5 the scaled picture's place is still rounded.
+WOBBLE = {1.0: 0.12, 1.5: 0.5, 2.0: 0.14}
+
+
+@pytest.mark.parametrize("zoom", WOBBLE)
+@pytest.mark.parametrize("kind", SHIFTS)
+def test_a_turning_turret_doesnt_wobble(tower_config, assets, kind, zoom):
+    tower = make_tower(tower_config, assets, *kind)
+    camera = Camera(pygame.Rect(0, 0, 640, 360), 3008, 2176)
+    camera.scale = zoom
+    camera.center_on(tower.position)
+    at = camera.world_to_screen(tower.position)
+    arm = center_of_mass(tower.image) - Vector2(tower.image.get_size()) / 2
+    off = []
+    for angle in range(-180, 180, 2):
+        turn(tower, angle)
+        corner = entity_box(camera, tower).topleft
+        drawn = corner + center_of_mass(tower.image) * zoom
+        off.append(drawn - at - arm.rotate(angle) * zoom)
+    steps = [(b - a).length() for a, b in itertools.pairwise(off)]
+    assert sum(steps) / len(steps) < WOBBLE[zoom]
 
 
 @pytest.mark.parametrize("level", [1, 2])
@@ -134,10 +173,12 @@ def test_the_barrel_tip_follows_the_drawn_barrel(tower_config, assets):
 
 def test_f2_and_the_hit_flash_use_the_turret_as_drawn(tower_config, assets):
     tower = make_tower(tower_config, assets, CANNON, 2)
-    tower.rotate_to_angle_cached(90)
+    turn(tower, 90)
     camera = Camera(pygame.Rect(0, 0, 640, 360), 3008, 2176)
     camera.center_on(tower.position)
-    turret = tower.position + Vector2(0, 10)
-    assert entity_box(camera, tower).center == camera.world_to_screen(turret)
-    (_, platform_at), (_, turret_at) = tower.flash_parts()
-    assert (platform_at, turret_at) == (tower.position, turret)
+    box = entity_box(camera, tower)
+    assert box.center == camera.world_to_screen(tower.position)
+    assert box.size == tower.image.get_size()
+    (_, platform_at), (turret, turret_at) = tower.flash_parts()
+    assert platform_at == turret_at == tower.position
+    assert turret is tower.image

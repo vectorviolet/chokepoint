@@ -175,12 +175,20 @@ class HitFeedback:
             key for key, hit in self._hits.items() if now_ms - hit.born_ms < FLASH_MS
         }
 
-    def draw_flash(self, surface: pygame.Surface, camera, target: Flashable) -> None:
+    def draw_flash(
+        self,
+        surface: pygame.Surface,
+        camera,
+        target: Flashable,
+        turret_only: bool = False,
+    ) -> None:
         """Right after `target` is drawn: its white silhouette while it's
-        flashing, through the camera (follows zoom and scroll)."""
+        flashing, through the camera (follows zoom and scroll). `turret_only`:
+        only its top part was drawn."""
         if self.reduce_flashing or not self.is_flashing(target):
             return
-        for drawn, center in target.flash_parts():
+        parts = target.flash_parts()
+        for drawn, center in parts[-1:] if turret_only else parts:
             white = self._silhouette(drawn)
             scaled = camera.scale_image(white)
             screen = camera.world_to_screen(center)

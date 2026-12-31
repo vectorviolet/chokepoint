@@ -54,7 +54,7 @@ from gameplay.towers.base_tower import (  # noqa: E402
     WRECK_SELL_REFUND,
 )
 from gameplay.towers.plane_tower import BOMB_DROP_INTERVAL_MS  # noqa: E402
-from gameplay.towers.turret_shape import turret_shape  # noqa: E402
+from gameplay.towers.turret_picture import compose_turret, full_load  # noqa: E402
 from pygamine import AssetManager  # noqa: E402
 from util.config_loader import (  # noqa: E402
     EnemyStats,
@@ -176,17 +176,15 @@ def load_sprite(assets: AssetManager, key: str) -> pygame.Surface:
     return pygame.image.load(assets.image_path(key))
 
 
-def compose(parts: list[pygame.Surface], shift: int = 0) -> pygame.Surface:
+def compose(parts: list[pygame.Surface]) -> pygame.Surface:
     """`parts` drawn back to front, each centered on the same point, the way
-    the game draws a tower's platform and turret (camera scale 1). The last one
-    is `shift` px to the right of it, as the game draws a turret. The canvas is
-    at least one tile, and wide enough on both sides for the shift."""
-    width = max([TILE_SIZE, *(p.get_width() for p in parts)]) + 2 * shift
+    the game draws a tower's platform and turret (camera scale 1). The canvas is
+    at least one tile."""
+    width = max([TILE_SIZE, *(p.get_width() for p in parts)])
     height = max([TILE_SIZE, *(p.get_height() for p in parts)])
     canvas = pygame.Surface((width, height), pygame.SRCALPHA)
     for part in parts:
-        center = canvas.get_rect().move(shift if part is parts[-1] else 0, 0).center
-        canvas.blit(part, part.get_rect(center=center))
+        canvas.blit(part, part.get_rect(center=canvas.get_rect().center))
     return canvas
 
 
@@ -221,13 +219,17 @@ def tower_pictures(
             previous_path = path
 
         def draw(key: str, level: int, tower_type: int = tower_type, platform=platform):
-            sprite = load_sprite(assets, key)
             if tower_type in GROUND_TOWER_TYPES:
                 # At rest the barrel is the sprite's own orientation: the
-                # turret is drawn unrotated.
-                shift = round(turret_shape(tower_type, level).shift)
-                return compose([platform(), sprite], shift)
-            return compose([sprite])
+                # turret is drawn unrotated, a launcher with all its missiles.
+                turret = compose_turret(
+                    lambda key: load_sprite(assets, key),
+                    tower_type,
+                    level,
+                    full_load(tower_type, level),
+                )
+                return compose([platform(), turret])
+            return compose([load_sprite(assets, key)])
 
         pictures[tower_type] = [
             Picture(

@@ -43,6 +43,7 @@ from typing import TYPE_CHECKING
 
 import pygame
 
+from domain.game_state import MISSILE_TYPE
 from domain.protocols import is_armed
 from gameplay.combat.targeting import EnemyGrid, TowerGrid
 from ui import hp_bar
@@ -97,6 +98,15 @@ def _update_orphans(orphans, ctx, landed: set) -> None:
     for orphan in orphans:
         if orphan.update(ctx):
             landed.add(id(orphan))
+
+
+def world_in_view(surface: pygame.Surface, camera) -> pygame.Rect:
+    """What `surface` shows of the world, and a little more for rounding."""
+    clip = surface.get_clip()
+    return pygame.Rect(
+        camera.screen_to_world(clip.topleft),
+        (clip.width / camera.scale, clip.height / camera.scale),
+    ).inflate(4, 4)
 
 
 class BattleSimulation:
@@ -509,9 +519,9 @@ class BattleSimulation:
             )
 
     def _draw_ground_towers(self, surface: pygame.Surface, camera) -> None:
-        """The towers, then their smoke, then their shots: a turret, a muzzle
-        flash and a missile reach over the next tower. The planes come after
-        the explosions."""
+        """The towers, then the missiles still leaving from under their launchers,
+        then the smoke, then the other shots: a turret, a muzzle flash and a
+        missile reach over the next tower. The planes come after the explosions."""
         if self._tower_painter is None:
             self._tower_painter = TowerPainter()
         self._tower_painter.draw(
@@ -521,19 +531,31 @@ class BattleSimulation:
             selected=self.game_state.selected_tower,
             hit_feedback=self.hit_feedback,
         )
-        if self.shot_smoke is not None:
-            self.shot_smoke.draw(surface, camera, self.time_ms)
         # A map full of cannons has flashes everywhere: only those in view.
-        clip = surface.get_clip()
-        view = pygame.Rect(
-            camera.screen_to_world(clip.topleft),
-            (clip.width / camera.scale, clip.height / camera.scale),
-        ).inflate(4, 4)  # rounding
+        view = world_in_view(surface, camera)
+        shots = []
         for tower in self.towers:
             if tower.bullets and not tower.is_flying:
-                for bullet in tower.bullets:
-                    if view.colliderect(bullet.rect):
-                        camera.draw(surface, bullet)
+                seen = [b for b in tower.bullets if view.colliderect(b.rect)]
+                if tower.tower_type == MISSILE_TYPE and seen:
+                    leaving = [b for b in seen if tower.is_covering(b)]
+                    if leaving:
+                        self._draw_leaving(surface, camera, tower, leaving)
+                        seen = [b for b in seen if b not in leaving]
+                shots += seen
+        if self.shot_smoke is not None:
+            self.shot_smoke.draw(surface, camera, self.time_ms)
+        for shot in shots:
+            camera.draw(surface, shot)
+
+    def _draw_leaving(self, surface: pygame.Surface, camera, tower, missiles) -> None:
+        """Missiles that slide out from under their launcher: over the neighbors,
+        as in flight, with the launcher drawn again on top."""
+        for missile in missiles:
+            camera.draw(surface, missile)
+        camera.draw(surface, tower)
+        if self.hit_feedback is not None:
+            self.hit_feedback.draw_flash(surface, camera, tower, turret_only=True)
 
     def _draw_enemies(self, surface: pygame.Surface, camera) -> None:
         for enemy in self.enemies:

@@ -10,6 +10,8 @@ from domain.game_state import MUZZLE_FLASH_TYPES, GameState, TowerConfig
 from gameplay.combat.projectile import MuzzleFlash, Projectile
 from gameplay.combat.targeting import EnemyGrid
 from gameplay.towers.base_tower import BaseTower
+from gameplay.towers.missile_rack import MissileRack
+from gameplay.towers.turret_picture import turret_picture
 from gameplay.towers.turret_shape import turret_shape
 from util.constants import TICK_MS
 
@@ -17,13 +19,13 @@ if TYPE_CHECKING:
     from pygamine.ui_widgets.menu_controller import SfxPlayer
 
 # How fast the drawn barrel turns toward its target, in degrees per second of
-# game time (so pause freezes it and x2/x4 speed it up). Cosmetic only: aim,
-# firing and damage don't wait for it, and a shot fired mid-turn flashes at
-# the barrel as drawn. The fastest enemy (speed 1.6 px/tick, 264 px/s)
-# passing a tower a tile away sweeps about 240 deg/s, so this keeps up with
-# it with room to spare; a retarget still shows as a turn (90 degrees in
-# about 0.17 s, half a circle in a third of a second) while the barrel lags
-# its shots only briefly.
+# game time (so pause freezes it and x2/x4 speed it up). Aim, firing and damage
+# don't wait for it; a shot fired mid-turn flashes at the barrel as drawn, and
+# a missile leaves from its place on the launcher as drawn. The fastest enemy
+# (speed 1.6 px/tick, 264 px/s) passing a tower a tile away sweeps about 240
+# deg/s, so this keeps up with it with room to spare; a retarget still shows as
+# a turn (90 degrees in about 0.17 s, half a circle in a third of a second)
+# while the barrel lags its shots only briefly.
 TURN_RATE_DEG_PER_S = 540
 
 
@@ -58,6 +60,34 @@ class GroundTower(BaseTower):
         # The (aim, barrel) angles at which the barrel was found resting on its
         # aim: until one changes there is nothing to turn.
         self._rested_at: tuple[float, float] | None = None
+        self._rack: MissileRack | None = None  # a missile launcher's
+        self._fit_turret()
+
+    def set_level(self, level: int) -> None:
+        super().set_level(level)
+        self._fit_turret()
+
+    def _fit_turret(self) -> None:
+        """The turret of the tower's level, unrotated; a launcher's is full, with
+        its first slot next."""
+        slots = len(turret_shape(self.tower_type, self.level).slots)
+        self._rack = MissileRack(slots) if slots else None
+        self._show_turret()
+
+    def _show_turret(self) -> None:
+        loaded = None if self._rack is None else self._rack.loaded
+        picture = turret_picture(self.assets, self.tower_type, self.level, loaded)
+        self.add_surface(self.state, picture)
+        self.is_rotated = False
+        self.rect.size = picture.get_size()
+        self.rect.center = self.position
+
+    def _show_rack(self) -> None:
+        """The launcher with the missiles on it now, turned as it was."""
+        turned = self.is_rotated
+        self._show_turret()
+        if turned:
+            self.rotate_to_angle_cached(self.barrel_angle)
 
     def repair(self) -> None:
         """Back as a newly built tower fights: nothing to turn toward, the
@@ -84,6 +114,10 @@ class GroundTower(BaseTower):
         self.now = now
         if self.is_destroyed():
             return  # a wreck doesn't aim or fire (its shots in flight fly on)
+        rack = self._rack
+        if rack is not None and rack.next_fill is not None and now >= rack.next_fill:
+            rack.fill(now)
+            self._show_rack()
         self._aim_and_fire(enemies, game_state.is_started, enemy_grid, elapsed_ms)
 
     # Draws through the camera, unlike GameObject.draw() (mypy: override).
@@ -115,8 +149,8 @@ class GroundTower(BaseTower):
 
         The drawn barrel then turns toward the aim by at most
         TURN_RATE_DEG_PER_S over `elapsed_ms` of game time (it keeps turning
-        toward the last aim when no enemy is in range). It is cosmetic:
-        a shot fires on reload whichever way the barrel is drawn."""
+        toward the last aim when no enemy is in range). A shot fires on reload
+        whichever way the barrel is drawn; only a missile's start follows it."""
         target = None
         if is_started and enemies:
             if enemy_grid is None or enemy_grid.enemies is not enemies:
@@ -140,9 +174,6 @@ class GroundTower(BaseTower):
         return self.platform.flash_parts() + super().flash_parts()
 
     # ── private ───────────────────────────────────────────────────────────────
-
-    def _sprite_shift(self) -> float:
-        return turret_shape(self.tower_type, self.level).shift
 
     def _turn_barrel(self, elapsed_ms: float) -> None:
         aim = self.aim_angle
@@ -186,10 +217,37 @@ class GroundTower(BaseTower):
                     MuzzleFlash(target, self, pos, deals_damage, self.barrel_angle)
                 )
         else:
-            self.bullets.append(Projectile(target, self))
+            self._launch_missile(target)
         if self.shoot_sound is not None:
             self.audio.play_sfx(str(self.assets.sound_path(self.shoot_sound)))
         self.last_reload_time = self.now
+
+    def _launch_missile(self, target) -> None:
+        """The missile whose turn it is flies off from its place on the launcher
+        as drawn, pointing along the barrel."""
+        assert self._rack is not None  # every missile tower has one
+        slot = self._rack.launch(self.now, self.speed)
+        start = self.slot_position(slot)
+        self.bullets.append(
+            Projectile(target, self, start=start, angle=self.barrel_angle)
+        )
+        self._show_rack()
+
+    def is_covering(self, missile: Projectile) -> bool:
+        """Whether this launcher, with its missiles underneath, may still cover
+        some of `missile` or its flame. Only the place counts, so it holds for a
+        missile loaded from a save too."""
+        reach = turret_shape(self.tower_type, self.level).covers_within
+        if not reach or missile.level != self.level or self.is_destroyed():
+            return False
+        reach += missile.tail_length
+        return self.position.distance_squared_to(missile.position) < reach * reach
+
+    def slot_position(self, slot: int) -> Vector2:
+        """The center of the missile in `slot` of a launcher, as drawn."""
+        forward, sideways = turret_shape(self.tower_type, self.level).slot(slot)
+        along = self.barrel_direction()
+        return self.position + along * forward + Vector2(-along.y, along.x) * sideways
 
     def _muzzle_positions(self) -> list[tuple[Vector2, bool]]:
         """The centers of the muzzle flashes, each starting at its barrel's tip

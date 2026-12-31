@@ -11,7 +11,7 @@ import pygame
 import pytest
 from pygame.math import Vector2
 
-from gameplay.battle import BattleSimulation
+from gameplay.battle import BattleSimulation, world_in_view
 from gameplay.combat.projectile import MuzzleFlash, Projectile
 from gameplay.menu_demo import MenuDemo
 from gameplay.tilemap import Tilemap
@@ -56,6 +56,8 @@ def crowd(tower_config, assets, rng):
             tower = make_tower(tower_config, assets, tower_type, row, col, level)
             if rng.random() < 0.8:
                 turn(tower, rng.uniform(-180, 180))
+            if tower_type == 2 and rng.random() < 0.7:  # some of its missiles gone
+                launch(tower, enemy, rng)
             if rng.random() < 0.1:
                 tower.hp = 0
             if rng.random() < 0.1:
@@ -66,6 +68,16 @@ def crowd(tower_config, assets, rng):
             towers.append(tower)
         towers.append(make_tower(tower_config, assets, PLANE_TYPE, row, 0))
     return towers
+
+
+def launch(launcher, enemy, rng):
+    """One or both missiles launched, some still leaving, some further off."""
+    for _ in range(rng.randint(1, 2)):
+        launcher._launch_missile(enemy)
+        missile = launcher.bullets[-1]
+        along = Vector2(1, 0).rotate(launcher.barrel_angle)
+        missile.position += along * rng.uniform(0, 120)
+        missile.rect.center = missile.position
 
 
 def turn(tower, angle):
@@ -109,9 +121,29 @@ def one_by_one(battle, camera) -> bytes:
             camera.draw(surface, tower)
         if battle.hit_feedback is not None:
             battle.hit_feedback.draw_flash(surface, camera, tower)
-    for tower in ground:
-        for shot in tower.bullets:
+    seen = world_in_view(surface, camera)
+    under = {
+        id(shot)
+        for tower in ground
+        for shot in tower.bullets
+        if tower.tower_type == 2 and tower.is_covering(shot)
+    }
+    for tower in battle.towers:  # a launcher over its own missiles
+        leaving = [
+            shot
+            for shot in tower.bullets
+            if id(shot) in under and seen.colliderect(shot.rect)
+        ]
+        for shot in leaving:
             camera.draw(surface, shot)
+        if leaving:
+            camera.draw(surface, tower)
+            if battle.hit_feedback is not None:
+                battle.hit_feedback.draw_flash(surface, camera, tower, turret_only=True)
+    for tower in battle.towers:
+        for shot in tower.bullets:
+            if id(shot) not in under:
+                camera.draw(surface, shot)
     return pygame.image.tobytes(surface, "RGB")
 
 

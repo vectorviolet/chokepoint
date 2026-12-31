@@ -12,7 +12,12 @@ from gameplay.combat.shots import (
     saved_point,
     saved_size,
 )
-from gameplay.rotatable_object import RotatableObject
+from gameplay.rotatable_object import (
+    RotatableObject,
+    cut_around_center,
+    turn_toward,
+)
+from util.constants import TICK_MS
 from pygamine import angle_between_points
 
 if TYPE_CHECKING:
@@ -33,22 +38,41 @@ class LostTarget:
         pass
 
 
+# (a missile's sprite, its flame's) -> the picture of both and how far behind the
+# missile's center the flame ends.
+_flaming_missiles: dict[
+    tuple[pygame.Surface, pygame.Surface], tuple[pygame.Surface, float]
+] = {}
+
+
 class Projectile(RotatableObject):
     save_kind = "missile"
     outlives_source = True  # flies on if its tower is sold or destroyed
     EXPLODE_DISTANCE = 30
     BULLET_SPEED = 2
     FLAME_SCALE = 0.7  # tower-2 trail flame size relative to the missile sprite
+    # How fast the drawn missile turns to the way it flies, in degrees per second
+    # of game time: it is launched along the barrel, which may point elsewhere.
+    TURN_RATE_DEG_PER_S = 1080
 
-    def __init__(self, target, tower, level: int | None = None) -> None:
+    def __init__(
+        self,
+        target,
+        tower,
+        level: int | None = None,
+        start: Vector2 | None = None,
+        angle: float = 0.0,
+    ) -> None:
         """`level`: the tower's level when it fired, if not its level now (a
-        restored shot of a tower upgraded since)."""
+        restored shot of a tower upgraded since). `start` and `angle`: where the
+        missile lay on the launcher and the way it pointed (None: the tower's
+        center)."""
         self.level = tower.level if level is None else level
         super().__init__(
             tower.assets.image_path(f"bullet_{tower.tower_type}_lvl{self.level}"),
-            tower.position,
+            tower.position if start is None else start,
         )
-        self.angle = 0.0  # where it is drawn pointing (the sprite's own way)
+        self.angle = angle  # where it is drawn pointing
         self.tower_type = tower.tower_type
         self.target = target
         self.tower = tower
@@ -60,40 +84,45 @@ class Projectile(RotatableObject):
         self.smoked_to: Vector2 | None = None
         if tower.tower_type == MISSILE_TYPE:
             self._attach_trail_flame(tower)
+        self.rotate_to_angle_cached(self.angle)
 
     def _attach_trail_flame(self, tower) -> None:
         missile = self._sprite_image()
-        flame_key = f"muzzle_flash_3_lvl{min(self.level, 2)}"
-        flame_src = tower.assets.get_image(flame_key)
-        flame_w = max(1, int(missile.get_width() * self.FLAME_SCALE))
-        flame_h = max(1, int(missile.get_height() * self.FLAME_SCALE))
-        flame = pygame.transform.smoothscale(flame_src, (flame_w, flame_h))
-        flame = pygame.transform.rotate(
-            flame, 180
-        )  # flare points backward, away from the missile nose
+        flame = tower.assets.get_image(f"muzzle_flash_3_lvl{min(self.level, 2)}")
+        made = _flaming_missiles.get((missile, flame))
+        if made is None:
+            made = self._draw_with_flame(missile, flame)
+            _flaming_missiles[missile, flame] = made
+        picture, self.tail_length = made
+        # Registered under the current state (not only shown by the renderer),
+        # so a later set_state() can't bring back the bare missile.
+        self.add_surface(self.state, picture)
+        self.rect.size = picture.get_size()
+        self.rect.center = self.position
 
-        # Canvas keeps the missile centered so rotation pivots on the missile, not the flame.
-        # Symmetric padding (= flame_w on each side) leaves wasted right-side space, but that's
-        # fully transparent and only costs a few bytes per projectile.
-        pad = flame_w
-        canvas_w = missile.get_width() + 2 * pad
-        canvas_h = max(missile.get_height(), flame_h)
-        composite = pygame.Surface((canvas_w, canvas_h), pygame.SRCALPHA)
+    @classmethod
+    def _draw_with_flame(
+        cls, missile: pygame.Surface, flame: pygame.Surface
+    ) -> tuple[pygame.Surface, float]:
+        flame_w = max(1, int(missile.get_width() * cls.FLAME_SCALE))
+        flame_h = max(1, int(missile.get_height() * cls.FLAME_SCALE))
+        flame = pygame.transform.smoothscale(flame, (flame_w, flame_h))
+        # The flare points backward, away from the missile's nose.
+        flame = pygame.transform.rotate(flame, 180)
 
-        missile_rect = missile.get_rect(center=(canvas_w // 2, canvas_h // 2))
-        # Flame nudged slightly into the missile from its tail edge so a small slice sits under it.
+        # The missile stays in the middle, so that the picture turns around it.
+        width = missile.get_width() + 2 * flame_w
+        height = max(missile.get_height(), flame_h)
+        composite = pygame.Surface((width, height), pygame.SRCALPHA)
+        missile_rect = missile.get_rect(center=(width // 2, height // 2))
+        # Nudged into the missile from its tail edge, so a small slice is under it.
         flame_rect = flame.get_rect(
-            center=(missile_rect.left + int(flame_w * 0.2), canvas_h // 2)
+            center=(missile_rect.left + int(flame_w * 0.2), height // 2)
         )
         composite.blit(flame, flame_rect)
         composite.blit(missile, missile_rect)
-        self.tail_length = canvas_w / 2 - composite.get_bounding_rect().left
-
-        # Registered under the current state (not only shown by the renderer),
-        # so a later set_state() can't bring back the bare missile.
-        self.add_surface(self.state, composite)
-        self.rect.size = composite.get_size()
-        self.rect.center = self.position
+        tail_length = width / 2 - composite.get_bounding_rect().left
+        return cut_around_center(composite), tail_length
 
     # Takes the battle's state, unlike GameObject.update() (mypy: override).
     def update(self, ctx: "IGameContext") -> None:  # type: ignore[override]
@@ -111,8 +140,11 @@ class Projectile(RotatableObject):
                 self.target = enemy
                 break
 
-        self.angle = angle_between_points(self.position, self.target.position)
-        self.rotate_to_angle(self.angle)
+        # Only the picture turns bit by bit: it flies straight at the target.
+        aim = angle_between_points(self.position, self.target.position)
+        turn = self.TURN_RATE_DEG_PER_S * TICK_MS / 1000 * ctx.speed
+        self.angle = turn_toward(self.angle, aim, turn)
+        self.rotate_to_angle_cached(self.angle)
 
         distance = self.target.position - self.position
         if distance.length() <= self.EXPLODE_DISTANCE:
@@ -143,7 +175,8 @@ class Projectile(RotatableObject):
         self.damage = saved_amount(saved["damage"])
         self.position = saved_point(saved["position"])
         self.angle = saved_number(saved["angle"])
-        self.rotate_to_angle(self.angle)  # also centers the rect
+        self.rotate_to_angle_cached(self.angle)
+        self.rect.center = self.position
 
     def _remove(self) -> None:
         discard_shot(self.tower.bullets, self)

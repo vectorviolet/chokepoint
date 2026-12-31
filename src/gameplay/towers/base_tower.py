@@ -34,15 +34,14 @@ class BaseTower(RotatableObject):
         assets,
         audio: "SfxPlayer",
     ) -> None:
-        # Before super(): where a turret's sprite is drawn depends on them.
-        self.tower_type = tower_type
-        self.level = 1
         super().__init__(
             assets.image_path(f"tower_{tower_type}_lvl1"),
             Vector2(col * TILE_SIZE + HALF_TILE, row * TILE_SIZE + HALF_TILE),
         )
         self.assets = assets
         self.audio = audio
+        self.tower_type = tower_type
+        self.level = 1
         self.row = row
         self.col = col
         self._config = config
@@ -160,7 +159,7 @@ class BaseTower(RotatableObject):
         self.kills = saved.get("kills", 0)
         self.money_earned = saved.get("money_earned", 0)
         self.position = Vector2(saved["position"])
-        self._center_sprite()
+        self.rect.center = self.position
 
     def start_reload(self, now: float) -> None:
         """Waits a full reload from `now`: a loaded tower, as reload times
@@ -282,6 +281,11 @@ class BaseTower(RotatableObject):
     def should_remove(self) -> bool:  # noqa: PLR6301
         """Whether the battle drops it by itself. A ground tower never: at 0 HP
         it stays as a wreck."""
+        return False
+
+    def is_covering(self, missile) -> bool:  # noqa: PLR6301
+        """Whether its turret is drawn over `missile`, one of its own (see
+        GroundTower)."""
         return False
 
     def get_blocking_position(self) -> tuple | None:

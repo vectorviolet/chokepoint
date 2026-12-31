@@ -25,8 +25,8 @@ Missiles home in; damage grows fast with upgrades. Slow reload; full power needs
 | Level | Cost | Total spent | Sell refund | Repair | Wreck refund | Range (px) | Blind spot (px) | Damage | Reload | Shots/s | DPS | DPS per $ | HP |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | $160 | $160 | $112 | $80 | $48 | 192 (3 tiles) | - | 40 | 1,200 ms | 0.83 | 33.3 | 0.208 | 80 |
-| 2 | $340 | $500 | $350 | $250 | $150 | 224 (3.5 tiles) | - | 70 | 1,000 ms | 1.00 | 70.0 | 0.140 | 120 |
-| 3 | $600 | $1,100 | $770 | $550 | $330 | 256 (4 tiles) | - | 120 | 900 ms | 1.11 | 133.3 | 0.121 | 180 |
+| 2 | $340 | $500 | $350 | $250 | $150 | 224 (3.5 tiles) | - | 35 | 500 ms | 2.00 | 70.0 | 0.140 | 120 |
+| 3 | $600 | $1,100 | $770 | $550 | $330 | 256 (4 tiles) | - | 60 | 450 ms | 2.22 | 133.3 | 0.121 | 180 |
 
 ## 3. Heavy cannon
 

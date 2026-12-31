@@ -30,8 +30,8 @@ towers:
     prices:      [160, 340, 600]
     max_level:   3
     ranges:      [192, 224, 256]
-    damages:     [40, 70, 120]
-    speeds:      [1200, 1000, 900]   # DPS = 33.3 / 70.0 / 133.3
+    damages:     [40, 35, 60]       # per missile; levels 2 and 3 launch two in turn
+    speeds:      [1200, 500, 450]    # DPS = 33.3 / 70.0 / 133.3
     hps:         [80, 120, 180]
     shoot_sound: tower_2_shoot
 
