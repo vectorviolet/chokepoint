@@ -159,7 +159,11 @@ def parse_air_share(tower: dict) -> float:
     """A tower's `air_share`: how much of its damage an enemy plane takes, from 0
     (it can't target planes) to 1."""
     share = tower.get("air_share")
-    if not isinstance(share, int | float) or not 0 <= share <= 1:
+    if (
+        not isinstance(share, int | float)
+        or isinstance(share, bool)
+        or not 0 <= share <= 1
+    ):
         raise ValueError(
             f"config/towers.yaml: tower {tower.get('type')} needs an air_share "
             f"from 0 to 1, got {share!r}"

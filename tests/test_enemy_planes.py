@@ -201,7 +201,7 @@ def test_the_shares_are_in_the_towers_config():
     assert config.air_share(PLANE_TYPE) == 0
 
 
-@pytest.mark.parametrize("share", [None, -0.1, 1.1, "half", float("nan")])
+@pytest.mark.parametrize("share", [None, True, -0.1, 1.1, "half", float("nan")])
 def test_a_bad_air_share_is_refused(share):
     with pytest.raises(ValueError, match="tower 3"):
         parse_air_share({"type": 3, "air_share": share})
