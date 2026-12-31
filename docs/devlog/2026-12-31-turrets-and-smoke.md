@@ -115,6 +115,12 @@ never waited for the turning ([#83](2026-11-02-smooth-turret-turning.md)).
   one of them). Four builds with three seeds each were lost in the same wave as without the waiting,
   except two of the 12 runs, a wave earlier.
 
+## Sounds
+
+Levels 2 and 3 launch twice as often, so about 8 level 3 launchers were enough to fill the 16 sound
+channels, and other sounds were dropped. One sound now plays at most 4 times at once (the owner's
+decision): the three kinds of tower shots take at most 12 channels together.
+
 ## Result
 
 ![Cannons firing and missiles flying, with smoke](img/305-smoke.gif)

@@ -62,6 +62,9 @@ from util.constants import (
 
 logger = logging.getLogger(__name__)
 
+# At most this many copies of one sound at a time. The three towers' shots then
+# take at most 12 of the 16 channels: many towers firing can't drown out the rest.
+MAX_COPIES_PER_SOUND = 4
 # A mouse press this soon after the window regains focus after a focus-loss
 # pause is the click that refocused it, and is dropped. Later ones are the
 # player's (the focus may have come back without a click at all).
@@ -445,7 +448,11 @@ class Game(
 
     def _build_audio(self, saved_settings: dict) -> None:
         audio = self.settings["audio"]
-        self.audio = GameAudio(str(self.assets.sound_path("bg_music")), autoplay=False)
+        self.audio = GameAudio(
+            str(self.assets.sound_path("bg_music")),
+            autoplay=False,
+            max_copies_per_sound=MAX_COPIES_PER_SOUND,
+        )
         for volume in VOLUME_SETTINGS:
             getattr(self.audio, volume.setter)(audio[volume.key])
         if not saved_settings.get("music_on", True):
