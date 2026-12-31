@@ -25,6 +25,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 ### Fixed
 
 - A quick right click cancels the placement, the selection and the air strike's aim also while the mouse moves a little; a right-drag, fast or slow, never does ([#297](https://github.com/vectorviolet/chokepoint/pull/297), [devlog](docs/devlog/2026-12-08-camera-controls.md)).
+- A map full of towers no longer drags the game into slow motion: a run with 1,300 cannons keeps real time at x4 and draws at least about twice as fast ([#304](https://github.com/vectorviolet/chokepoint/pull/304), [devlog](docs/devlog/2026-12-31-full-map-speed.md)).
 
 ### Development
 

@@ -282,20 +282,23 @@ limit at x1 zoom 1; going further is the design decision described above.
 
 Does the whole real frame fit the refresh interval (6.06 ms at 165 Hz)?
 `scripts/benchmark_frame.py` times `Application._frame()` (input, update, draw, mouse,
-present) in four scenes, at 1920x1080 and 1280x720, and prints the mean, the 99th percentile,
+present) in these scenes, at 1920x1080 and 1280x720, and prints the mean, the 99th percentile,
 the mean of the slowest 1% of frames and the maximum:
 
 - `menu`: the main menu over the demo battle
 - `game`: a game in progress, nothing selected (30 enemies, 20 towers)
 - `buy`: the same while placing a tower (grid overlay, range ring)
 - `heavy`: a late wave (300 enemies, 150 towers at max level)
+- `select`: the same with the whole map selected
+- `full`, `full_out`: a heavy cannon on every build tile (1,229), 30 enemies that never die, x4;
+  at zoom 1 and zoomed out to fit (see [A map full of towers](#a-map-full-of-towers-issue-303))
 
 ```bash
 SDL_AUDIODRIVER=dummy uv run python scripts/benchmark_frame.py
 SDL_AUDIODRIVER=dummy uv run python scripts/benchmark_frame.py --scenes heavy --sizes 1920x1080 --profile heavy
 ```
 
-The default run takes about 3 minutes. Options: `--scenes`, `--sizes`, `--frames` (600),
+The default run takes about 5 minutes. Options: `--scenes`, `--sizes`, `--frames` (600),
 `--warmup` (60), `--runs` (3: each row is its own Python process and the median run is
 shown: each row is its own process so no row can affect another, and this PC is noisy), `--light` and
 `--heavy` (enemies x towers), `--seed`, `--profile SCENE` (cProfile it in a separate run) and
@@ -357,3 +360,66 @@ Frame time is noisy, so two guards sit beside the benchmark:
 After the second round (2026-12-05, same machine, 1920x1080, mean / worst 1%, ms):
 menu 1.19 / 4.98, game 1.86 / 4.53, buy 2.22 / 5.07, heavy 8.97 / 19.88. Is the game leaking, or
 is a second `Game()` slower? No: see the devlog entry.
+
+## A map full of towers (issue #303)
+
+A player filled the whole map with upgraded heavy cannons and the game ran at about 15 FPS, in
+slow motion. Two loads stand for it: a copy of that run (wave 50, x4, 1,292 level 2 cannons of
+which 132 are wrecks, 9 enemies when measured; the save is not in the repo) and the `full` and
+`full_out` scenes of `scripts/benchmark_frame.py`, which are heavier (30 enemies along the whole
+path keep about 450 cannons aiming on every tick).
+
+### Before / after (2026-12-31, 1920x1080, dummy driver)
+
+"Before" is main at 26a649d. Before and after ran alternately, three runs each; the median is
+shown. FPS is `fps_max()` of `scripts/benchmark_load.py`, from the mean tick and draw. This PC
+(i7-13620H) was up to twice as slow in some minutes as in others, so compare within a table only.
+
+The player's run, 600 ticks and draws after 2,500 ticks of warm-up, times in ms:
+
+| zoom | | tick mean | tick p95 | draw mean | draw p95 | sim load | FPS |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 1 | before | 7.78 | 12.99 | 13.01 | 25.43 | 128% | slow-mo |
+| 1 | after | 2.44 | 4.77 | 6.65 | 13.27 | 40% | 90 |
+| fit | before | 7.94 | 14.82 | 23.66 | 43.05 | 131% | slow-mo |
+| fit | after | 2.53 | 4.77 | 8.43 | 18.33 | 42% | 68 |
+
+The three runs after gave 70, 90 and 95 FPS at zoom 1 and 64, 68 and 75 at fit. In a quieter
+minute single runs gave tick 4.77 and draw 7.98 before (27 FPS) and 1.34 and 3.83 after (165, the
+cap) at zoom 1; 4.94 and 12.87 before (14 FPS) and 1.34 and 4.50 after (165) at fit. With p95 times
+in every frame, the pessimistic bound, it stays under 60 FPS in the slow minutes.
+
+The benchmark's scenes, one tick and one draw per frame, 300 frames, ms:
+
+| scene | mean before | mean after | worst 1% before | worst 1% after |
+|---|---:|---:|---:|---:|
+| menu | 5.18 | 5.17 | 14.04 | 15.11 |
+| game | 3.48 | 3.59 | 10.50 | 10.27 |
+| heavy | 11.45 | 11.92 | 29.25 | 44.50 |
+| full | 25.45 | 14.17 | 66.50 | 35.29 |
+| full_out | 30.04 | 15.05 | 70.80 | 34.60 |
+
+The first three are within the noise (in quieter runs of 200 frames `heavy` gave 7.55 and 7.56
+before, 7.27 and 7.28 after).
+
+### What changed
+
+- **Targeting.** Once more towers with one range have asked in a tick than there are cells with
+  enemies, `EnemyGrid` notes for each cell which of those are in reach. A tower with none nearby
+  is then answered by one lookup instead of about 36.
+- **Turrets.** A barrel resting on its aim is not turned again.
+- **Kept between ticks.** The tanks' `TowerGrid` and the set of blocked tiles are built again only
+  when the list holds other towers.
+- **Drawing.** `ui/tower_painter.py` skips towers out of view, scales a sprite once per zoom and
+  hands the sprites to pygame in one call per run of plain towers. The order is unchanged.
+- **HP bars.** Towers at full HP are passed over before the bar's code is called.
+
+Memory: the scaled sprites are bounded at 32 MiB per battle (measured with cannons turned every
+way: 1.8 MiB at fit, 4.6 at zoom 1, 18.3 at zoom 2), and dropped when the zoom changes.
+
+### How it was checked
+
+`tests/test_targeting.py` compares the grids with the old scans, also for a crowded battle tick by
+tick, and `tests/test_tower_painter.py` compares pictures byte by byte at eight zooms. Besides,
+3,000 ticks of the player's run with towers sold, upgraded and repaired on the way gave the same
+state on every tick, the same 917 frames at seven zooms and the same save before and after.

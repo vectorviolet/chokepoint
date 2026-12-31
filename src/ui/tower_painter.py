@@ -30,9 +30,9 @@ if TYPE_CHECKING:
 # World px from a tower's center that no part of its sprites reaches past, at any
 # angle: a tower whose center is farther than this out of view isn't seen.
 SPRITE_REACH = 64
-# The scaled sprites' bound. Seen on a full map: 256 turned pictures of one
-# turret take 3 MB zoomed out to fit. Past the bound all are dropped and those
-# still in use are scaled again.
+# The scaled sprites' bound. Measured with cannons on the whole map, turned every
+# way (182 pictures): 1.8 MiB zoomed out to fit, 4.6 at zoom 1, 18.3 at zoom 2.
+# Past the bound all are dropped and those still in use are scaled again.
 MAX_SCALED_BYTES = 32 * 1024 * 1024
 
 # A tower, its center on screen and its platform's blit (None: out of view).
