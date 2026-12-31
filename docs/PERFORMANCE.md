@@ -292,6 +292,7 @@ the mean of the slowest 1% of frames and the maximum:
 - `select`: the same with the whole map selected
 - `full`, `full_out`: a heavy cannon on every build tile (1,229), 30 enemies that never die, x4;
   at zoom 1 and zoomed out to fit (see [A map full of towers](#a-map-full-of-towers-issue-303))
+- `launchers`: as `full`, with level 3 missile launchers
 
 ```bash
 SDL_AUDIODRIVER=dummy uv run python scripts/benchmark_frame.py
