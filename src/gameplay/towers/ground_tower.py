@@ -5,7 +5,7 @@ import pygame
 from pygame.math import Vector2
 
 from pygamine import angle_of_delta
-from gameplay.rotatable_object import RotatableObject, turn_toward
+from gameplay.rotatable_object import RotatableObject, turn_toward, wrap_angle
 from domain.game_state import (
     CANNON_TYPE,
     GUN_TYPE,
@@ -62,6 +62,9 @@ class GroundTower(BaseTower):
         # faces its sprite's default way until it aims again.
         self.barrel_angle: float = float(self.sprite_orientation)
         self.aim_angle: float | None = None
+        # The (aim, barrel) angles at which the barrel was found resting on its
+        # aim: until one changes there is nothing to turn.
+        self._rested_at: tuple[float, float] | None = None
 
     def repair(self) -> None:
         """Back as a newly built tower fights: nothing to turn toward, the
@@ -77,10 +80,15 @@ class GroundTower(BaseTower):
     ) -> None:
         # At most one tick's worth of turning: a tower built mid-run starts
         # with now = 0, and must not snap on its first update.
-        elapsed_ms = min(
-            max(0.0, game_state.time_ms - self.now), TICK_MS * game_state.speed
-        )
-        self.now = game_state.time_ms
+        # (Compared by hand: min() and max() cost more, on every tower and tick.)
+        now = game_state.time_ms
+        elapsed_ms = now - self.now
+        tick_ms = TICK_MS * game_state.speed
+        if elapsed_ms > tick_ms:
+            elapsed_ms = tick_ms
+        elif elapsed_ms < 0:
+            elapsed_ms = 0.0
+        self.now = now
         if self.is_destroyed():
             return  # a wreck doesn't aim or fire (its shots in flight fly on)
         self._aim_and_fire(enemies, game_state.is_started, enemy_grid, elapsed_ms)
@@ -140,11 +148,20 @@ class GroundTower(BaseTower):
     # ── private ───────────────────────────────────────────────────────────────
 
     def _turn_barrel(self, elapsed_ms: float) -> None:
-        if self.aim_angle is None:
+        aim = self.aim_angle
+        if aim is None:
+            return
+        # A tick in which time passed leaves a resting barrel as it is (a paused
+        # one may not: with no step to take, only the exact aim counts as
+        # reached). A new sprite (an upgrade, a repair) isn't rotated yet.
+        before = self.barrel_angle
+        if elapsed_ms > 0 and self.is_rotated and self._rested_at == (aim, before):
             return
         max_step = TURN_RATE_DEG_PER_S * elapsed_ms / 1000
-        self.barrel_angle = turn_toward(self.barrel_angle, self.aim_angle, max_step)
+        self.barrel_angle = turn_toward(before, aim, max_step)
         self.rotate_to_angle_cached(self.barrel_angle)  # no-op if the step is unchanged
+        rests = elapsed_ms > 0 and self.barrel_angle == before == wrap_angle(aim)
+        self._rested_at = (aim, before) if rests else None
 
     @property
     def has_twin_barrels(self) -> bool:
