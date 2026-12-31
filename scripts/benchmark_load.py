@@ -109,9 +109,19 @@ def fps_max(tick_ms: float, draw_ms: float) -> float:
 
 class LoadScenario:
     """A Game filled with `enemy_count` enemies and `tower_count` towers,
-    topped back up between frames."""
+    topped back up between frames. `tower_types` are dealt out in turn; a
+    `tower_count` of None puts a tower on every build tile. Enemies have
+    `hp_scale` times their HP."""
 
-    def __init__(self, game, enemy_count: int, tower_count: int, seed: int) -> None:
+    def __init__(
+        self,
+        game,
+        enemy_count: int,
+        tower_count: int | None,
+        seed: int,
+        tower_types: tuple[int, ...] = TOWER_TYPES,
+        hp_scale: int = HP_SCALE,
+    ) -> None:
         from pygame.math import Vector2
 
         from gameplay.path_geometry import distance_to_path
@@ -120,6 +130,7 @@ class LoadScenario:
         self.game = game
         self.rng = random.Random(seed)
         self.enemy_count = enemy_count
+        self.hp_scale = hp_scale
         self.towers_lost = 0
         self._next_id = 1_000_000
 
@@ -137,7 +148,9 @@ class LoadScenario:
                     tiles.append((distance_to_path(center, path), row, col))
         tiles.sort()
 
-        types = [TOWER_TYPES[i % len(TOWER_TYPES)] for i in range(tower_count)]
+        if tower_count is None:
+            tower_count = len(tiles)
+        types = [tower_types[i % len(tower_types)] for i in range(tower_count)]
         ground = [t for t in types if t in GROUND_TYPES]
         if len(ground) > len(tiles):
             raise SystemExit(f"{len(ground)} ground towers, {len(tiles)} build tiles")
@@ -194,7 +207,7 @@ class LoadScenario:
         enemy = cls(
             self._next_id, enemy_type, LEVEL, game.tilemap.waypoints, game.assets
         )
-        enemy.max_hp *= HP_SCALE
+        enemy.max_hp *= self.hp_scale
         enemy.hp = enemy.max_hp
         # A seeded random point along the path (never its very end).
         distance = self.rng.uniform(0, 0.95 * self._path_length)
