@@ -19,6 +19,7 @@ from pygamine import ALPHA_BLIT, AssetManager, Camera
 from domain.game_state import GROUND_TOWER_TYPES
 from gameplay.area import BUY, CLEAR, REPAIR, SELL, UPGRADE, Area, Contents
 from gameplay.bulk import Offer
+from gameplay.towers.turret_shape import turret_shape
 from ui.area_icons import action_icon
 from ui.area_menu import PARTIAL, Writer
 from ui.area_text import FREE_TILE, OBSTACLE, TOWER, WRECK, content_counts, offer_text
@@ -138,13 +139,15 @@ class AreaOverlay:
         seen = game_area.inflate(2 * size, 2 * size)
         blits: list[tuple] = []
 
-        def stamp(image: pygame.Surface, tiles: Iterable[tuple[int, int]]) -> None:
+        def stamp(
+            image: pygame.Surface, tiles: Iterable[tuple[int, int]], shift: float = 0
+        ) -> None:
             # Only the picture's own part of the tile: the free square's empty
             # margin alone is a third of all the pixels.
             part = parts.get(image)
             if part is None:
                 part = parts[image] = image.get_bounding_rect()
-            left, top = origin.x + part.x, origin.y + part.y
+            left, top = origin.x + part.x + shift, origin.y + part.y
             for row, col in tiles:
                 place = (round(left + col * size), round(top + row * size))
                 if seen.collidepoint(place):
@@ -153,7 +156,9 @@ class AreaOverlay:
         contents, action, parts = view.contents, view.action, marks.parts
         stamp(marks.free, contents.free)
         if action is not None and view.offer is not None and action in BUY.values():
-            stamp(self._tower(marks, action), view.offer.covered)
+            # Each turret where it will stand once built (its barrel to the right).
+            shift = turret_shape(_tower_type(action), 1).shift * camera.scale
+            stamp(self._tower(marks, action), view.offer.covered, shift)
         else:
             stamp(marks.frame, self._tiles((*contents.towers, *contents.wrecks)))
             stamp(marks.frame, self._tiles(contents.obstacles))
@@ -203,8 +208,7 @@ class AreaOverlay:
         """The tower `action` buys, at the zoom."""
         image = marks.towers.get(action)
         if image is None:
-            tower_type = next(t for t in GROUND_TOWER_TYPES if BUY[t] == action)
-            sprite = self._assets.get_image(f"tower_{tower_type}_lvl1")
+            sprite = self._assets.get_image(f"tower_{_tower_type(action)}_lvl1")
             image = pygame.transform.smoothscale(sprite, marks.free.get_size())
             marks.towers[action] = image
         return image
@@ -292,6 +296,11 @@ class AreaOverlay:
 
 
 COIN: Final = "coin"
+
+
+def _tower_type(action: str) -> int:
+    """The type of the tower `action` buys."""
+    return next(t for t in GROUND_TOWER_TYPES if BUY[t] == action)
 
 
 def _badges(view: AreaView) -> list[tuple[str, tuple, bool]]:
