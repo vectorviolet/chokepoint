@@ -16,11 +16,11 @@ current waves.
 From the repo root:
 
 ```bash
-uv run python scripts/balance_sim.py                                   # all nine strategies, 40 waves
+uv run python scripts/balance_sim.py                                   # all twelve strategies, 40 waves
 uv run python scripts/balance_sim.py --strategy gun_cannon --waves 10  # one strategy, a short run
 ```
 
-Options: `--strategy` (one of the nine below; default all), `--waves` (40), `--seed` (70),
+Options: `--strategy` (one of the twelve below; default all), `--waves` (40), `--seed` (70),
 `--game-speed` (4, the game's x4; 1 or 2 also work) and `--out` (`docs/balance`, overwritten).
 
 To watch a bot play, `uv run python scripts/balance_sim.py --watch --strategy gun_cannon` opens a
@@ -82,6 +82,9 @@ Like the smoke test, the script sends every save to a temporary folder and fails
 | missile | 6 guns, then repeat: missile, upgrade it to level 2, then to level 3. |
 | air_strike | gun_spam's guns; the strike unlocked from wave 10, and from wave 18 a Squadron, Bombs or Cooldown level after every 6 guns. |
 | mixed | 6 guns, then repeat: gun, missile, cannon (back), upgrade missile, upgrade cannon, upgrade missile, gun; the strike unlocked from wave 10, and from wave 18 one of its levels after each cycle. |
+| cannons | 6 guns, then heavy cannons only (back), each upgraded: nothing but the guns can hit planes. |
+| cannons_aa | As cannons, plus level 3 missile launchers beside the enemy planes' line: two in wave 15, then one after every 3 cannons. |
+| mixed_aa | As mixed, plus level 3 missile launchers beside the enemy planes' line: two in wave 15, then one after each cycle. |
 | minimal | Guns only, bought only from a lost life until a wave passes without one. |
 | new_late | A new player who builds late: guns on the best tiles, bought once per wave, 15 s after it began; nothing stands when the first round starts. |
 | new_spots | A new player who builds in poor spots: guns as soon as the money allows, on random tiles whose range reaches the path at all. |
@@ -230,6 +233,22 @@ Waves 11 to 13 climb evenly from wave 10 to wave 14 (1.5 to 1.7 times the HP eac
 poor spots is no longer lost all at once in wave 11: `new_spots` is lost in wave 12 on 2 of the 28 seeds, in 13 on 10
 and in 14 on 16. The options compared, and the
 effect on the other bots, are in the [devlog entry](devlog/2026-12-29-gentler-first-waves.md).
+
+## Enemy planes (2026-12-31)
+
+Planes come from wave 16 on (#19) and fly straight from the entrance to the exit; cannons and the air
+strike can't hit them. Runs of 30 waves with seeds 70, 71 and 72:
+
+| strategy | result | lives after wave 15 / 18 / 20 / 25 / 30 | planes that got through |
+|---|---|---|---|
+| cannons | lost in wave 19, all seeds | 10 / 3 / - / - / - | all 10 |
+| mixed | lost in wave 19, all seeds | 10 / 3 / - / - / - | all 10 |
+| mixed_aa | survives, all seeds | 10 / 9 / 9 / 9 / 9 (seed 72: 1) | 1, in wave 16 |
+| cannons_aa | survives, all seeds | 10 / 10 / 10 / 10 / 10 | none |
+
+In seed 72 one boss tank got through in wave 30 (8 lives). A build that never answers the planes is
+lost three waves after they first come, and two upgraded launchers beside their line, built in the wave
+that shows it, are enough of an answer to start with.
 
 ## Reading the per-wave tables
 
