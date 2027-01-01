@@ -65,7 +65,8 @@ Chosen while building it:
 - **Drawing a line.** A random angle in steps of 5 degrees, so level and upright lines come up, through a
   random place at least a tile from the edges. Lines under the minimum are drawn again.
 - **Beyond the edge.** Planes start and end far enough outside that neither they nor their shadows pop up,
-  and cost the life once they have crossed. The line is saved with the run
+  and cost the life once they have crossed. Out there no tower aims at them
+  and no click picks them. The line is saved with the run
   ([ADR 0017](../decisions/0017-the-planes-line-in-the-save.md)).
 - **One grid for all cannons.** While a plane is in the air, the cannons share one per-tick grid of the
   ground enemies. Without planes nothing is built.

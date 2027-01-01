@@ -46,6 +46,7 @@ import pygame
 from domain.game_state import MISSILE_TYPE
 from domain.protocols import is_armed
 from gameplay.combat.enemy_plane import EnemyPlane
+from gameplay.combat.shots import is_over_map
 from gameplay.combat.targeting import EnemyGrid, TowerGrid
 from ui import hp_bar
 from ui.arrows import map_rect
@@ -293,7 +294,7 @@ class BattleSimulation:
         towers block."""
         # Enemies don't move while towers update, and kills only remove
         # them, which the grid notices: one grid serves the whole loop.
-        enemy_grid = EnemyGrid(self.enemies)
+        enemy_grid = EnemyGrid(self.enemies, self)
         for tower in self.towers:
             tower.update(self.game_state, self.enemies, enemy_grid)
             if started and tower.bullets:
@@ -613,10 +614,6 @@ class BattleSimulation:
             if tower.is_flying:
                 tower.draw(self.game_state, camera, surface)  # with its bombs
 
-    def _is_over_map(self, enemy) -> bool:
-        x, y = enemy.position
-        return 0 <= x <= self.tilemap.map_width and 0 <= y <= self.tilemap.map_height
-
     def _draw_hp_bars(self, surface: pygame.Surface, camera) -> None:
         selected = self.game_state.selected_tower
         for tower in self.towers:
@@ -635,7 +632,7 @@ class BattleSimulation:
                 force=tower is selected,
             )
         for enemy in self.enemies:
-            if enemy.is_flying and not self._is_over_map(enemy):
+            if not is_over_map(enemy, self):
                 continue
             hp_bar.draw(
                 surface,

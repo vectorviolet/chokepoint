@@ -33,6 +33,7 @@ from gameplay.combat.enemy import Enemy
 from gameplay.combat.enemy_plane import EnemyPlane
 from gameplay.combat.projectile import Bomb, Projectile
 from gameplay.combat.tank import Tank, TankBullet
+from gameplay.combat.shots import is_over_map
 from gameplay.combat.tower_placement import click_rect, tile_rect
 from gameplay.tilemap import Obstacle
 from gameplay.towers import BaseTower, GroundTower, PlaneTower
@@ -180,15 +181,20 @@ def draw_world_borders(
         surface.set_clip(old_clip)
 
 
+def _shown_enemies(battle) -> list[Enemy]:
+    """Without the planes outside the map, which aren't drawn either."""
+    return [enemy for enemy in battle.enemies if is_over_map(enemy, battle)]
+
+
 def _draw_click_areas(surface, camera, battle) -> None:
-    for entity in (*battle.towers, *battle.enemies):
+    for entity in (*battle.towers, *_shown_enemies(battle)):
         area = click_area(entity)
         assert area is not None  # a tower or an enemy
         Debug.draw_rect(surface, world_to_screen_rect(camera, area), CLICK_COLOR)
 
 
 def _draw_sprite_boxes(surface, camera, battle) -> None:
-    for entity in (*battle.towers, *battle.enemies, *battle.shots()):
+    for entity in (*battle.towers, *_shown_enemies(battle), *battle.shots()):
         for box in drawn_boxes(camera, entity):
             Debug.draw_rect(surface, box, SPRITE_COLOR)
 
@@ -240,7 +246,7 @@ def _draw_shot_areas(surface, camera, battle) -> None:
 
 def _draw_positions(surface, camera, battle) -> None:
     arm = POSITION_ARM
-    for entity in (*battle.towers, *battle.enemies):
+    for entity in (*battle.towers, *_shown_enemies(battle)):
         x, y = camera.world_to_screen(entity.position)
         pygame.draw.line(surface, POSITION_COLOR, (x - arm, y), (x + arm, y))
         pygame.draw.line(surface, POSITION_COLOR, (x, y - arm), (x, y + arm))

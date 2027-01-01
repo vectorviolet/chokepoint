@@ -75,6 +75,7 @@ from pygamine import Debug
 from pygamine import SplashScreen, standard_splash_media
 from pygamine import SaveStore
 from pygamine import GameAudio
+from gameplay.combat.shots import is_over_map
 from gameplay.combat.enemy import Enemy
 from ui.game_cursor import FIXED_KEY, GameCursor
 from ui.fps_counter import FpsCounter
@@ -1843,10 +1844,13 @@ class Game(
         return selected if selected in self.towers else None
 
     def _selected_enemy(self) -> Enemy | None:
-        """The enemy clicked for its HP numbers, if it's still on the map
-        (the tick clears it once it dies or escapes)."""
+        """The enemy clicked for its HP numbers, if they can be shown: not for a
+        plane that has crossed the map's edge. (The tick clears the selection once
+        the enemy dies or escapes.)"""
         selected = self.game_state.selected_enemy
-        return selected if selected in self.enemies else None
+        if selected is None or selected not in self.enemies:
+            return None
+        return selected if is_over_map(selected, self) else None
 
     # ── debug ─────────────────────────────────────────────────────────────────
 

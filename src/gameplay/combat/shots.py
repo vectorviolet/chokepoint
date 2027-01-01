@@ -52,6 +52,13 @@ def saved_size(value) -> float:
     return number
 
 
+def is_over_map(enemy, ctx) -> bool:
+    """Whether `enemy` is in play: an enemy plane outside the map (on its way to the
+    edge, or past it) isn't seen, aimed at or picked. Walking enemies always are.
+    `ctx` is anything with the map's size, the tilemap too."""
+    return not enemy.is_flying or not is_out_of_bounds(enemy.position, ctx)
+
+
 def is_out_of_bounds(position, ctx: "IGameContext") -> bool:
     """Whether `position` (world) is outside the map."""
     return (

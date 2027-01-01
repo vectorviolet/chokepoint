@@ -19,7 +19,7 @@ from gameplay.flight_line import line_rng
 from gameplay.menu_demo import MenuDemo
 from gameplay.towers import TowerFactory
 from gameplay.towers.ground_tower import AIM_AHEAD_PX
-from ui.debug_borders import entity_box, extra_boxes, label_for
+from ui.debug_borders import draw_world_borders, entity_box, extra_boxes, label_for
 from ui.path_arrows import FLIGHT_COLOR
 from util.config_loader import (
     load_air_strike_config,
@@ -79,6 +79,108 @@ def add_tower(game, tower_type, at=SPOT, level=1):
 def ticks(game, count):
     for _ in range(count):
         game._tick()
+
+
+# ── outside the map ──────────────────────────────────────────────────────────
+
+EDGE_ROW = 1364  # the fixture's line: in over the left edge, out over the right
+
+
+def fly_over(game, x) -> EnemyPlane:
+    """A plane on the run's line that is at `x` now and really flies."""
+    plane = add_enemy(game, AIR, (x, EDGE_ROW), hp=10_000)
+    plane.mov_speed = 1.2
+    return plane
+
+
+def over(game, plane) -> bool:
+    return 0 <= plane.position.x <= game.tilemap.map_width
+
+
+@pytest.mark.parametrize("tower_type", [GUN_TYPE, MISSILE_TYPE])
+def test_a_tower_at_the_edge_waits_until_the_plane_is_over_the_map(game, tower_type):
+    plane = fly_over(game, -60)
+    tower = add_tower(game, tower_type, (96, EDGE_ROW))
+    while not over(game, plane):
+        ticks(game, 1)
+        assert tower.last_reload_time == 0 and not tower.bullets
+        assert tower._settled_on is None and tower.aim_angle is None
+    ticks(game, 165 * 2)
+    assert plane.hp < plane.max_hp
+
+
+@pytest.mark.parametrize("tower_type", [GUN_TYPE, MISSILE_TYPE])
+def test_a_tower_drops_a_plane_that_leaves_the_map(game, tower_type):
+    edge = game.tilemap.map_width
+    plane = fly_over(game, edge - 60)
+    tower = add_tower(game, tower_type, (edge - 96, EDGE_ROW))
+    while over(game, plane):
+        # Ready at any moment, so the one it settled on is the one it fires at.
+        tower.last_reload_time = 0
+        ticks(game, 1)
+    assert plane.hp < plane.max_hp
+    tower.last_reload_time = 0
+    tower._settled_on = plane
+    fired = []
+    tower._shoot = fired.append
+    ticks(game, 20)
+    assert plane in game.enemies and not over(game, plane)
+    assert not fired and tower._settled_on is None
+
+
+def test_a_plane_off_the_map_hides_no_enemy_behind_it(game):
+    add_enemy(game, AIR, (-10, EDGE_ROW))
+    grunt = add_enemy(game, GRUNT, (140, EDGE_ROW), hp=1000)
+    gun = add_tower(game, GUN_TYPE, (32, EDGE_ROW))
+    launcher = add_tower(game, MISSILE_TYPE, (32, EDGE_ROW + 64))
+    fired = []
+    launcher._shoot = fired.append
+    ticks(game, 165)
+    assert grunt.hp < grunt.max_hp and gun.last_reload_time
+    assert fired and set(fired) == {grunt}
+
+
+@pytest.mark.parametrize(
+    "at,in_play",
+    [((0, 500), True), ((-1, 500), False), ((500, -1), False), ((500, 0), True)],
+)
+def test_a_plane_off_the_map_cant_be_picked_and_shows_nothing(
+    game, monkeypatch, at, in_play
+):
+    game.panel_manager.current_panel = "game"
+    plane = add_enemy(game, AIR, at)
+    plane.hp -= 1
+    game.camera.scale = game.size[1] / game.tilemap.map_height  # room around the map
+    game.camera.center_on((1504, 1088))
+    monkeypatch.setattr(game.tower_controller, "is_over_ui", lambda pos: False)
+    monkeypatch.setattr(
+        game.camera, "screen_to_world", lambda pos: Vector2(plane.position)
+    )
+    mouse = (900, 500)
+    found = plane if in_play else None
+    assert game.tower_controller.get_clicked_enemy(mouse) is found
+    assert (game.tower_controller.object_at(mouse) is plane) == in_play
+
+    game.game_state.selected_enemy = plane
+    labels = []
+    monkeypatch.setattr(
+        game.enemy_hp_label, "draw", lambda surface, camera, enemy: labels.append(enemy)
+    )
+    game._draw_game()
+    assert labels == [found]
+
+    def borders() -> bytes:  # F2's
+        surface = pygame.Surface(game.size)
+        draw_world_borders(surface, game.camera, game, game.game_area, None, None)
+        return pygame.image.tobytes(surface, "RGB")
+
+    with_plane = borders()
+    game.enemies.remove(plane)
+    assert (with_plane != borders()) == in_play
+    game.enemies.append(plane)
+
+    ticks(game, 1)  # still selected until it is gone
+    assert game.game_state.selected_enemy is plane
 
 
 # ── the waves ────────────────────────────────────────────────────────────────
@@ -317,9 +419,9 @@ def test_the_cannons_share_one_grid_of_the_ground_enemies(game, monkeypatch):
     made = []
 
     class Counted(targeting.EnemyGrid):
-        def __init__(self, enemies):
-            made.append(len(enemies))
-            super().__init__(enemies)
+        def __init__(self, *args):
+            made.append(len(args[0]))
+            super().__init__(*args)
 
     monkeypatch.setattr(targeting, "EnemyGrid", Counted)
     monkeypatch.setattr("gameplay.battle.EnemyGrid", Counted)
