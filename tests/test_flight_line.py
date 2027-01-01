@@ -159,7 +159,6 @@ def test_zoomed_out_a_plane_shows_only_over_the_map(new_game):
     game.camera.center_on((MAP[0] / 2, MAP[1] / 2))
     line = line_through(Vector2(1500, 1000), 180, MAP)  # in from the right
     plane = create_enemy(1, 7, 1, line.route, game.assets)
-    plane.hp -= 1  # with its HP bar
     edge = round(game.camera.world_to_screen((MAP[0], 0))[0])
     assert edge < game.size[0] - 30
 
@@ -175,7 +174,22 @@ def test_zoomed_out_a_plane_shows_only_over_the_map(new_game):
     start = Vector2(line.start)
     coming = (picture(start - (10, 0)) != empty).any(axis=2)
     assert coming[:edge].any() and not coming[edge + 1 :].any()
-    assert not (picture(start + (30, 0)) != empty)[edge + 1 :].any()  # no HP bar
+
+
+def test_a_plane_beside_the_map_has_no_hp_bar(new_game, monkeypatch):
+    game = new_game()
+    line = line_through(Vector2(1500, 1000), 180, MAP)
+    plane = create_enemy(1, 7, 1, line.route, game.assets)
+    plane.hp -= 1
+    game.enemies[:] = [plane]
+    bars = []
+    monkeypatch.setattr(
+        "ui.hp_bar.draw", lambda surface, camera, at, *_, **__: bars.append(at.x)
+    )
+    for x in (MAP[0] + 30, MAP[0] - 10):
+        plane.position = Vector2(x, 1000)
+        game._draw_battle(pygame.Surface(game.size), game.camera)
+    assert bars == [MAP[0] - 10]
 
 
 # ── saves ────────────────────────────────────────────────────────────────────
