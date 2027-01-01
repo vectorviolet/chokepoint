@@ -1,5 +1,7 @@
 from pygame.math import Vector2
 
+from domain.game_state import GameState
+
 from gameplay.combat.enemy import _BASE_STATS, Enemy
 from gameplay.combat.enemy_plane import EnemyPlane
 from gameplay.combat.tank import Tank
@@ -11,6 +13,16 @@ def flies(enemy_type: int) -> bool:
     """Whether `enemy_type` is a plane (`flies` in config/enemies.yaml), which takes
     a flight line instead of the road."""
     return _BASE_STATS[enemy_type].flies
+
+
+def route_of(
+    enemy_type: int, road: list[Vector2], game_state: GameState
+) -> list[Vector2]:
+    """The points an enemy goes through: the `road`'s, or the run's flight line."""
+    if not flies(enemy_type):
+        return road
+    assert game_state.flight_line is not None, "a run has a line from its start"
+    return game_state.flight_line.route
 
 
 def create_enemy(

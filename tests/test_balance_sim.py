@@ -132,7 +132,8 @@ def _new_sim(sim):
     bots = sys.modules["balance_bots"]
     game = Game()
     game._start_new_game()
-    tiles = bots.rank_tiles(game.tilemap, game.tower_config, random.Random(0))
+    line = game.game_state.flight_line.points
+    tiles = bots.rank_tiles(game.tilemap, game.tower_config, random.Random(0), line)
     return game, sim.Sim(game, tiles)
 
 
@@ -214,7 +215,8 @@ def test_random_spots_reach_the_path_and_come_from_the_seed(sim):
 
     def tiles(seed):
         rng = random.Random(seed)
-        return bots.rank_tiles(game.tilemap, game.tower_config, rng)
+        line = game.game_state.flight_line.points
+        return bots.rank_tiles(game.tilemap, game.tower_config, rng, line)
 
     key = (bots.GUN, "random")
     assert tiles(1)[key] == tiles(1)[key] != tiles(2)[key]
@@ -438,7 +440,7 @@ def test_the_strike_is_not_aimed_at_planes(sim):
 
     game, s = _new_sim(sim)
     game.game_state.air_strike.unlocked = True
-    line = game.tilemap.route_for(flying=True)
+    line = game.game_state.flight_line.points
     for i in range(6):
         plane = create_enemy(i, 7, 1, line, game.assets)
         plane.position = line[0].lerp(line[1], i / 20)
@@ -465,7 +467,7 @@ def test_the_air_ring_is_beside_the_planes_line(sim):
 
     game, s = _new_sim(sim)
     ring = s.tiles[(bots.MISSILE, "air")]
-    line = game.tilemap.route_for(flying=True)
+    line = game.game_state.flight_line.points
     reach = game.tower_config.range_at(bots.MISSILE, 1)
     away = [distance_to_path(Vector2(c * 64 + 32, r * 64 + 32), line) for r, c in ring]
     assert len(ring) > 20
@@ -474,3 +476,26 @@ def test_the_air_ring_is_beside_the_planes_line(sim):
     game.game_state.money = 10_000
     assert s.apply(bots.Place(bots.MISSILE, "air")) == bots.DONE
     assert (game.towers[0].row, game.towers[0].col) == ring[0]
+
+
+def test_a_runs_line_comes_from_its_seed_and_nothing_else_does(sim):
+    import random
+
+    def start(seed):
+        return sim.StrategyRun("mixed_aa", waves=1, seed=seed)
+
+    a, b, c = start(70), start(70), start(71)
+    line = a.gs.flight_line
+    assert line == b.gs.flight_line != c.gs.flight_line
+    assert a.sim.tiles == b.sim.tiles
+
+    # The other line changes the "air" tiles and no others: the bots' own random
+    # order doesn't know of it.
+    bots = sys.modules["balance_bots"]
+    game = a.game
+    other = bots.rank_tiles(
+        game.tilemap, game.tower_config, random.Random(70), c.gs.flight_line.points
+    )
+    air = (bots.MISSILE, "air")
+    assert other.pop(air) != a.sim.tiles[air]
+    assert other == {key: v for key, v in a.sim.tiles.items() if key != air}

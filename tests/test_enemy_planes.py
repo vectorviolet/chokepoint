@@ -11,10 +11,11 @@ from pygame.math import Vector2
 import gameplay.combat.targeting as targeting
 from app.game import Game
 from domain.game_state import CANNON_TYPE, GUN_TYPE, MISSILE_TYPE, PLANE_TYPE
-from gameplay.combat.enemy_factory import create_enemy, flies
+from gameplay.combat.enemy_factory import create_enemy, route_of
 from gameplay.combat.enemy_plane import EnemyPlane
 from gameplay.combat.projectile import Bomb
 from gameplay.combat.wave_manager import PLANE_WAVES, WAVE_COMPOSITIONS, WaveManager
+from gameplay.flight_line import line_rng
 from gameplay.menu_demo import MenuDemo
 from gameplay.towers import TowerFactory
 from gameplay.towers.ground_tower import AIM_AHEAD_PX
@@ -40,6 +41,7 @@ def game(monkeypatch, fake_ticks) -> Game:
     """A run without a wave of its own: only what a test puts in it."""
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: (400, 300))
     g = Game()
+    g.flight_rng = line_rng(70)  # level, in from the left
     g._start_new_game()
     g.wave_manager._current_level = 1  # its queue stays empty
     g.game_state.is_started = True
@@ -48,7 +50,7 @@ def game(monkeypatch, fake_ticks) -> Game:
 
 
 def add_enemy(game, enemy_type, at, hp=None):
-    route = game.tilemap.route_for(flying=flies(enemy_type))
+    route = route_of(enemy_type, game.tilemap.waypoints, game.game_state)
     enemy = create_enemy(len(game.enemies) + 1, enemy_type, 1, route, game.assets)
     enemy.position = Vector2(at)
     enemy.rect.center = enemy.position
@@ -117,7 +119,7 @@ def test_the_numbers_are_the_owners():
     assert stats.flies
     planes = load_plane_waves()
     assert (planes.first_wave, planes.count, planes.one_more_every) == (16, 2, 2)
-    assert planes.after == 0.5
+    assert (planes.after, planes.min_line) == (0.5, 2000)
 
 
 @pytest.mark.parametrize(
@@ -131,10 +133,15 @@ def test_the_numbers_are_the_owners():
         {"count": 1.5},
         {"after": 1.5},
         {"after": None},
+        {"min_line": 0},
+        {"min_line": "long"},
+        {"min_line": float("inf")},
     ],
 )
 def test_a_bad_planes_entry_is_refused(change):
-    good = dict(type=AIR, first_wave=16, count=2, one_more_every=2, after=0.5)
+    good = dict(
+        type=AIR, first_wave=16, count=2, one_more_every=2, after=0.5, min_line=2000
+    )
     parse_plane_waves(good, load_enemy_stats())
     with pytest.raises(ValueError):
         parse_plane_waves({**good, **change}, load_enemy_stats())
@@ -152,43 +159,44 @@ def test_the_menu_demo_has_none(assets, tower_config, game):
 # ── the flight ───────────────────────────────────────────────────────────────
 
 
-def test_it_flies_straight_to_the_exit_and_costs_one_life(game):
-    path = game.tilemap.waypoints
+def test_it_flies_the_runs_line_and_costs_one_life(game):
+    line = game.game_state.flight_line
+    start, end = line.points
     game.wave_manager._spawn_queue = [AIR]
     ticks(game, 1)
     (plane,) = game.enemies
     assert isinstance(plane, EnemyPlane)
-    assert plane.position.distance_to(path[0]) < 2
-    line = path[-1] - path[0]
     lives = game.game_state.lives
 
     flown = 0
     while game.enemies:
-        off = abs((plane.position - path[0]).cross(line.normalize()))
+        off = abs((plane.position - start).cross((end - start).normalize()))
         assert off < 0.01
+        assert game.game_state.lives == lives  # not before it has crossed
         ticks(game, 1)
         flown += 1
-        assert flown < 2000
+        assert flown < 4000
 
-    assert flown == pytest.approx(line.length() / 1.2, abs=3)
+    way = line.route[0].distance_to(line.route[1])
+    assert flown == pytest.approx(way / 1.2, abs=3)
     assert game.game_state.lives == lives - 1
     assert not hasattr(plane, "bullets")  # it has no gun
 
 
-def test_the_map_gives_the_flight_line(game, assets):
-    path = game.tilemap.waypoints
-    assert game.tilemap.route_for(flying=True) == [path[0], path[-1]]
-    assert game.tilemap.route_for(flying=False) is path
-    other = [Vector2(0, 5), Vector2(50, 5), Vector2(50, 90)]
-    manager = WaveManager(path, assets, other)
-    manager._current_level = 1
-    manager._spawn_queue = [AIR, GRUNT]
-    state = game.game_state
-    for _ in range(2):
-        state.time_ms += 2000
-        manager.update(game.enemies, state)
-    assert game.enemies[0].waypoints is other
-    assert game.enemies[1].waypoints is path
+def test_every_plane_of_a_run_flies_the_same_line(game):
+    line = game.game_state.flight_line
+    manager = game.wave_manager
+    for wave in (16, 17, 30):
+        game.game_state.level = manager._current_level = wave
+        manager._spawn_queue, manager._queue_index = [AIR, GRUNT, AIR], 0
+        for _ in range(3):
+            game.game_state.time_ms += 2000
+            manager.update(game.enemies, game.game_state)
+    planes = [e for e in game.enemies if e.is_flying]
+    assert len(planes) == 6
+    assert all(p.waypoints == line.route for p in planes)
+    walking = [e for e in game.enemies if not e.is_flying]
+    assert all(e.waypoints is game.tilemap.waypoints for e in walking)
 
 
 # ── who hits them ────────────────────────────────────────────────────────────
@@ -531,7 +539,8 @@ def in_wave(game, wave, spawned=1, queue=None):
 
 def arrows_drawn(game) -> bool:
     surface = pygame.Surface(game.size, pygame.SRCALPHA)
-    game.camera.center_on(game.tilemap.waypoints[0])
+    start, end = game.game_state.flight_line.points
+    game.camera.center_on(start.move_towards(end, 300))
     game.flight_arrows.clock_ms = 500
     game.flight_arrows.draw(surface, game.camera)
     seen = surface.get_bounding_rect().size != (0, 0)
@@ -586,7 +595,7 @@ def test_an_older_saves_later_wave_without_planes_shows_the_next_ones(game):
 
 def test_the_arrows_fly_the_planes_line_and_heed_reduce_flashing(game):
     assert [r.points for r in game.flight_arrows.routes] == [
-        game.tilemap.route_for(flying=True)
+        game.game_state.flight_line.points
     ]
     game.set_reduce_flashing(False)
     assert game.flight_arrows.pulses()

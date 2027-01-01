@@ -287,7 +287,8 @@ def load_enemy_stats() -> dict[int, EnemyStats]:
 def load_plane_waves() -> PlaneWaves:
     """The `planes` entry of waves.yaml. Raises ValueError for a type that doesn't
     fly or a number that makes no sense. The first wave can't be wave 1: the one
-    before it shows their route."""
+    before it shows their route. (Whether the map has a line as long as `min_line` is
+    checked where the map is known: gameplay.flight_line.check_min_length.)"""
     with open(_CONFIG_DIR / "waves.yaml") as f:
         return parse_plane_waves(yaml.safe_load(f)["planes"], load_enemy_stats())
 
@@ -306,12 +307,16 @@ def parse_plane_waves(planes: dict, enemies: dict[int, EnemyStats]) -> PlaneWave
     after = planes["after"]
     if type(after) not in (int, float) or not 0 <= after <= 1:
         raise ValueError(f"{where}: after must be from 0 to 1, got {after!r}")
+    min_line = planes["min_line"]
+    if type(min_line) not in (int, float) or not 0 < min_line < float("inf"):
+        raise ValueError(f"{where}: min_line must be above 0, got {min_line!r}")
     return PlaneWaves(
         enemy_type=planes["type"],
         first_wave=planes["first_wave"],
         count=planes["count"],
         one_more_every=planes["one_more_every"],
         after=after,
+        min_line=min_line,
     )
 
 

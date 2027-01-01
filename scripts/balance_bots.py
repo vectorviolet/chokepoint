@@ -383,13 +383,15 @@ def path_samples(waypoints: list[Vector2], spacing: float = SAMPLE_PX) -> list:
     return points
 
 
-def rank_tiles(tilemap, tower_config, rng: random.Random) -> dict:
+def rank_tiles(
+    tilemap, tower_config, rng: random.Random, flight_line: list[Vector2]
+) -> dict:
     """{(tower_type, ring): [(row, col), ...]} for the ground towers: the
     build tiles of each ring, best first. Best covers the most path within
     the tower's level-1 range and outside its blind spot; ties are broken
     by `rng` (the run's seed). Ring "any" is every build tile that reaches the
     path, "random" the same tiles in an order drawn from `rng`. (MISSILE, "air") is
-    ranked by how much of the enemy planes' line a tile covers."""
+    ranked by how much of the run's `flight_line` (its two ends) a tile covers."""
     from gameplay.path_geometry import distance_to_path
     from util.constants import HALF_TILE, TILE_SIZE
 
@@ -431,7 +433,7 @@ def rank_tiles(tilemap, tower_config, rng: random.Random) -> dict:
         order = sorted(ranked[(tower_type, "any")])
         rng.shuffle(order)
         ranked[(tower_type, "random")] = order
-    line = path_samples(tilemap.route_for(flying=True))
+    line = path_samples(flight_line)
     reach = tower_config.range_at(MISSILE, 1) ** 2
     air = {}
     for row, col, center in tiles:

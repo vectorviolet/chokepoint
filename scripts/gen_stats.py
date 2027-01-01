@@ -634,7 +634,9 @@ def enemies_page(config: Config, link: Link, last_wave: int) -> str:
         "",
         "Before wave scaling. **Speed** is the walking speed along the path. "
         "**Lives lost** is what an enemy costs when it reaches the exit. A plane flies "
-        "straight from the entrance of the path to its exit, over everything; which "
+        "straight across the map, over everything, along a line drawn at random for "
+        f"each run (at least {PLANE_WAVES.min_line:,} px long), and costs them when it "
+        "has crossed; which "
         f"towers can hit it is on the [Towers]({link('towers.md')}) page.",
         "",
     ]

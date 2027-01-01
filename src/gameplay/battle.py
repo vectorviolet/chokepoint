@@ -48,6 +48,7 @@ from domain.protocols import is_armed
 from gameplay.combat.enemy_plane import EnemyPlane
 from gameplay.combat.targeting import EnemyGrid, TowerGrid
 from ui import hp_bar
+from ui.arrows import map_rect
 from ui.tower_painter import TowerPainter
 
 if TYPE_CHECKING:
@@ -580,16 +581,24 @@ class BattleSimulation:
                     camera.draw(surface, bullet)
 
     def _draw_enemy_planes(self, surface: pygame.Surface, camera) -> None:
-        """Their shadows, then the planes with the flash and sparks of their hits."""
+        """Their shadows, then the planes with the flash and sparks of their hits.
+        Only over the map: zoomed out, its surroundings show, where planes wait for
+        the edge or have crossed it."""
         planes = [enemy for enemy in self.enemies if isinstance(enemy, EnemyPlane)]
+        if not planes:
+            return
+        old_clip = surface.get_clip()
+        map_size = (self.tilemap.map_width, self.tilemap.map_height)
+        surface.set_clip(old_clip.clip(map_rect(camera, map_size)))
         for plane in planes:
             plane.draw_shadow(surface, camera)
         for plane in planes:
             camera.draw(surface, plane)
             if self.hit_feedback is not None:
                 self.hit_feedback.draw_flash(surface, camera, plane)
-        if planes and self.hit_feedback is not None:
+        if self.hit_feedback is not None:
             self.hit_feedback.draw_air_sparks(surface, camera)
+        surface.set_clip(old_clip)
 
     def _draw_explosions(self, surface: pygame.Surface, camera) -> None:
         if self.bomb_impacts is not None:
@@ -603,6 +612,10 @@ class BattleSimulation:
         for tower in self.towers:
             if tower.is_flying:
                 tower.draw(self.game_state, camera, surface)  # with its bombs
+
+    def _is_over_map(self, enemy) -> bool:
+        x, y = enemy.position
+        return 0 <= x <= self.tilemap.map_width and 0 <= y <= self.tilemap.map_height
 
     def _draw_hp_bars(self, surface: pygame.Surface, camera) -> None:
         selected = self.game_state.selected_tower
@@ -622,6 +635,8 @@ class BattleSimulation:
                 force=tower is selected,
             )
         for enemy in self.enemies:
+            if enemy.is_flying and not self._is_over_map(enemy):
+                continue
             hp_bar.draw(
                 surface,
                 camera,

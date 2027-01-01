@@ -121,11 +121,12 @@ from ui.settings_backdrop import (
 from domain.game_state import GameState
 from pygamine import Transform
 from gameplay.area import AreaRules
+from gameplay.flight_line import check_min_length, random_flight_line
 from gameplay.tilemap import Tilemap
 from gameplay.combat.tower_placement import TowerPlacementController
 from gameplay.air_strike import AirStrikeControl
 from gameplay.towers import PLANE_TYPE, BaseTower, PlaneTower, TowerFactory
-from gameplay.combat.wave_manager import WaveManager
+from gameplay.combat.wave_manager import PLANE_WAVES, WaveManager
 from gameplay.battle import BattleSimulation
 from gameplay.menu_demo import MenuDemo
 
@@ -210,6 +211,9 @@ class Game(
         # kill effects, menu demo) so a seeded run repeats exactly (the README
         # capture script relies on it).
         rng = _seeded_rng(seed)
+        # What each new run's line for the enemy planes is drawn from. The simulator
+        # and the play-test save put their own here.
+        self.flight_rng = random.Random(seed)
 
         # Guards on_canvas_resized() firing while Application.__init__ (called
         # below) sets up the very first display mode -- game_area/camera/
@@ -427,13 +431,16 @@ class Game(
             zoom_max=camera["zoom_max"],
         )
         self._apply_camera_settings()
+        check_min_length(
+            PLANE_WAVES.min_line, (self.tilemap.map_width, self.tilemap.map_height)
+        )
         self.path_arrows = PathArrows(
             self.tilemap.routes,
             (self.tilemap.map_width, self.tilemap.map_height),
             self._before_first_round,
         )
         self.flight_arrows = PathArrows(
-            self.tilemap.flight_lines,
+            [],  # the run's line, once one is entered (_enter_run)
             (self.tilemap.map_width, self.tilemap.map_height),
             self._first_planes_due,
             color=FLIGHT_COLOR,
@@ -1156,13 +1163,20 @@ class Game(
         corner it would otherwise open on is empty grass."""
         self.camera.center_on(self.tilemap.waypoints[0])
 
+    def _pick_flight_line(self) -> None:
+        """A new random line for this run's enemy planes."""
+        self.game_state.flight_line = random_flight_line(
+            self.flight_rng,
+            (self.tilemap.map_width, self.tilemap.map_height),
+            PLANE_WAVES.min_line,
+        )
+
     def _init_wave_manager(self) -> None:
         if not self.tilemap.waypoints:
             raise RuntimeError("TMX has no Paths/polyline; enemies have nowhere to go")
         self.wave_manager = WaveManager(
             self.tilemap.waypoints,
             self.assets,
-            self.tilemap.route_for(flying=True),
         )
         self.wave_manager.on_wave_cleared = self._on_wave_cleared
 

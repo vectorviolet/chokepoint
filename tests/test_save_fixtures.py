@@ -37,6 +37,13 @@ Where each file comes from:
 - saved_at: not from a release. The first format with the `saved_at` key
   (issue #22): the v1.1.0_wave_cleared run with that key added by
   hand. None of the older files has it.
+- flight_line: not from a release. The first format with the `flight_line` key
+  (issue #19, ADR 0017), written by that change's own code, run headless with an
+  isolated save folder: a run paused in wave 16 with both of its planes on their
+  way, one of them hit.
+
+Files from before the `flight_line` key get a random line on load, which the next
+save writes: expected_save() takes it from the game.
 """
 
 import json
@@ -191,28 +198,30 @@ def saved_data(game: Game) -> dict:
     return data
 
 
-def with_migrated_strike(original: dict) -> dict:
-    """What re-saving a released save writes: the old plane upgrade adds the
-    air strike's entry after the others (before the shots and the time of
-    writing); nothing else changes."""
-    if original["game_state"]["plane_level"] != 2:
-        return original
-    strike = {
-        "unlocked": True,
-        "bombs": 4,
-        "squadron": 1,
-        "cooldown": 1,
-        "cooldown_left_ms": 0.0,
-        "cooldown_total_ms": 0.0,
-        "angle": 0,
-        "kills": 0,
-        "money_earned": 0,
-    }
-    migrated = {**original, "air_strike": strike}
-    for later in ("shots", "saved_at"):  # these stay behind it
-        if later in migrated:
-            migrated[later] = migrated.pop(later)
-    return migrated
+def expected_save(original: dict, game: Game) -> dict:
+    """What `game` writes after loading `original`, a file from before the planes'
+    line: the same, with the line it was given behind the wave manager, and with the
+    air strike's entry after the others (before the shots and the time of writing) if
+    the file has the old plane upgrade."""
+    added = {"flight_line": game.game_state.flight_line.to_save()}
+    if original["game_state"]["plane_level"] == 2:
+        added["air_strike"] = {
+            "unlocked": True,
+            "bombs": 4,
+            "squadron": 1,
+            "cooldown": 1,
+            "cooldown_left_ms": 0.0,
+            "cooldown_total_ms": 0.0,
+            "angle": 0,
+            "kills": 0,
+            "money_earned": 0,
+        }
+    written = {**original, **added}
+    order = ["cleared_obstacles", "air_strike", "shots", "saved_at"]
+    for later in order:  # the optional ones, each behind the last
+        if later in written:
+            written[later] = written.pop(later)
+    return written
 
 
 def snapshot(game: Game) -> dict:
@@ -230,6 +239,7 @@ def snapshot(game: Game) -> dict:
             gs.has_won,
             gs.selected_tower,
             gs.selected_enemy,
+            gs.flight_line,
         ),
         towers=[
             (
@@ -352,11 +362,11 @@ def test_load_then_save_then_load_gives_the_same_state(new_game, name):
 
 @pytest.mark.parametrize("name", RELEASED)
 def test_saving_after_loading_a_current_save_writes_the_same_json(new_game, name):
-    """The format hasn't changed since the release: same keys, in the same
-    order, with the same values."""
+    """Same keys, in the same order, with the same values; only the planes' line
+    (ADR 0017) is new."""
     game = new_game()
     original = load_fixture(game, name)
-    assert json.dumps(saved_data(game)) == json.dumps(with_migrated_strike(original))
+    assert json.dumps(saved_data(game)) == json.dumps(expected_save(original, game))
 
 
 def test_the_shots_fixture_loads_every_shot_and_saves_the_same_json(new_game):
@@ -377,7 +387,7 @@ def test_the_shots_fixture_loads_every_shot_and_saves_the_same_json(new_game):
     assert len(game.orphan_tower_shots) == 2
     assert len(game.orphan_tank_shells) == 1
     assert len([s for s in game.shots() if s.outlives_source]) == 7
-    assert json.dumps(saved_data(game)) == json.dumps(with_migrated_strike(original))
+    assert json.dumps(saved_data(game)) == json.dumps(expected_save(original, game))
 
 
 def test_saving_an_old_save_fills_in_the_defaults_in_the_current_order(new_game):
@@ -389,6 +399,7 @@ def test_saving_an_old_save_fills_in_the_defaults_in_the_current_order(new_game)
         "towers",
         "enemies",
         "wave_manager",
+        "flight_line",
         "air_strike",  # the file has the old plane upgrade
     ]
     assert list(saved["game_state"]) == [
@@ -467,7 +478,7 @@ def test_the_cleared_obstacles_fixture_keeps_its_tower_and_saves_the_same_json(
     (tower,) = game.towers
     assert game.tilemap.buildable_grid[tower.row][tower.col]
     assert game.game_state.money == original["game_state"]["money"]  # no refund
-    assert json.dumps(saved_data(game)) == json.dumps(original)
+    assert json.dumps(saved_data(game)) == json.dumps(expected_save(original, game))
 
 
 def test_saving_writes_the_time_last(new_game, monkeypatch):
@@ -477,7 +488,21 @@ def test_saving_writes_the_time_last(new_game, monkeypatch):
     assert original["saved_at"] == "2026-12-28T14:03:00"
     game._save_game()
     saved = json.loads(game.save_store.path.read_text(encoding="utf-8"))
-    expected = with_migrated_strike(original)  # the file has the old upgrade
+    expected = expected_save(original, game)  # the file has the old upgrade
     assert list(saved) == list(expected)
     assert list(saved)[-2:] == ["air_strike", "saved_at"]
     assert saved == {**expected, "saved_at": "2027-01-02T03:04:05"}
+
+
+def test_the_flight_line_fixture_keeps_its_line_and_planes(new_game):
+    game = new_game()
+    original = load_fixture(game, "flight_line")
+    line = game.game_state.flight_line
+    assert line.to_save() == original["flight_line"]
+    planes = [e for e in game.enemies if e.is_flying]
+    assert len(planes) == 2
+    assert all(plane.waypoints == line.route for plane in planes)
+    assert min(plane.hp for plane in planes) < planes[0].max_hp
+    assert list(original)[4] == "flight_line"
+    del original["saved_at"]
+    assert json.dumps(saved_data(game)) == json.dumps(original)

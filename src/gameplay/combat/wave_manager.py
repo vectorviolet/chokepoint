@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from pygame.math import Vector2
 
 from util.config_loader import load_plane_waves, load_wave_compositions
-from gameplay.combat.enemy_factory import TANK_TYPES, create_enemy, flies
+from gameplay.combat.enemy_factory import TANK_TYPES, create_enemy, route_of
 from domain.game_state import GameState, WaveDef
 
 if TYPE_CHECKING:
@@ -22,18 +22,10 @@ class WaveManager:
     MIN_ENDLESS_INTERVAL_MS = 400
     sends_planes = True  # the menu demo's waves have none
 
-    def __init__(
-        self,
-        waypoints: list[Vector2],
-        assets,
-        flight_line: list[Vector2] | None = None,
-    ) -> None:
-        """`flight_line`: what the enemy planes fly along; None: straight from the
-        first waypoint to the last."""
+    def __init__(self, waypoints: list[Vector2], assets) -> None:
         if not waypoints:
             raise ValueError("WaveManager needs a non-empty waypoints list")
         self._waypoints = waypoints
-        self._flight_line = flight_line or [waypoints[0], waypoints[-1]]
         self._assets = assets
         self._count_all_time: int = 0
         self._last_spawn_time: float = 0
@@ -177,7 +169,7 @@ class WaveManager:
                 self._count_all_time,
                 enemy_type,
                 game_state.level,
-                self._flight_line if flies(enemy_type) else self._waypoints,
+                route_of(enemy_type, self._waypoints, game_state),
                 self._assets,
             )
         )

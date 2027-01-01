@@ -296,15 +296,5 @@ class Tilemap(TiledMap):
         """The polylines the enemies walk (one until the map has several, #17)."""
         return [self.waypoints]
 
-    @property
-    def flight_lines(self) -> list[list[Vector2]]:
-        """The lines the enemy planes fly: one, straight from the road's entrance to
-        its exit. Planes take the first (gameplay.combat.wave_manager)."""
-        return [[self.waypoints[0], self.waypoints[-1]]]
-
-    def route_for(self, *, flying: bool) -> list[Vector2]:
-        """The points an enemy goes through: the road's, or a plane's line."""
-        return self.flight_lines[0] if flying else self.waypoints
-
     def get_spawn_tile(self) -> list[int | None]:
         return [self._spawn_col, self._spawn_row]

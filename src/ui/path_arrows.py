@@ -105,19 +105,23 @@ class PathArrows:
         showing: Callable[[], bool],
         color: tuple[int, int, int, int] = ARROW_COLOR,
     ) -> None:
-        """`routes`: one polyline per route the enemies take. `showing()` is
+        """`routes`: one polyline per route the enemies take (none yet: set_routes()). `showing()` is
         False once there is nothing to show, as after the first round's start."""
         self._color = color
-        self.routes = [Route(points, map_size) for points in routes]
         self._map_size = map_size
         self._showing = showing
-        travel = max(route.length for route in self.routes) + (COUNT - 1) * SPACING
-        self.cycle_ms = travel / SPEED * 1000 + PAUSE_MS
+        self.set_routes(routes)
         self.clock_ms = 0.0  # into the current cycle
         self.reduce_flashing = False  # no pulses, only the arrows
         self._images: dict[int, pygame.Surface] = {}  # arrows by angle step
         self._pulses: dict[int, pygame.Surface] = {}  # rings by pulse step
         self._scale: float | None = None  # the zoom the images were drawn at
+
+    def set_routes(self, routes: list[list[Vector2]]) -> None:
+        self.routes = [Route(points, self._map_size) for points in routes]
+        longest = max((route.length for route in self.routes), default=0.0)
+        travel = longest + (COUNT - 1) * SPACING
+        self.cycle_ms = travel / SPEED * 1000 + PAUSE_MS
 
     def reset(self) -> None:
         """A run is entered: the group sets out from the entrance."""

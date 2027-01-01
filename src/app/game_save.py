@@ -4,8 +4,9 @@ from typing import TYPE_CHECKING, cast
 from app.game_events import SPEED_BUTTON_STATES
 from app.save_slots import SAVED_AT_KEY, SlotState, timestamp
 from app.shot_save import restore_shots, shots_to_save
-from gameplay.combat.enemy_factory import create_enemy, flies
+from gameplay.combat.enemy_factory import create_enemy, route_of
 from gameplay.combat.tank import Tank
+from gameplay.flight_line import FlightLine
 from gameplay.towers import PlaneTower, TowerFactory
 
 if TYPE_CHECKING:
@@ -56,6 +57,7 @@ class GameSaveMixin:
             "towers": [t.to_save() for t in self.towers],
             "enemies": [e.to_save() for e in self.enemies],
             "wave_manager": self.wave_manager.to_save(),
+            "flight_line": self.game_state.flight_line.to_save(),
         }
         cleared = self.tilemap.cleared_to_save()
         if cleared:  # no key at all without one
@@ -80,6 +82,8 @@ class GameSaveMixin:
 
         self._clear_orphan_shots()  # none left from the run before
         self.game_state.restore(data.get("game_state", {}))
+        # Before the enemies: the planes among them fly it.
+        self._restore_flight_line(data.get("flight_line"))
         # Before the towers: the planes' level is the skill's.
         self._restore_air_strike(data)
         # Before the towers: one on a cleared tile must not be refunded.
@@ -93,6 +97,18 @@ class GameSaveMixin:
         self._log_run_start("loaded from the save")
 
         self._enter_run()
+
+    def _restore_flight_line(self, saved) -> None:
+        """A save from before the planes' line, or with a broken one, gets a new
+        line, which the next save keeps."""
+        size = (self.tilemap.map_width, self.tilemap.map_height)
+        line = FlightLine.from_save(saved, size)
+        if line is not None:
+            self.game_state.flight_line = line
+            return
+        if saved is not None:
+            logger.warning("Replaced a broken saved flight line: %r", saved)
+        self._pick_flight_line()
 
     def _restore_air_strike(self, data: dict) -> None:
         """A save from before the skill that had bought the one-time plane
@@ -164,7 +180,7 @@ class GameSaveMixin:
                 e["id"],
                 e["enemy_type"],
                 self.game_state.level,
-                self.tilemap.route_for(flying=flies(e["enemy_type"])),
+                route_of(e["enemy_type"], self.tilemap.waypoints, self.game_state),
                 self.assets,
             )
             enemy.restore(e)
@@ -190,6 +206,7 @@ class GameSaveMixin:
         self.enemies.clear()
         self.game_state.reset(self._starting_money, self._starting_lives)
         self.tilemap.restore_obstacles()
+        self._pick_flight_line()
         self._init_wave_manager()
         self._log_run_start("new game")
         self._enter_run()
@@ -219,6 +236,7 @@ class GameSaveMixin:
         self.shot_smoke.clear()
         self.life_lost_feedback.clear()
         self.path_arrows.reset()
+        self.flight_arrows.set_routes([self.game_state.flight_line.points])
         self.flight_arrows.reset()
         self._sync_game_ui()
         self._show_path_entrance()

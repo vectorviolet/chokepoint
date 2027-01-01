@@ -7,6 +7,7 @@ from util.constants import TICK_MS
 if TYPE_CHECKING:
     from gameplay.area import Area
     from gameplay.combat.enemy import Enemy
+    from gameplay.flight_line import FlightLine
     from gameplay.tilemap import Obstacle
     from gameplay.towers.base_tower import BaseTower
 
@@ -41,6 +42,7 @@ class PlaneWaves:
     count: int  # in the first wave
     one_more_every: int  # waves
     after: float  # the share of a wave's other enemies that come before them
+    min_line: float  # world px: the shortest line across the map a run can draw
 
     def count_in(self, wave: int) -> int:
         if wave < self.first_wave:
@@ -165,6 +167,9 @@ class GameState:
         # The tiles selected by a drag, or the whole map (Ctrl+A); never saved.
         self.selected_area: "Area | None" = None
         self.air_strike = AirStrike()
+        # The line this run's enemy planes fly; None only before a run is entered.
+        # The game draws it after reset(), or restores it.
+        self.flight_line: "FlightLine | None" = None
         # The Bombs track's top level (config/skills.yaml); the game sets it, for
         # the legacy `plane_level` of save files.
         self.top_plane_level: int = 4
@@ -191,6 +196,7 @@ class GameState:
         self.speed = 1
         self.is_started = False
         self.air_strike.reset()
+        self.flight_line = None
         self.has_won = False
         self.selected_tower = None
         self.selected_enemy = None
@@ -214,7 +220,7 @@ class GameState:
     def restore(self, saved: dict) -> None:
         """Loads a `to_save()` dict. A key an older save lacks keeps the current
         money, lives, level and speed, or takes the new-run value (not started,
-        not won). The air strike is restored by the save code. Nothing stays
+        not won). The air strike and the planes' line are restored by the save code. Nothing stays
         selected."""
         self.money = saved.get("money", self.money)
         self.lives = saved.get("lives", self.lives)

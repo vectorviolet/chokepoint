@@ -808,7 +808,7 @@ def test_init_wave_manager_builds_a_real_wave_manager(assets):
     from pygame.math import Vector2
 
     path = [Vector2(0, 0), Vector2(1, 1)]
-    tilemap = SimpleNamespace(waypoints=path, route_for=lambda flying: path)
+    tilemap = SimpleNamespace(waypoints=path)
     game = make_game(tilemap=tilemap, assets=assets)
 
     game._init_wave_manager()
