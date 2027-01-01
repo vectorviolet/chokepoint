@@ -237,6 +237,14 @@ def test_a_new_player_clears_wave_10_with_half_the_lives(sim, name):
     assert result.rows[-1]["wave"] == 10 and result.rows[-1]["lives"] >= 5
 
 
+@pytest.mark.slow
+def test_a_player_who_builds_late_survives_wave_15(sim):
+    """Towers that settle on a target too early let heavies through: this bot was
+    lost in wave 15 (#308)."""
+    (result,) = sim.run(["new_late"], waves=15, report=_quiet)
+    assert result.died_at is None
+
+
 def test_no_sudden_jump_in_threat_between_waves_10_and_14():
     """Waves 11 to 13 lead evenly from the learning waves to wave 14 (#299)."""
     hp = _load("balance_charts").threat_per_wave(14)

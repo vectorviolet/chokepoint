@@ -415,7 +415,8 @@ def test_a_tower_between_two_lanes_keeps_firing(
     tower_config, assets, tower_type, level, speed
 ):
     """The nearest enemy is on the other side every 0.15 s, faster than the
-    barrel turns: the tower settles on one instead of swinging back and forth."""
+    barrel turns: the tower settles on one instead of swinging back and forth.
+    It loses some shots; without settling, launchers and cannons lose over a quarter."""
     tower = make_tower(tower_config, assets, tower_type)
     tower.set_level(level)
     left = FakeEnemy(tower.position + Vector2(-120, 0))
@@ -431,9 +432,9 @@ def test_a_tower_between_two_lanes_keeps_firing(
             tower.position + (far.position - tower.position).normalize() * 121
         )
         tick(tower, gs, [left, right])
-        shots += len(tower.bullets)
+        shots += bool(tower.bullets)  # twin barrels flash twice per shot
         tower.bullets.clear()
-    assert shots >= 0.9 * 20_000 / tower.speed
+    assert shots >= 0.75 * 20_000 / tower.speed
 
 
 def test_a_settled_tower_drops_an_enemy_that_dies_or_leaves(tower_config, assets):

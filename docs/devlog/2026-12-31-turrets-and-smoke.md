@@ -1,5 +1,5 @@
 # Turrets, muzzle flashes and smoke as in Kenney's sample
-<!-- index | refs: #305, PR #306 | area: Feel -->
+<!-- index | refs: #305, #308, PR #306, PR #309 | area: Feel -->
 
 **Date:** 2026-12-31 · **Area:** Feel · **Issue:** [#305](https://github.com/vectorviolet/chokepoint/issues/305) · **PR:** [#306](https://github.com/vectorviolet/chokepoint/pull/306)
 
@@ -131,6 +131,25 @@ the worst case. At these speeds the gun fires 98% of its shots there on average,
 and cannons 94 to 97% (worst case 82%). A tower settles on its target half a turn before it is loaded,
 at its own speed. The simulated runs were lost in the same waves as with one speed, and the new
 player's bot kept as many lives. The speeds are `turn_rate` in `config/towers.yaml`.
+
+## Settling later
+
+Settling half a turn before the shot had a cost the four compared builds didn't show. The enemy chosen
+so early was often no longer the nearest at the shot, so a weak defense let one or two more heavies
+through (3 lives each). The balance bot that builds once per wave, late, was lost in wave 15 instead of
+23 (#308). Switching off the waiting didn't bring it back; settling later did.
+
+| Settles before it is loaded | Late builder lost in wave | Shots fired between two lanes, mean |
+|---|---:|---:|
+| Half a turn (#306) | 15 | 94 to 100% |
+| A sixth of a turn (60 degrees) | **23** | 89 to 95% |
+| Not at all | not lost by wave 16 | 88 to 90% |
+
+The owner chose the later settling: 0.08 s for the gun, 0.11 s for the launcher and 0.17 s for the cannon
+(`SETTLE_TURN_DEG` in `ground_tower.py`). In the worst case between two lanes a tower now fires 78% of
+its shots. All nine bots were compared with half a turn over three seeds and 30 waves. Besides the late
+builder's, four of the 27 runs ended in another wave: three a wave later, and one of the air strike
+bot's a wave earlier.
 
 ## Sounds
 
