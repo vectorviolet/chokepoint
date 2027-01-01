@@ -4,6 +4,7 @@ from pygame.math import Vector2
 from domain.game_state import GameState
 from gameplay.combat.enemy import Enemy
 from gameplay.combat.tank import Tank
+from gameplay.flight_line import FlightLine
 from gameplay.combat.wave_manager import WAVE_COMPOSITIONS, WaveManager
 
 WAYPOINTS = [Vector2(0, 0), Vector2(500, 0)]
@@ -88,6 +89,7 @@ def test_a_wave_with_tanks_spawns_them_as_tank_instances(assets):
     # config/waves.yaml wave 25 includes type-5 (Tank) enemies.
     wm = WaveManager(WAYPOINTS, assets)
     gs = make_started_state(level=25)
+    gs.flight_line = FlightLine((0, 9), (99, 9), (99, 99))  # it has planes too
     enemies = []
 
     gs.time_ms = 0

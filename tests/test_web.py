@@ -604,6 +604,7 @@ def test_fullscreen_alone_does_not_pause(web_game, browser):
 
 
 def test_the_click_that_refocuses_the_page_is_swallowed(web_game, browser):
+    web_game._start_new_game()  # leaving it saves it
     start_battle(web_game)
     browser.lose_focus()  # switched to another window...
     web_game.update()

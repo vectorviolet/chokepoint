@@ -1111,7 +1111,11 @@ def test_the_strike_stays_in_its_own_save_slot(new_game, left_while):
     assert not game.aiming and not game.skill_bar.is_open
     keys = list(game.save_store.load())
     after = ["air_strike", "shots"] if left_while == "flying" else ["air_strike"]
-    assert keys[keys.index("wave_manager") + 1 :] == [*after, "saved_at"]
+    assert keys[keys.index("wave_manager") + 1 :] == [
+        "flight_line",
+        *after,
+        "saved_at",
+    ]
 
     # and in the other order: the clean run, loaded after the used one
     game.select_save_slot(2)
