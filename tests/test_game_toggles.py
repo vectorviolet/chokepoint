@@ -276,6 +276,7 @@ def press_and_release(game, pos):
 
 
 def test_the_click_that_refocuses_does_not_hit_the_pause_menu(game, window_focus):
+    game._start_new_game()  # leaving it saves it
     start_battle(game)
     lose_focus(game, window_focus)
     regain_focus(game, window_focus)
