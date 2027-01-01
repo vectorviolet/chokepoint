@@ -26,6 +26,11 @@ FIRING_TOLERANCE_DEG = 5
 # outside it, so the first shot at an arriving enemy rarely has to wait.
 AIM_AHEAD_PX = TILE_SIZE
 
+# A tower settles on its target the time of this turn before it is loaded. Longer and
+# it often fires at an enemy that is no longer the nearest, which cost weak defenses
+# lives; shorter and one between two lanes loses more shots.
+SETTLE_TURN_DEG = 60
+
 
 class GroundTower(BaseTower):
     """Stationary tower that aims at the nearest enemy and fires projectiles.
@@ -60,10 +65,10 @@ class GroundTower(BaseTower):
         # freezes it and x2/x4 speed it up).
         self.turn_rate = config.turn_rate(tower_type)
         # A tower settles on its target this long before it is loaded (the time
-        # half a circle takes) and keeps it until the shot. Following the nearest
-        # enemy to the last moment, one between two lanes would swing from side to
-        # side and hardly fire.
-        self.settle_ms = 180 / self.turn_rate * 1000
+        # a turn of SETTLE_TURN_DEG takes) and keeps it until the shot. Following
+        # the nearest enemy to the last moment, one between two lanes would swing
+        # from side to side and hardly fire.
+        self.settle_ms = SETTLE_TURN_DEG / self.turn_rate * 1000
         # The enemy the next shot is for, once settled on.
         self._settled_on: Enemy | None = None
         # The (aim, barrel) angles at which the barrel was found resting on its
