@@ -28,6 +28,7 @@ MAP_WIDTH = 3008
 
 
 class FakeEnemy:
+    is_flying = False
     _next_id = 0
 
     def __init__(self, position, hp=10**9):

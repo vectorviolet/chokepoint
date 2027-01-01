@@ -29,6 +29,8 @@ class Silent:
 class FarEnemy:
     """In range, never reached: its place is all a tower and a missile read."""
 
+    is_flying = False
+
     id = 1
 
     def __init__(self, position) -> None:

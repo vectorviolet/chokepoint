@@ -372,3 +372,19 @@ def test_shots_pauses_with_shots_in_the_air(script, tmp_path, capsys):
     assert saved["game_state"]["is_started"] is False
     assert saved["game_state"]["money"] == script.DEFAULT_MONEY
     assert "shots in the air:" in capsys.readouterr().out
+
+
+def test_line_picks_the_planes_line_by_seed(script, tmp_path, capsys):
+    from gameplay.combat.wave_manager import PLANE_WAVES
+    from gameplay.flight_line import line_rng, random_flight_line
+
+    def line_of(name, *options):
+        script.main(["--out", str(tmp_path / name), *options])
+        return json.loads((tmp_path / name / "save.json").read_text("utf-8"))[
+            "flight_line"
+        ]
+
+    want = random_flight_line(line_rng(3), (3008, 2176), PLANE_WAVES.min_line)
+    assert line_of("a", "--line", "3") == want.to_save()
+    assert "the enemy planes' line: (" in capsys.readouterr().out
+    assert line_of("b", "--line", "4") != want.to_save()

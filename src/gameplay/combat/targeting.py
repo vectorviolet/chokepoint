@@ -33,6 +33,10 @@ near (issue #303). Once enough towers with one range have asked, the
 ``EnemyGrid`` notes for every cell which occupied cells that range can reach
 from it, so the towers in all the other cells are answered by one lookup.
 
+Planes outside the map are left out like enemies that aren't there (``is_over_map``).
+Towers that can't target planes ask ``EnemyGrid.ground``, a second grid of the other
+enemies, made only while planes are on the map.
+
 Towers with HP never move, so the battle keeps one ``TowerGrid`` from tick to
 tick and calls ``refresh()`` before each phase that queries it: it is built
 again only when the towers themselves changed.
@@ -44,6 +48,8 @@ from functools import lru_cache
 from math import floor
 
 from pygame.math import Vector2
+
+from gameplay.combat.shots import is_over_map
 
 CELL_SIZE = 128  # px; two tiles
 
@@ -78,8 +84,11 @@ def _cells_in_reach(reach: float) -> tuple[tuple[int, int], ...]:
 class EnemyGrid:
     """The enemies of one tick, bucketed by position, for ground towers."""
 
-    def __init__(self, enemies: list) -> None:
+    def __init__(self, enemies: list, the_map=None) -> None:
+        """`the_map` (anything with the map's size) tells which planes are over it;
+        without one, all count."""
         self.enemies = enemies
+        self._map = the_map
         self._count = -1  # built on the first query
         self._cells: dict[tuple[int, int], list] = {}
         # Per range: how many towers have asked, and once that is worth it,
@@ -87,6 +96,24 @@ class EnemyGrid:
         self._asked: dict[float, int] = {}
         self._near: dict[float, dict[tuple[int, int], list]] = {}
         self._ids: set[int] | None = None  # of the enemies, once asked for
+        # Whether planes are among them (none can join while the grid is in use).
+        self.has_planes = True in [enemy.is_flying for enemy in enemies]
+        self._ground: EnemyGrid | None = None
+        self._ground_count = -1
+
+    @property
+    def ground(self) -> EnemyGrid:
+        """The grid of the same enemies without the planes, for the towers that can't
+        target them: one that they all share, itself when there are no planes."""
+        if not self.has_planes:
+            return self
+        if len(self.enemies) != self._ground_count:
+            self._ground_count = len(self.enemies)
+            walking = [enemy for enemy in self.enemies if not enemy.is_flying]
+            if self._ground is None or len(walking) != len(self._ground.enemies):
+                self._ground = EnemyGrid(walking)
+        assert self._ground is not None
+        return self._ground
 
     def _sync(self) -> None:
         if len(self.enemies) == self._count:
@@ -95,7 +122,10 @@ class EnemyGrid:
         self._near = {}
         self._ids = None
         cells: dict[tuple[int, int], list] = {}
+        check = self.has_planes and self._map is not None
         for i, enemy in enumerate(self.enemies):
+            if check and not is_over_map(enemy, self._map):
+                continue
             x, y = enemy.position
             cells.setdefault(_cell(x, y), []).append((i, enemy, x, y))
         self._cells = cells
@@ -146,12 +176,12 @@ class EnemyGrid:
     def delta_in_range(
         self, enemy, position: Vector2, radius: float, min_radius: float = 0
     ) -> Vector2 | None:
-        """enemy.position - position if `enemy` is still in the battle and in the
-        range nearest_in_range() goes by, else None."""
+        """enemy.position - position if `enemy` is still in the battle (a plane:
+        and over the map) and in the range nearest_in_range() goes by, else None."""
         if len(self.enemies) != self._count:
             self._sync()
         if self._ids is None:
-            self._ids = {id(e) for e in self.enemies}
+            self._ids = {id(e[1]) for cell in self._cells.values() for e in cell}
         if id(enemy) not in self._ids:
             return None
         delta = enemy.position - position

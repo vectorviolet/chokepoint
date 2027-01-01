@@ -71,6 +71,8 @@ def reference_tower(towers, position):
 class Thing:
     """An enemy or tower: only what targeting reads."""
 
+    is_flying = False
+
     def __init__(self, position, max_hp=100, wreck=False):
         self.position = Vector2(position)
         self.max_hp = max_hp

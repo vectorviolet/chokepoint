@@ -19,8 +19,9 @@ money covers.
 Output, in --out (default docs/balance): one CSV per strategy (a row per
 wave), four PNG charts (scripts/balance_charts.py) and report.md (the charts,
 a summary table, then a table per strategy). All are
-deterministic for a given --seed and options: the game itself has no
-randomness, and the seed only breaks ties between equally good build tiles.
+deterministic for a given --seed and options: the seed breaks ties
+between equally good build tiles and draws the line the run's enemy planes fly (from
+a random stream of its own); the game has no other randomness that matters to a run.
 
 Saves: the Game() saves into a temporary folder (saves_redirected() from
 smoke_test.py, the same mechanism as the tests), and the script fails if
@@ -72,6 +73,7 @@ from balance_bots import (  # noqa: E402
 from balance_charts import Chart, write_charts  # noqa: E402
 from balance_strike import MIN_TARGETS, best_line  # noqa: E402
 from pygame.math import Vector2  # noqa: E402
+from gameplay.flight_line import line_rng  # noqa: E402
 from gameplay.towers.wrecks import repair_all, wrecks  # noqa: E402
 from util.constants import HALF_TILE, TILE_SIZE  # noqa: E402
 
@@ -236,7 +238,7 @@ class Sim:
         strike = self.game.strike
         if not strike.state.is_ready:
             return
-        enemies = self.game.enemies
+        enemies = [e for e in self.game.enemies if not e.is_flying]
         line = best_line(
             strike,
             enemies,
@@ -311,11 +313,17 @@ class StrategyRun:
         # The run never stops between waves. (A player's setting; with saves
         # redirected, nothing here reaches their settings file.)
         game.auto_pause = False
+        game.flight_rng = line_rng(seed)  # a stream of its own
         game._start_new_game()
         self.gs = gs = game.game_state
         gs.speed = game_speed
         if tiles is None:
-            tiles = rank_tiles(game.tilemap, game.tower_config, random.Random(seed))
+            tiles = rank_tiles(
+                game.tilemap,
+                game.tower_config,
+                random.Random(seed),
+                gs.flight_line.points,
+            )
         self.sim = Sim(game, tiles, keep_camera=keep_camera)
         self.bot = STRATEGIES[name]()
         self.result = RunResult(name, tiles=tiles)

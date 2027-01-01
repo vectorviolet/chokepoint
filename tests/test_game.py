@@ -144,6 +144,7 @@ def make_game(**overrides):
     game.tower_controller = SimpleNamespace(is_construct_mode=lambda: False)
     game.life_lost_feedback = SimpleNamespace(lives_lost=Spy(), update=Spy())
     game.path_arrows = SimpleNamespace(update=Spy())
+    game.flight_arrows = SimpleNamespace(update=Spy())
     game.tower_info = SimpleNamespace(show=Spy(), draw_hp_fill=Spy())
     game.obstacle_info = SimpleNamespace(show=Spy(), draw_outline=Spy())
     game.buy_tooltip = SimpleNamespace(update=Spy())
@@ -541,6 +542,8 @@ def test_update_towers_only_advances_bullets_while_the_game_is_started():
 
 
 class FakeEnemy:
+    is_flying = False
+
     def __init__(self, *, at_end=False, damage=5):
         self._at_end = at_end
         self.damage = damage
@@ -804,9 +807,9 @@ def test_init_wave_manager_raises_without_any_waypoints():
 def test_init_wave_manager_builds_a_real_wave_manager(assets):
     from pygame.math import Vector2
 
-    game = make_game(
-        tilemap=SimpleNamespace(waypoints=[Vector2(0, 0), Vector2(1, 1)]), assets=assets
-    )
+    path = [Vector2(0, 0), Vector2(1, 1)]
+    tilemap = SimpleNamespace(waypoints=path)
+    game = make_game(tilemap=tilemap, assets=assets)
 
     game._init_wave_manager()
 

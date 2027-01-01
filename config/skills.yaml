@@ -13,7 +13,8 @@ air_strike:
     prices: [800, 1600, 3000]
     radius: [96, 107, 117, 128]
     damage: [100, 130, 165, 200]
-    sprites: [1, 1, 2, 2]           # the picture, tower_4_lvl<n>
+    # The picture, tower_4_lvl<n>. The green one: a gray plane is an enemy.
+    sprites: [2, 2, 2, 2]
     # Its size (and the shadow's), growing with the level. None above 1.0: the
     # squadron's planes are only 72 px apart.
     scales: [0.85, 0.9, 0.95, 1.0]

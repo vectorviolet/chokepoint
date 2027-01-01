@@ -7,6 +7,7 @@ from pygame.math import Vector2
 from domain.air_strike import AirStrike, AirStrikeConfig, is_angle
 from domain.game_state import GameState, TowerConfig
 from gameplay.combat.projectile import Bomb
+from gameplay.plane_shadow import shadow_center
 from gameplay.rotatable_object import cached_rotation
 from gameplay.strike_route import direction
 from gameplay.towers.base_tower import BaseTower
@@ -19,7 +20,6 @@ if TYPE_CHECKING:
     from pygamine.ui_widgets.menu_controller import SfxPlayer
 
 BOMB_DROP_INTERVAL_MS = 500
-SHADOW_OFFSET = Vector2(-20, 20)  # world px from the plane's center to its shadow
 EDGE = 1e-6  # a landing this close past the map's edge counts as on it
 _scaled_images: dict[tuple[pygame.Surface, float], pygame.Surface] = {}
 
@@ -227,8 +227,8 @@ class PlaneTower(BaseTower):
     def shadow_screen_pos(self, camera) -> Vector2:
         """The top-left of the shadow as drawn. It is offset from the plane's
         center whichever way it flies, and turns about its own center."""
-        grown = Vector2(self.shadow_image().get_size()) - self._shadow.get_size()
-        return camera.world_to_screen(self.position + SHADOW_OFFSET - grown / 2)
+        half = Vector2(self.shadow_image().get_size()) / 2
+        return camera.world_to_screen(shadow_center(self.position, self._shadow) - half)
 
     def should_remove(self) -> bool:
         return self._has_left()

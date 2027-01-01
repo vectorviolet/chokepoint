@@ -55,7 +55,9 @@ def hits(strike, enemies: list, waypoints: list, map_size, target: Vector2, angl
 
 
 def best_line(strike, enemies: list, waypoints: list, map_size):
-    """(hits, target, angle) of the best line found, or None without enemies."""
+    """(hits, target, angle) of the best line found, or None without enemies. Its
+    bombs do nothing to planes, so they don't count."""
+    enemies = [enemy for enemy in enemies if not enemy.is_flying]
     if not enemies:
         return None
     step = max(1, len(enemies) // AIM_POINTS)

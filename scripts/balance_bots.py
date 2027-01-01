@@ -15,7 +15,9 @@ The steps:
                      is the row of tiles right beside the path, "back" the
                      row behind it. With the ring full, any free tile.
                      "random" is any tile whose range reaches the path, in
-                     an order drawn from the seed, not by coverage.
+                     an order drawn from the seed, not by coverage. "air" is
+                     the tiles that cover the most of the enemy planes' line
+                     (missile launchers only).
     Upgrade(t)       the lowest-level standing tower of type t below its
                      max level (the first bought on a tie) goes up a level.
     UnlockStrike()   buys the air strike; the bot then fires it by itself
@@ -209,6 +211,55 @@ class Mixed(Bot):
     )
 
 
+# From the wave whose start shows the enemy planes' line, the bots below that
+# defend against planes build launchers along it.
+AIR_FROM_WAVE = 15
+AIR_DEFENSE = (Place(MISSILE, "air"), Upgrade(MISSILE), Upgrade(MISSILE))
+CANNON_CYCLE = (Place(CANNON, "back"), Upgrade(CANNON))
+
+
+class Cannons(Bot):
+    name = "cannons"
+    description = (
+        "6 rapid guns, then heavy cannons only, each upgraded: nothing but the "
+        "guns can hit planes"
+    )
+    opener = GUN_OPENER
+    phases = ((1, CANNON_CYCLE),)
+
+
+class CannonsAir(Bot):
+    name = "cannons_aa"
+    description = (
+        "as cannons, plus missile launchers at level 3 beside the enemy planes' "
+        "line: two in wave 15, then one after every 3 cannons"
+    )
+    opener = GUN_OPENER
+    phases = (
+        (1, CANNON_CYCLE),
+        (AIR_FROM_WAVE, AIR_DEFENSE * 2 + CANNON_CYCLE * 3 + AIR_DEFENSE),
+        (AIR_FROM_WAVE + 2, CANNON_CYCLE * 3 + AIR_DEFENSE),
+    )
+
+
+class MixedAir(Bot):
+    name = "mixed_aa"
+    description = (
+        "as mixed, plus missile launchers at level 3 beside the enemy planes' "
+        "line: two in wave 15, then one after each cycle"
+    )
+    opener = GUN_OPENER
+    phases = (
+        (1, MIXED_CYCLE),
+        (STRIKE_FROM_WAVE, (UnlockStrike(),) + MIXED_CYCLE),
+        (AIR_FROM_WAVE, AIR_DEFENSE * 2 + MIXED_CYCLE),
+        (STRIKE_LEVELS_FROM_WAVE, strike_levels(MIXED_CYCLE + AIR_DEFENSE)),
+    )
+
+
+AIR_BOTS = (Cannons, CannonsAir, MixedAir)
+
+
 class Minimal(Bot):
     """The difficulty floor: it buys rapid guns (the cheapest tower) only
     while its defense has proved too weak -- from a lost life until a
@@ -305,7 +356,16 @@ NEW_PLAYERS = (NewLate, NewSpots, NewBoth)
 
 STRATEGIES: dict[str, type[Bot]] = {
     bot.name: bot
-    for bot in (GunSpam, GunCannon, Missile, StrikeGuns, Mixed, Minimal, *NEW_PLAYERS)
+    for bot in (
+        GunSpam,
+        GunCannon,
+        Missile,
+        StrikeGuns,
+        Mixed,
+        *AIR_BOTS,
+        Minimal,
+        *NEW_PLAYERS,
+    )
 }
 
 
@@ -323,12 +383,15 @@ def path_samples(waypoints: list[Vector2], spacing: float = SAMPLE_PX) -> list:
     return points
 
 
-def rank_tiles(tilemap, tower_config, rng: random.Random) -> dict:
+def rank_tiles(
+    tilemap, tower_config, rng: random.Random, flight_line: list[Vector2]
+) -> dict:
     """{(tower_type, ring): [(row, col), ...]} for the ground towers: the
     build tiles of each ring, best first. Best covers the most path within
     the tower's level-1 range and outside its blind spot; ties are broken
     by `rng` (the run's seed). Ring "any" is every build tile that reaches the
-    path, "random" the same tiles in an order drawn from `rng`."""
+    path, "random" the same tiles in an order drawn from `rng`. (MISSILE, "air") is
+    ranked by how much of the run's `flight_line` (its two ends) a tile covers."""
     from gameplay.path_geometry import distance_to_path
     from util.constants import HALF_TILE, TILE_SIZE
 
@@ -370,4 +433,12 @@ def rank_tiles(tilemap, tower_config, rng: random.Random) -> dict:
         order = sorted(ranked[(tower_type, "any")])
         rng.shuffle(order)
         ranked[(tower_type, "random")] = order
+    line = path_samples(flight_line)
+    reach = tower_config.range_at(MISSILE, 1) ** 2
+    air = {}
+    for row, col, center in tiles:
+        covered = sum(1 for p in line if center.distance_squared_to(p) <= reach)
+        if covered:
+            air[(row, col)] = covered
+    ranked[(MISSILE, "air")] = sorted(air, key=lambda rc: (-air[rc], rc))
     return ranked

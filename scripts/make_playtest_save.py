@@ -11,7 +11,8 @@ middle levels with one strike in flight toward the path by the entrance. --wreck
 default) adds N more towers that are already wrecks, on the tiles nearest
 the entrance, to try repairing and selling. --shots lets the battle run on
 until shots are in the air (adding a tank if none is on the path) and pauses
-there, to see them land after loading the slot. The settings: master,
+there, to see them land after loading the slot. --line N picks the line the enemy
+planes fly, which is otherwise random (shown from wave 15 on). The settings: master,
 music and SFX volume 0, music on, auto-pause off, Skip intro on, windowed.
 
 It builds all of this with the real game: a Game() whose saving is
@@ -382,10 +383,20 @@ def fire_shots(game) -> list[str]:
 
 
 def build_run(
-    game, money: int, level: int, wrecks: int = 0, shots: bool = False
+    game,
+    money: int,
+    level: int,
+    wrecks: int = 0,
+    shots: bool = False,
+    line: int | None = None,
 ) -> int:
     """The play-test run in `game`, with `wrecks` extra wrecked towers and,
-    with `shots`, shots in the air; returns fill_wave()'s escape count."""
+    with `shots`, shots in the air; the enemy planes' line is the one of the seed
+    `line` (None: a random one). Returns fill_wave()'s escape count."""
+    from gameplay.flight_line import line_rng
+
+    if line is not None:
+        game.flight_rng = line_rng(line)
     game._start_new_game()
     specs = tower_specs(game.tower_config)
     fallen = wreck_specs(game.tower_config, wrecks)
@@ -437,6 +448,7 @@ def make_playtest_save(
     level: int = DEFAULT_LEVEL,
     wrecks: int = 0,
     shots: bool = False,
+    line: int | None = None,
     overwrite: bool = False,
     report=print,
 ) -> list[Path]:
@@ -454,7 +466,7 @@ def make_playtest_save(
 
         with saves_redirected():
             game = Game()
-            escaped = build_run(game, money, level, wrecks, shots)
+            escaped = build_run(game, money, level, wrecks, shots, line)
             settings_for_playtest(game)
             game._save_game()
             game.save_settings()
@@ -470,6 +482,9 @@ def make_playtest_save(
         f"wave {level}: {wm.spawned_count} of {wm.wave_size} enemies spawned, "
         f"{len(game.enemies)} on the path{note}"
     )
+    planes = game.game_state.flight_line
+    ends = [f"({x:.0f}, {y:.0f})" for x, y in (planes.start, planes.end)]
+    report(f"the enemy planes' line: {ends[0]} to {ends[1]}, {planes.length:.0f} px")
     if shots:
         kinds = [s.save_kind for s in game.shots() if hasattr(s, "save_kind")]
         report(f"shots in the air: {', '.join(sorted(kinds)) or 'none'}")
@@ -497,6 +512,12 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument(
         "--shots", action="store_true", help="pause with shots in the air"
     )
+    parser.add_argument(
+        "--line",
+        type=int,
+        help="a seed for the enemy planes' line (default: a random line); the "
+        "simulator's --seed gives the same one",
+    )
     args = parser.parse_args(argv)
     if args.wrecks < 0:
         parser.error("--wrecks can't be negative")
@@ -516,6 +537,7 @@ def main(argv=None) -> None:
             level=args.level,
             wrecks=args.wrecks,
             shots=args.shots,
+            line=args.line,
             overwrite=args.overwrite,
         )
     except RefusedError as e:

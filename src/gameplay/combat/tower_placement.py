@@ -8,6 +8,7 @@ from app.key_bindings import TOWER_ACTIONS, KeyBindings
 from util.constants import TILE_SIZE
 from domain.game_state import GROUND_TOWER_TYPES, GameState, TowerConfig
 from gameplay.combat.enemy import Enemy
+from gameplay.combat.shots import is_over_map
 from gameplay.tilemap import Obstacle, Tilemap
 from gameplay.towers import BaseTower, PlaneTower
 from ui.game_cursor import BUY_BUTTON, PLACE, SELECT
@@ -168,15 +169,19 @@ class TowerPlacementController:
         """The enemy under `mouse_pos` (screen), or None. An enemy is hit
         when the click is inside its sprite rect grown by
         ENEMY_CLICK_PADDING on every side; of several hit, the one drawn on
-        top (the latest in the enemy list) wins."""
+        top (a plane, else the latest in the enemy list) wins. A plane outside the
+        map can't be hit."""
         if not self._game_area.collidepoint(mouse_pos):
             return None
         world = self._camera.screen_to_world(mouse_pos)
         point = (int(world.x), int(world.y))
-        for enemy in reversed(self._enemies):
-            if click_rect(enemy.rect).collidepoint(point):
-                return enemy
-        return None
+        hit = [
+            e
+            for e in self._enemies
+            if click_rect(e.rect).collidepoint(point) and is_over_map(e, self._tilemap)
+        ]
+        planes = [e for e in hit if e.is_flying]
+        return (planes or hit or [None])[-1]
 
     def get_clicked_plane(self, mouse_pos: tuple) -> BaseTower | None:
         """The flying tower (plane) under `mouse_pos` (screen), or None. Hit

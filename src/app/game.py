@@ -75,6 +75,7 @@ from pygamine import Debug
 from pygamine import SplashScreen, standard_splash_media
 from pygamine import SaveStore
 from pygamine import GameAudio
+from gameplay.combat.shots import is_over_map
 from gameplay.combat.enemy import Enemy
 from ui.game_cursor import FIXED_KEY, GameCursor
 from ui.fps_counter import FpsCounter
@@ -82,7 +83,7 @@ from ui.game_hud import GameHUD
 from ui.hud_slide import PLACEMENT_HIDDEN, HudSlide
 from ui.skill_bar import SkillBar
 from ui.strike_aim import StrikeAim
-from ui.path_arrows import PathArrows
+from ui.path_arrows import FLIGHT_COLOR, PathArrows
 from ui.bomb_impact_feedback import BombImpactFeedback, ExplosionFrames
 from ui.death_feedback import DeathFeedback
 from ui.hit_feedback import HitFeedback
@@ -121,11 +122,12 @@ from ui.settings_backdrop import (
 from domain.game_state import GameState
 from pygamine import Transform
 from gameplay.area import AreaRules
+from gameplay.flight_line import check_min_length, random_flight_line
 from gameplay.tilemap import Tilemap
 from gameplay.combat.tower_placement import TowerPlacementController
 from gameplay.air_strike import AirStrikeControl
 from gameplay.towers import PLANE_TYPE, BaseTower, PlaneTower, TowerFactory
-from gameplay.combat.wave_manager import WaveManager
+from gameplay.combat.wave_manager import PLANE_WAVES, WaveManager
 from gameplay.battle import BattleSimulation
 from gameplay.menu_demo import MenuDemo
 
@@ -210,6 +212,9 @@ class Game(
         # kill effects, menu demo) so a seeded run repeats exactly (the README
         # capture script relies on it).
         rng = _seeded_rng(seed)
+        # What each new run's line for the enemy planes is drawn from. The simulator
+        # and the play-test save put their own here.
+        self.flight_rng = random.Random(seed)
 
         # Guards on_canvas_resized() firing while Application.__init__ (called
         # below) sets up the very first display mode -- game_area/camera/
@@ -427,11 +432,24 @@ class Game(
             zoom_max=camera["zoom_max"],
         )
         self._apply_camera_settings()
+        check_min_length(
+            PLANE_WAVES.min_line, (self.tilemap.map_width, self.tilemap.map_height)
+        )
         self.path_arrows = PathArrows(
             self.tilemap.routes,
             (self.tilemap.map_width, self.tilemap.map_height),
             self._before_first_round,
         )
+        self.flight_arrows = PathArrows(
+            [],  # the run's line, once one is entered (_enter_run)
+            (self.tilemap.map_width, self.tilemap.map_height),
+            self._first_planes_due,
+            color=FLIGHT_COLOR,
+        )
+
+    def _first_planes_due(self) -> bool:
+        waves = self.wave_manager  # None until a run is entered
+        return waves is not None and waves.first_planes_due
 
     def _before_first_round(self) -> bool:
         waves = self.wave_manager  # None until a run is entered
@@ -1105,6 +1123,7 @@ class Game(
         self.kill_feedback.reduce_flashing = on
         self.hud.reduce_flashing = on
         self.path_arrows.reduce_flashing = on
+        self.flight_arrows.reduce_flashing = on
         if on:  # no animation: the number is the real balance from now on
             self._snap_money()
 
@@ -1145,10 +1164,21 @@ class Game(
         corner it would otherwise open on is empty grass."""
         self.camera.center_on(self.tilemap.waypoints[0])
 
+    def _pick_flight_line(self) -> None:
+        """A new random line for this run's enemy planes."""
+        self.game_state.flight_line = random_flight_line(
+            self.flight_rng,
+            (self.tilemap.map_width, self.tilemap.map_height),
+            PLANE_WAVES.min_line,
+        )
+
     def _init_wave_manager(self) -> None:
         if not self.tilemap.waypoints:
             raise RuntimeError("TMX has no Paths/polyline; enemies have nowhere to go")
-        self.wave_manager = WaveManager(self.tilemap.waypoints, self.assets)
+        self.wave_manager = WaveManager(
+            self.tilemap.waypoints,
+            self.assets,
+        )
         self.wave_manager.on_wave_cleared = self._on_wave_cleared
 
     def _on_wave_cleared(self) -> None:
@@ -1412,6 +1442,7 @@ class Game(
         self.death_feedback.update(frame_ms)
         self.life_lost_feedback.update(frame_ms)
         self.path_arrows.update(frame_ms)
+        self.flight_arrows.update(frame_ms)
         self.mouse.update()
         self.tower_controller.update_cursor(self.mouse.position)
         self._tick_backlog_ms += frame_ms
@@ -1763,6 +1794,10 @@ class Game(
     def _draw_ground_marks(self, surface: pygame.Surface, camera) -> None:
         self.path_arrows.draw(surface, camera)
 
+    @override
+    def _draw_air_marks(self, surface: pygame.Surface, camera) -> None:
+        self.flight_arrows.draw(surface, camera)
+
     def _draw_game(self) -> None:
         canvas = self.window
         old_clip = canvas.get_clip()
@@ -1809,10 +1844,13 @@ class Game(
         return selected if selected in self.towers else None
 
     def _selected_enemy(self) -> Enemy | None:
-        """The enemy clicked for its HP numbers, if it's still on the map
-        (the tick clears it once it dies or escapes)."""
+        """The enemy clicked for its HP numbers, if they can be shown: not for a
+        plane that has crossed the map's edge. (The tick clears the selection once
+        the enemy dies or escapes.)"""
         selected = self.game_state.selected_enemy
-        return selected if selected in self.enemies else None
+        if selected is None or selected not in self.enemies:
+            return None
+        return selected if is_over_map(selected, self) else None
 
     # ── debug ─────────────────────────────────────────────────────────────────
 

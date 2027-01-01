@@ -13,3 +13,6 @@ enemies:
   # bullet_damage chips at tower HP (towers/yaml hps) until the tower falls.
   5: {hp: 800,  speed: 0.5, kill_money: 200, damage: 5, range: 280, fire_interval_ms: 2500, bullet_damage: 20}
   6: {hp: 1500, speed: 0.4, kill_money: 400, damage: 8, range: 320, fire_interval_ms: 1800, bullet_damage: 35}
+  # A plane: flies straight across the map along the run's line (waves.yaml), over everything.
+  # Which towers can hit it, and how hard, is air_share in towers.yaml.
+  7: {hp: 70, speed: 1.2, kill_money: 12, damage: 1, flies: true}

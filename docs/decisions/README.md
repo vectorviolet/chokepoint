@@ -29,6 +29,7 @@ links; a changed decision gets a new ADR that supersedes the old one.
 | [0014](0014-cleared-obstacles-in-the-save.md) | Cleared obstacles are saved by their map object id | Accepted | 2026-12-28 | #20, PR #279 |
 | [0015](0015-air-strike-in-the-save.md) | The air strike is saved as its own entry, beside the old plane keys | Accepted | 2026-12-28 | #16, #281, PR #283 |
 | [0016](0016-save-slots-as-separate-files.md) | Save slots are separate files; slot 1 is the old save | Accepted | 2026-12-28 | #22, PR #286 |
+| [0017](0017-the-planes-line-in-the-save.md) | The enemy planes' line is the run's, and every save holds it | Accepted | 2027-01-01 | #19, PR #307 |
 <!-- index:end -->
 
 ## Adding an ADR

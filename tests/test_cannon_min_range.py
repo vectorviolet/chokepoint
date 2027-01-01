@@ -24,6 +24,8 @@ MIN_RANGE = 96  # 1.5 tiles
 
 
 class FakeEnemy:
+    is_flying = False
+
     def __init__(self, position):
         self.position = Vector2(position)
 

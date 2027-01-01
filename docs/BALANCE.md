@@ -16,11 +16,11 @@ current waves.
 From the repo root:
 
 ```bash
-uv run python scripts/balance_sim.py                                   # all nine strategies, 40 waves
+uv run python scripts/balance_sim.py                                   # all twelve strategies, 40 waves
 uv run python scripts/balance_sim.py --strategy gun_cannon --waves 10  # one strategy, a short run
 ```
 
-Options: `--strategy` (one of the nine below; default all), `--waves` (40), `--seed` (70),
+Options: `--strategy` (one of the twelve below; default all), `--waves` (40), `--seed` (70),
 `--game-speed` (4, the game's x4; 1 or 2 also work) and `--out` (`docs/balance`, overwritten).
 
 To watch a bot play, `uv run python scripts/balance_sim.py --watch --strategy gun_cannon` opens a
@@ -65,8 +65,9 @@ Like the smoke test, the script sends every save to a temporary folder and fails
   would hit at least 4 enemies (or all that are left). It tries lines every 15 degrees through the
   tiles of 8 of the enemies, leading them along the path by the time the planes and bombs need
   (`scripts/balance_strike.py`).
-- **Seed:** the game has no randomness, so results are deterministic; the seed only breaks ties
-  between equally good build tiles. Same seed and options, same files byte for byte (tested).
+- **Seed:** results are deterministic. The seed breaks ties between equally good build tiles and draws the
+  line the run's enemy planes fly, each from its own random stream. Same seed and options, same files byte
+  for byte (tested).
 - **Damage** is enemy HP taken, overkill not counted, credited to the tower whose shot or bomb hit
   (`BaseTower.damage_dealt`, a statistics counter added for this). **Kill money** goes to the
   tower that dealt the killing blow (the existing `money_earned`, as shown in the info panel).
@@ -82,6 +83,9 @@ Like the smoke test, the script sends every save to a temporary folder and fails
 | missile | 6 guns, then repeat: missile, upgrade it to level 2, then to level 3. |
 | air_strike | gun_spam's guns; the strike unlocked from wave 10, and from wave 18 a Squadron, Bombs or Cooldown level after every 6 guns. |
 | mixed | 6 guns, then repeat: gun, missile, cannon (back), upgrade missile, upgrade cannon, upgrade missile, gun; the strike unlocked from wave 10, and from wave 18 one of its levels after each cycle. |
+| cannons | 6 guns, then heavy cannons only (back), each upgraded: nothing but the guns can hit planes. |
+| cannons_aa | As cannons, plus level 3 missile launchers beside the enemy planes' line: two in wave 15, then one after every 3 cannons. |
+| mixed_aa | As mixed, plus level 3 missile launchers beside the enemy planes' line: two in wave 15, then one after each cycle. |
 | minimal | Guns only, bought only from a lost life until a wave passes without one. |
 | new_late | A new player who builds late: guns on the best tiles, bought once per wave, 15 s after it began; nothing stands when the first round starts. |
 | new_spots | A new player who builds in poor spots: guns as soon as the money allows, on random tiles whose range reaches the path at all. |
@@ -230,6 +234,26 @@ Waves 11 to 13 climb evenly from wave 10 to wave 14 (1.5 to 1.7 times the HP eac
 poor spots is no longer lost all at once in wave 11: `new_spots` is lost in wave 12 on 2 of the 28 seeds, in 13 on 10
 and in 14 on 16. The options compared, and the
 effect on the other bots, are in the [devlog entry](devlog/2026-12-29-gentler-first-waves.md).
+
+## Enemy planes (2026-12-31)
+
+Planes come from wave 16 on (#19); cannons and the air strike can't hit them. Each run has its own random
+line across the map, and the simulator draws it from `--seed`. Runs of 26 waves on 12 lines, seeds 70 to 81
+(the wave a run is lost in, or the lives left):
+
+| seed | 70 | 71 | 72 | 73 | 74 | 75 | 76 | 77 | 78 | 79 | 80 | 81 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| mixed | 8 lives | wave 19 | wave 19 | wave 22 | wave 26 | wave 25 | 10 lives | 8 lives | wave 19 | 3 lives | 4 lives | wave 25 |
+| mixed_aa | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 |
+| cannons_aa | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 9 |
+
+Every life lost in these runs went to a plane. `mixed` has launchers, but only along the road: how it fares
+depends on how much of the line they happen to reach.
+
+**`docs/balance/` is older than the random line.** Its report has the first version's line, from the road's
+entrance to its exit, where every strategy without launchers on it that got that far was lost in wave 19
+(`cannons_aa` in wave 32, `mixed_aa` in wave 38). Up to wave 15 the older strategies play exactly as without
+planes. `new_late` fell from wave 23 to 15 with #306, where towers turn to their enemy before they fire.
 
 ## Reading the per-wave tables
 

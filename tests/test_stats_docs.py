@@ -85,7 +85,9 @@ def test_authored_waves_come_from_waves_yaml(config):
     waves = gen_stats.all_waves(config.waves, config.last_authored + 2)
     for wave, wave_def in config.waves.items():
         groups, _, is_authored = waves[wave]
-        assert is_authored and groups == wave_def.groups
+        planes = [(t, n) for t, n in groups if t == 7]
+        assert is_authored and groups == wave_def.groups + planes
+        assert planes == ([(7, 2 + (wave - 16) // 2)] if wave >= 16 else [])
     assert not waves[config.last_authored + 1][2]
 
 

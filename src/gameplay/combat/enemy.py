@@ -21,6 +21,8 @@ class Enemy(RotatableObject):
 
     # Its death effect (ui.death_feedback): the big blast, or the small one.
     big_death_blast = False
+    # Whether it is a plane (gameplay.combat.enemy_plane).
+    is_flying = False
 
     def __init__(
         self,

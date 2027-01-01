@@ -5,7 +5,7 @@ from pathlib import Path
 import yaml
 
 from domain.air_strike import TRACKS, AirStrikeConfig
-from domain.game_state import ObstacleKind, TowerConfig, WaveDef
+from domain.game_state import ObstacleKind, PlaneWaves, TowerConfig, WaveDef
 from util.paths import resource_path
 
 # Anchored to the resource root (not this file) so it resolves inside a
@@ -24,6 +24,7 @@ class EnemyStats:
     range: int | None = None  # tanks only
     fire_interval_ms: int | None = None  # tanks only
     bullet_damage: int | None = None  # tanks only
+    flies: bool = False  # a plane: takes the flight line, not the road
 
 
 def load_settings() -> dict:
@@ -150,7 +151,24 @@ def load_tower_config() -> TowerConfig:
         shoot_sounds=[t.get("shoot_sound") for t in towers] + [None],
         min_ranges=[parse_min_ranges(t) for t in towers] + [[0] * levels],
         turn_rates=[parse_turn_rate(t) for t in towers],
+        air_shares=[parse_air_share(t) for t in towers] + [0],
     )
+
+
+def parse_air_share(tower: dict) -> float:
+    """A tower's `air_share`: how much of its damage an enemy plane takes, from 0
+    (it can't target planes) to 1."""
+    share = tower.get("air_share")
+    if (
+        not isinstance(share, int | float)
+        or isinstance(share, bool)
+        or not 0 <= share <= 1
+    ):
+        raise ValueError(
+            f"config/towers.yaml: tower {tower.get('type')} needs an air_share "
+            f"from 0 to 1, got {share!r}"
+        )
+    return share
 
 
 def parse_turn_rate(tower: dict) -> int:
@@ -260,9 +278,46 @@ def load_enemy_stats() -> dict[int, EnemyStats]:
             range=v.get("range"),
             fire_interval_ms=v.get("fire_interval_ms"),
             bullet_damage=v.get("bullet_damage"),
+            flies=v.get("flies", False),
         )
         for k, v in data["enemies"].items()
     }
+
+
+def load_plane_waves() -> PlaneWaves:
+    """The `planes` entry of waves.yaml. Raises ValueError for a type that doesn't
+    fly or a number that makes no sense. The first wave can't be wave 1: the one
+    before it shows their route. (Whether the map has a line as long as `min_line` is
+    checked where the map is known: gameplay.flight_line.check_min_length.)"""
+    with open(_CONFIG_DIR / "waves.yaml") as f:
+        return parse_plane_waves(yaml.safe_load(f)["planes"], load_enemy_stats())
+
+
+def parse_plane_waves(planes: dict, enemies: dict[int, EnemyStats]) -> PlaneWaves:
+    where = "config/waves.yaml: planes"
+    stats = enemies.get(planes["type"])
+    if stats is None or not stats.flies:
+        raise ValueError(f"{where}: enemy type {planes['type']!r} doesn't fly")
+    for key, least in (("first_wave", 2), ("count", 1), ("one_more_every", 1)):
+        if type(planes[key]) is not int or planes[key] < least:
+            raise ValueError(
+                f"{where}: {key} must be a whole number of at least {least}, "
+                f"got {planes[key]!r}"
+            )
+    after = planes["after"]
+    if type(after) not in (int, float) or not 0 <= after <= 1:
+        raise ValueError(f"{where}: after must be from 0 to 1, got {after!r}")
+    min_line = planes["min_line"]
+    if type(min_line) not in (int, float) or not 0 < min_line < float("inf"):
+        raise ValueError(f"{where}: min_line must be above 0, got {min_line!r}")
+    return PlaneWaves(
+        enemy_type=planes["type"],
+        first_wave=planes["first_wave"],
+        count=planes["count"],
+        one_more_every=planes["one_more_every"],
+        after=after,
+        min_line=min_line,
+    )
 
 
 def load_wave_compositions() -> dict[int, WaveDef]:

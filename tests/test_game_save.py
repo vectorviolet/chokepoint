@@ -16,6 +16,7 @@ from domain.game_state import GameState
 from gameplay.combat.enemy import Enemy
 from gameplay.combat.tank import Tank
 from gameplay.combat.wave_manager import WaveManager
+from gameplay.flight_line import FlightLine
 from gameplay.towers import TowerFactory
 from util.config_loader import load_air_strike_config
 
@@ -152,6 +153,16 @@ class FakeGame(GameSaveMixin):
         )
         self.path_arrows = SimpleNamespace(
             reset=lambda: self.calls.append("path_arrows.reset")
+        )
+        self.flight_arrows = SimpleNamespace(
+            set_routes=lambda routes: self.calls.append("flight_arrows.set_routes"),
+            reset=lambda: self.calls.append("flight_arrows.reset"),
+        )
+        self._pick_flight_line()
+
+    def _pick_flight_line(self) -> None:
+        self.game_state.flight_line = FlightLine(
+            (0, 9), (MAP_WIDTH, 9), (MAP_WIDTH,) * 2
         )
 
     def _init_wave_manager(self) -> None:
@@ -410,6 +421,8 @@ def test_load_and_new_game_share_the_start_of_a_run_in_the_same_order(
         "shot_smoke.clear",
         "life_lost_feedback.clear",
         "path_arrows.reset",
+        "flight_arrows.set_routes",
+        "flight_arrows.reset",
     ]
     for start in ("_load_game", "_start_new_game"):
         game = FakeGame(

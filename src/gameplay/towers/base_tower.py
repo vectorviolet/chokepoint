@@ -46,6 +46,8 @@ class BaseTower(RotatableObject):
         self.col = col
         self._config = config
         self.last_reload_time: float = 0
+        # The share of its damage an enemy plane takes: with 0 it can't hit one.
+        self.air_share = config.air_share(tower_type)
         self.bullets: list = []
         self.now: float = 0
         self.hp: int | None = self.max_hp

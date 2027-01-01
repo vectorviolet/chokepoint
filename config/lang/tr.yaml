@@ -174,15 +174,15 @@ buy_tooltip:
 tower_1:
   name: "Seri silah"
   strength: "Ucuz ve hızlı ateş eder"
-  weakness: "Kısa menzil, düşük hasar, geliştirilemez"
+  weakness: "Kısa menzil, düşük hasar (uçaklara yarısı), geliştirilemez"
 tower_2:
   name: "Güdümlü füze"
-  strength: "Füzeler hedefi izler; geliştirmelerle çok daha hızlı ateşler"
+  strength: "Hedefi izler, uçakları da vurur; geliştirmelerle çok hızlanır"
   weakness: "1. seviyede yavaş; tam güç pahalı geliştirmeler ister"
 tower_3:
   name: "Ağır top"
   strength: "Uzun menzil, ağır vuruşlar, sağlam"
-  weakness: "Yavaş ateş eder, pahalı, yakındaki düşmanlara vuramaz"
+  weakness: "Yavaş, pahalı, uçaklara ve yakındaki düşmanlara vuramaz"
 pause:
   resume: "DEVAM ET"
   title: "DURAKLATILDI"

@@ -15,6 +15,14 @@
 # tank (wave 15), the first heavy tank (wave 22) and tighter spawn spacing make each
 # wave ask for more defense than the last (see docs/devlog/2026-11-09-wave-balance.md).
 
+# Enemy planes: added to every wave from `first_wave` on, the endless ones too, on top
+# of the groups below. `count` in the first, one more every `one_more_every` waves,
+# spread evenly over the spawns that come after the share `after` of the wave.
+# They fly a straight line from one edge of the map to another, drawn at random when a
+# run starts and at least `min_line` world px long. The game shows it from the start of
+# the wave before the first.
+planes: {type: 7, first_wave: 16, count: 2, one_more_every: 2, after: 0.5, min_line: 2000}
+
 waves:
   1:  [{type: 1, count: 6}]                                                       # tutorial: 1× Type-1 tower handles it
   2:  [{type: 1, count: 9}]                                                       # needs a 2nd tower or a Type-2

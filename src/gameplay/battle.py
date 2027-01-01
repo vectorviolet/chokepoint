@@ -45,8 +45,11 @@ import pygame
 
 from domain.game_state import MISSILE_TYPE
 from domain.protocols import is_armed
+from gameplay.combat.enemy_plane import EnemyPlane
+from gameplay.combat.shots import is_over_map
 from gameplay.combat.targeting import EnemyGrid, TowerGrid
 from ui import hp_bar
+from ui.arrows import map_rect
 from ui.tower_painter import TowerPainter
 
 if TYPE_CHECKING:
@@ -291,7 +294,7 @@ class BattleSimulation:
         towers block."""
         # Enemies don't move while towers update, and kills only remove
         # them, which the grid notices: one grid serves the whole loop.
-        enemy_grid = EnemyGrid(self.enemies)
+        enemy_grid = EnemyGrid(self.enemies, self)
         for tower in self.towers:
             tower.update(self.game_state, self.enemies, enemy_grid)
             if started and tower.bullets:
@@ -473,14 +476,19 @@ class BattleSimulation:
         """What lies on the ground, under every tower (the game's arrows along
         the enemies' path before the first round; the menu demo has none)."""
 
+    # A hook: the game overrides it.
+    def _draw_air_marks(self, surface: pygame.Surface, camera) -> None:  # noqa: PLR6301
+        """What is shown over the towers and the walking enemies, under the planes
+        (the game's arrows along the enemy planes' line before the first come)."""
+
     def _draw_battle(self, surface: pygame.Surface, camera) -> None:
         """Terrain, then the merged range
         area of the ground towers if _show_placement_ranges(), then the ground
         marks, then the ground towers (every platform, then every turret),
         the smoke of their shots and the shots, then enemies and theirs (a hit
-        one's flash right over it), then bomb and death explosions and hit sparks, then planes over
-        all of them (they fly), then every HP bar on top so neither fire nor
-        a plane hides one."""
+        one's flash right over it), then bomb and death explosions and hit sparks, then the air marks and
+        the planes over all of them (they fly), the enemy's first and then the air
+        strike's, then every HP bar on top so neither fire nor a plane hides one."""
         self.tilemap.draw(surface, camera)
         self._draw_range_area(surface, camera)
         self._draw_ground_marks(surface, camera)
@@ -500,6 +508,8 @@ class BattleSimulation:
         self._draw_enemies(surface, camera)
         self._draw_orphans(surface, camera, self._orphan_tank_shells)
         self._draw_explosions(surface, camera)
+        self._draw_air_marks(surface, camera)
+        self._draw_enemy_planes(surface, camera)
 
         # Planes fly: bombs of planes that left the map first, then each
         # plane with its shadow, its falling bombs under it and, if
@@ -559,6 +569,8 @@ class BattleSimulation:
 
     def _draw_enemies(self, surface: pygame.Surface, camera) -> None:
         for enemy in self.enemies:
+            if enemy.is_flying:
+                continue  # drawn over the explosions
             camera.draw(surface, enemy)
             armed = enemy if is_armed(enemy) else None
             if armed is not None:
@@ -568,6 +580,26 @@ class BattleSimulation:
             if armed is not None:
                 for bullet in armed.bullets:
                     camera.draw(surface, bullet)
+
+    def _draw_enemy_planes(self, surface: pygame.Surface, camera) -> None:
+        """Their shadows, then the planes with the flash and sparks of their hits.
+        Only over the map: zoomed out, its surroundings show, where planes wait for
+        the edge or have crossed it."""
+        planes = [enemy for enemy in self.enemies if isinstance(enemy, EnemyPlane)]
+        if not planes:
+            return
+        old_clip = surface.get_clip()
+        map_size = (self.tilemap.map_width, self.tilemap.map_height)
+        surface.set_clip(old_clip.clip(map_rect(camera, map_size)))
+        for plane in planes:
+            plane.draw_shadow(surface, camera)
+        for plane in planes:
+            camera.draw(surface, plane)
+            if self.hit_feedback is not None:
+                self.hit_feedback.draw_flash(surface, camera, plane)
+        if self.hit_feedback is not None:
+            self.hit_feedback.draw_air_sparks(surface, camera)
+        surface.set_clip(old_clip)
 
     def _draw_explosions(self, surface: pygame.Surface, camera) -> None:
         if self.bomb_impacts is not None:
@@ -600,6 +632,8 @@ class BattleSimulation:
                 force=tower is selected,
             )
         for enemy in self.enemies:
+            if not is_over_map(enemy, self):
+                continue
             hp_bar.draw(
                 surface,
                 camera,
