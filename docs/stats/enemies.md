@@ -6,7 +6,7 @@ Generated from the game's config by [`scripts/gen_stats.py`](https://github.com/
 
 ## Base stats
 
-Before wave scaling. **Speed** is the walking speed along the path. **Lives lost** is what an enemy costs when it reaches the exit. A plane flies straight from the entrance of the path to its exit, over everything; which towers can hit it is on the [Towers](towers.md) page.
+Before wave scaling. **Speed** is the walking speed along the path. **Lives lost** is what an enemy costs when it reaches the exit. A plane flies straight across the map, over everything, along a line drawn at random for each run (at least 2,000 px long), and costs them when it has crossed; which towers can hit it is on the [Towers](towers.md) page.
 
 | # | Picture | Enemy | Base HP | Speed | Base kill money | Lives lost |
 |---|---|---|---|---|---|---|

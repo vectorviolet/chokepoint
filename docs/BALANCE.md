@@ -65,8 +65,9 @@ Like the smoke test, the script sends every save to a temporary folder and fails
   would hit at least 4 enemies (or all that are left). It tries lines every 15 degrees through the
   tiles of 8 of the enemies, leading them along the path by the time the planes and bombs need
   (`scripts/balance_strike.py`).
-- **Seed:** the game has no randomness, so results are deterministic; the seed only breaks ties
-  between equally good build tiles. Same seed and options, same files byte for byte (tested).
+- **Seed:** results are deterministic. The seed breaks ties between equally good build tiles and draws the
+  line the run's enemy planes fly, each from its own random stream. Same seed and options, same files byte
+  for byte (tested).
 - **Damage** is enemy HP taken, overkill not counted, credited to the tower whose shot or bomb hit
   (`BaseTower.damage_dealt`, a statistics counter added for this). **Kill money** goes to the
   tower that dealt the killing blow (the existing `money_earned`, as shown in the info panel).
@@ -236,32 +237,23 @@ effect on the other bots, are in the [devlog entry](devlog/2026-12-29-gentler-fi
 
 ## Enemy planes (2026-12-31)
 
-Planes come from wave 16 on (#19) and fly straight from the entrance to the exit; cannons and the air
-strike can't hit them. Runs of 30 waves with seeds 70, 71 and 72:
+Planes come from wave 16 on (#19); cannons and the air strike can't hit them. Each run has its own random
+line across the map, and the simulator draws it from `--seed`. Runs of 26 waves on 12 lines, seeds 70 to 81
+(the wave a run is lost in, or the lives left):
 
-| strategy | result | lives after wave 15 / 18 / 20 / 25 / 30 | planes that got through |
-|---|---|---|---|
-| cannons | lost in wave 19, all seeds | 10 / 3 / - / - / - | all 10 |
-| mixed | lost in wave 19, all seeds | 10 / 3 / - / - / - | all 10 |
-| mixed_aa | survives, all seeds | 10 / 9 / 9 / 9 / 9 (seed 72: 1) | 1, in wave 16 |
-| cannons_aa | survives, all seeds | 10 / 10 / 10 / 10 / 10 | none |
+| seed | 70 | 71 | 72 | 73 | 74 | 75 | 76 | 77 | 78 | 79 | 80 | 81 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| mixed | 8 lives | wave 19 | wave 19 | wave 22 | wave 26 | wave 25 | 10 lives | 8 lives | wave 19 | 3 lives | 4 lives | wave 25 |
+| mixed_aa | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 |
+| cannons_aa | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 9 |
 
-In seed 72 one boss tank got through in wave 30 (8 lives). A build that never answers the planes is
-lost three waves after they first come, and two upgraded launchers beside their line, built in the wave
-that shows it, are enough of an answer to start with.
+Every life lost in these runs went to a plane. `mixed` has launchers, but only along the road: how it fares
+depends on how much of the line they happen to reach.
 
-The strategies that existed before don't defend against planes, so in the current report every one of them
-that gets that far is lost in wave 19. Seed 70, 40 waves, the wave each is lost in:
-
-| | gun_spam | gun_cannon | missile | air_strike | mixed | new_late |
-|---|---:|---:|---:|---:|---:|---:|
-| the last report (before #306) | 23 | 36 | 37 | 24 | 39 | 23 |
-| `main` with #306, no planes | 23 | 36 | 36 | 25 | 39 | 15 |
-| with planes | 19 | 19 | 19 | 19 | 19 | 15 |
-
-Up to wave 15 every one of the nine plays exactly as without planes: `new_late`'s fall from 23 to 15 comes
-from #306, where towers turn to their enemy before they fire. With launchers on the line, `cannons_aa` is
-lost in wave 32 and `mixed_aa` in wave 38.
+**`docs/balance/` is older than the random line.** Its report has the first version's line, from the road's
+entrance to its exit, where every strategy without launchers on it that got that far was lost in wave 19
+(`cannons_aa` in wave 32, `mixed_aa` in wave 38). Up to wave 15 the older strategies play exactly as without
+planes. `new_late` fell from wave 23 to 15 with #306, where towers turn to their enemy before they fire.
 
 ## Reading the per-wave tables
 

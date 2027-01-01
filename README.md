@@ -50,7 +50,7 @@ The game keeps a log of each session (the last 10), with the traceback if it cra
 - Three towers (rapid gun, homing missile, heavy cannon) with upgrade paths, buy tooltips and a stats panel with upgrade previews.
 - An air strike skill with a cooldown: pick a tile and a direction, and a squadron bombs across the map in formation; upgrade its bombs, its planes and its cooldown.
 - Obstacles you can pay to clear, opening new build tiles.
-- Enemy planes that leave the road and fly straight for the exit: only guns and missiles hit them.
+- Enemy planes that fly straight across the map, along another line in every run: only guns and missiles hit them.
 - Armed tanks that shoot back and can knock out your towers: repair the wrecks or sell them.
 - 25 rounds, a victory screen, then endless mode; runs are saved in three slots and can be continued.
 - Game speed x1, x2 and x4, auto-pause between rounds and continuous placement.
@@ -82,7 +82,7 @@ The game keeps a log of each session (the last 10), with the traceback if it cra
 | Heavy cannon | Long range and heavy hits, but can't hit planes or enemies up close |
 
 Six enemy types march in, from the basic grunt to the siege tank, and from round 16 gray planes fly
-straight from the entrance to the exit; red arrows show their route a round ahead. The two tank types are armed:
+straight across the map; every run has its own line, and red arrows show it a round ahead. The two tank types are armed:
 they fire on the nearest working tower in range until it is a wreck. A wreck keeps its tile
 and level, doesn't fire, and can be repaired (50% of what the tower cost) or sold (30%); **R**
 repairs as many as your money covers, the cheapest first. The air strike is unlocked once per run; after that it is free whenever its cooldown is over,

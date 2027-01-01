@@ -17,7 +17,7 @@ Sections follow Keep a Changelog's order (Added, Changed, Deprecated, Removed, F
 ### Added
 
 - Select an area: hold the left button and drag over the map, then upgrade, repair, clear, buy on every free tile or sell everything in it from one menu (E, R and X work on it too); with a tower picked, the drag fills the area with it; Ctrl+A selects every tower and wreck ([#300](https://github.com/vectorviolet/chokepoint/pull/300), [devlog](docs/devlog/2026-12-29-area-select.md)).
-- Enemy planes from wave 16 on: they fly straight from the entrance to the exit, and only guns (half damage) and missiles can hit them; red arrows show their line in wave 15, and the air strike now always flies the green plane ([#307](https://github.com/vectorviolet/chokepoint/pull/307), [devlog](docs/devlog/2026-12-31-enemy-planes.md)).
+- Enemy planes from wave 16 on: each run has its own random line across the map, which red arrows show in wave 15, and only guns (half damage) and missiles can hit them; the air strike now always flies the green plane ([#307](https://github.com/vectorviolet/chokepoint/pull/307), [devlog](docs/devlog/2026-12-31-enemy-planes.md)).
 
 ### Changed
 
